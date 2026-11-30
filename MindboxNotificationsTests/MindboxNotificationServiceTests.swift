@@ -268,9 +268,39 @@ struct MindboxNotificationServiceTests {
 
     @Test("pushDelivered runs without producing best-attempt content")
     func pushDeliveredRuns() {
+        let legacy: LegacyPushDelivered = service
         let request = NotificationTestFixtures.makeRequest(userInfo: NotificationTestFixtures.currentFormatUserInfo())
-        service.pushDelivered(request)
+        legacy.legacyPushDelivered(request)
         #expect(service.bestAttemptContent == nil)
+    }
+
+    @Test("pushDelivered(_:) sends no request and writes no file for a push with a deliveredUrl")
+    func pushDeliveredSendsNothing() {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+        let store = PushDeliveryConfirmationStore.temporary()
+        service.deliveryRegistry = PushDeliveryConfirmationRegistry()
+        service.deliveryConfirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+        var userInfo = NotificationTestFixtures.currentFormatUserInfo()
+        userInfo["callbacks"] = ["deliveredUrl": "https://\(host)/delivered"]
+        let request = NotificationTestFixtures.makeRequest(userInfo: userInfo)
+        let legacy: LegacyPushDelivered = service
+
+        legacy.legacyPushDelivered(request)
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).isEmpty)
+        #expect(store.fileNames.isEmpty)
+        #expect(service.bestAttemptContent == nil)
+    }
+}
+
+private protocol LegacyPushDelivered {
+    func legacyPushDelivered(_ request: UNNotificationRequest)
+}
+
+extension MindboxNotificationService: LegacyPushDelivered {
+    @available(*, deprecated)
+    fileprivate func legacyPushDelivered(_ request: UNNotificationRequest) {
+        pushDelivered(request)
     }
 }
 

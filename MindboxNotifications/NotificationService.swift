@@ -27,9 +27,9 @@ public protocol MindboxNotificationServiceProtocol: MindboxPushNotificationProto
     /// Call this method in `serviceExtensionTimeWillExpire()` of `NotificationService`
     func serviceExtensionTimeWillExpire()
 
-    /// Call this method in `didReceive(_ request, withContentHandler)` of your `NotificationService` if you have implemented a custom version of `NotificationService`. 
-    /// This is necessary as an indicator that the push notification has been delivered to Mindbox services.
-    /// At the moment, this method only writes a push delivery log.
+    /// Writes a line to the log. This method does not confirm the delivery of the notification.
+    /// Use `pushDelivered(_:completion:)` in a custom `NotificationService`.
+    @available(*, deprecated, message: "pushDelivered(_:) does not confirm the delivery. Use pushDelivered(_:completion:)")
     func pushDelivered(_ request: UNNotificationRequest)
 
     /// Confirms the delivery of a Mindbox push notification and calls `completion` when the confirmation is finished.
@@ -108,9 +108,9 @@ extension MindboxNotificationService: MindboxNotificationServiceProtocol {
         }
     }
 
-    /// Call this method in `didReceive(_ request, withContentHandler)` of your `NotificationService` if you have implemented a custom version of NotificationService.
-    /// This is necessary as an indicator that the push notification has been delivered to Mindbox services.
-    /// At the moment, this method only writes a push delivery log.
+    /// Writes a line to the log. This method does not confirm the delivery of the notification.
+    /// Use `pushDelivered(_:completion:)` in a custom `NotificationService`.
+    @available(*, deprecated, message: "pushDelivered(_:) does not confirm the delivery. Use pushDelivered(_:completion:)")
     public func pushDelivered(_ request: UNNotificationRequest) {
         logPushDelivered(request)
     }
