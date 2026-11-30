@@ -345,8 +345,8 @@ struct PushDeliveryConfirmerTests {
         #expect(completions.value == 1)
     }
 
-    @Test("The same URL twice leaves one consistent record")
-    func sameUrlTwiceLeavesOneConsistentRecord() async throws {
+    @Test("The same push handled twice leaves one consistent record")
+    func samePushTwiceLeavesOneConsistentRecord() async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
         let store = PushDeliveryConfirmationStore.temporary()
         let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
@@ -362,6 +362,48 @@ struct PushDeliveryConfirmerTests {
         let record = try JSONDecoder().decode(PushDeliveryConfirmationRecord.self, from: data)
         #expect(record.url == confirmation.url.absoluteString)
         #expect(record.lastStatusCode == 500)
+    }
+
+    @Test("Two pushes with the same URL that both fail leave two records, each with its own receive time")
+    func sameUrlTwoFailedPushesLeaveTwoRecords() async throws {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+        let first = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let second = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_007))
+
+        let firstTask = confirmer.start(first)
+        let secondTask = confirmer.start(second)
+        await firstTask.value
+        await secondTask.value
+
+        #expect(store.fileNames.sorted() == [
+            store.fileURL(for: first, state: .released).lastPathComponent,
+            store.fileURL(for: second, state: .released).lastPathComponent
+        ].sorted())
+        for (push, receivedAt) in [(first, Int64(1_800_000_000_000)), (second, Int64(1_800_000_007_000))] {
+            let data = try Data(contentsOf: store.fileURL(for: push, state: .released))
+            let record = try JSONDecoder().decode(PushDeliveryConfirmationRecord.self, from: data)
+            #expect(record.receivedAt == receivedAt)
+            #expect(record.url == push.url.absoluteString)
+            #expect(record.lastStatusCode == 500)
+        }
+    }
+
+    @Test("The record of an earlier failed push survives a later successful push with the same URL")
+    func earlierRecordSurvivesLaterSuccess() async throws {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let earlier = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let later = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_007))
+        await PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0).start(earlier).value
+        let earlierBytes = try Data(contentsOf: store.fileURL(for: earlier, state: .released))
+        PushDeliveryConfirmationStub.setAnswer(.status(204), for: host)
+
+        await PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0).start(later).value
+
+        #expect(store.fileNames.sorted() == [store.fileURL(for: earlier, state: .released).lastPathComponent, "last-success"].sorted())
+        #expect(try Data(contentsOf: store.fileURL(for: earlier, state: .released)) == earlierBytes)
     }
 
     @Test("The request is finished and the record is removed after the confirmer is released")

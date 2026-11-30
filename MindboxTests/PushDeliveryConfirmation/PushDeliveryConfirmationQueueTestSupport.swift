@@ -254,9 +254,15 @@ struct QueueTestFolder {
     }
 
     @discardableResult
-    func write(_ name: String, receivedAt: Int64, lastStatusCode: Int? = nil, lastAttemptAt: Int64? = nil) throws -> URL {
+    func write(
+        _ name: String,
+        url urlName: String? = nil,
+        receivedAt: Int64,
+        lastStatusCode: Int? = nil,
+        lastAttemptAt: Int64? = nil
+    ) throws -> URL {
         let record = PushDeliveryConfirmationRecord(
-            url: Self.url(name),
+            url: Self.url(urlName ?? name),
             receivedAt: receivedAt,
             lastStatusCode: lastStatusCode,
             lastAttemptAt: lastAttemptAt

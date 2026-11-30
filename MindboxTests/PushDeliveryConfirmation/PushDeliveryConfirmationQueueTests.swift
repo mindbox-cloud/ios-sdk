@@ -165,6 +165,35 @@ struct PushDeliveryConfirmationQueueTests {
         #expect(clock.sleeps.isEmpty)
     }
 
+    @Test("Two records with one URL are both sent in the order of receipt and each is deleted on its own answer")
+    func sameUrlTwoRecordsBothSent() async throws {
+        let later = try folder.write("later", url: "x", receivedAt: base - 1000)
+        let earlier = try folder.write("earlier", url: "x", receivedAt: base - 2000)
+        sender.enqueue(200, 200)
+        let queue = makeQueue()
+
+        await queue.enableAndWait()
+
+        #expect(sender.urls == [QueueTestFolder.url("x"), QueueTestFolder.url("x")])
+        #expect(sender.calls.map { queueTestMilliseconds($0.confirmation.receivedAt) } == [base - 2000, base - 1000])
+        #expect(!folder.exists(earlier))
+        #expect(!folder.exists(later))
+    }
+
+    @Test("Two records with one URL: the answer to the earlier one deletes only the earlier file")
+    func sameUrlAnswerDeletesOnlyItsOwnFile() async throws {
+        let later = try folder.write("later", url: "x", receivedAt: base - 1000)
+        let earlier = try folder.write("earlier", url: "x", receivedAt: base - 2000)
+        sender.enqueue(200, 500)
+        let queue = makeQueue()
+
+        await queue.enableAndWait()
+
+        #expect(sender.calls.count == 2)
+        #expect(!folder.exists(earlier))
+        #expect(folder.exists(later))
+    }
+
     @Test("K5, K17: a failure on the first record leaves the second and third untouched", arguments: [500, 429])
     func failureStopsThePass(statusCode: Int) async throws {
         let files = [
