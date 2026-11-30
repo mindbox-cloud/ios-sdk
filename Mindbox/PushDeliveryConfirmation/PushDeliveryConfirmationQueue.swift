@@ -103,10 +103,11 @@ actor PushDeliveryConfirmationQueue {
     }
 
     func pass() async {
-        guard isEnabled, let inbox else {
+        guard let inbox else {
             callCompletions()
             return
         }
+        guard isEnabled else { return }
         guard !isPassing else {
             repeatRequested = true
             return

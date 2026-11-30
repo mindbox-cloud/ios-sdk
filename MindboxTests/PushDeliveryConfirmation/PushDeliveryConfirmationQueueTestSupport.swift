@@ -218,6 +218,24 @@ final class QueueTestSender: PushDeliveryConfirmationSending, @unchecked Sendabl
     }
 }
 
+final class QueueTestCompletions: @unchecked Sendable {
+    struct Entry: Equatable {
+        let requests: Int
+        let fileExists: Bool
+    }
+
+    private let lock = NSLock()
+    private var storage: [Entry] = []
+
+    var entries: [Entry] {
+        lock.withLock { storage }
+    }
+
+    func record(requests: Int, fileExists: Bool) {
+        lock.withLock { storage.append(Entry(requests: requests, fileExists: fileExists)) }
+    }
+}
+
 struct QueueTestFolder {
     let directory: URL
 

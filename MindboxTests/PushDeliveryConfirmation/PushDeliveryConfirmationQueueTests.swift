@@ -28,27 +28,79 @@ struct PushDeliveryConfirmationQueueTests {
         makeTestQueue(folder: folder, sender: sender, clock: clock)
     }
 
-    @Test("K44: before enable() nothing is sent and the completion is called")
+    @Test("K44: a wake() before enable() sends nothing and keeps its completion until the enabling pass ends")
     func nothingBeforeEnable() async throws {
-        try folder.write("a", receivedAt: base - 1000)
+        let file = try folder.write("a", receivedAt: base - 1000)
         let queue = makeQueue()
+        let completed = QueueTestCompletions()
 
-        await queue.wakeAndWait()
+        await queue.start(call: queue.takeCall(), enabling: false) {
+            completed.record(requests: sender.calls.count, fileExists: folder.exists(file))
+        }
 
         #expect(sender.calls.isEmpty)
         #expect(queue.hasRecords)
+        #expect(completed.entries.isEmpty)
+
+        await queue.enableAndWait()
+
+        #expect(sender.urls == [QueueTestFolder.url("a")])
+        #expect(completed.entries == [.init(requests: 1, fileExists: false)])
     }
 
-    @Test("K31: without an inbox nothing is sent and the completion is called")
-    func nothingWithoutInbox() async throws {
+    @Test("K31: without an inbox a wake() before enable() calls its completion at once")
+    func wakeWithoutInboxCompletesAtOnce() async throws {
         try folder.write("a", receivedAt: base - 1000)
         let queue = makeTestQueue(folder: nil, sender: sender, clock: clock)
 
-        await queue.enableAndWait()
         await queue.wakeAndWait()
 
         #expect(sender.calls.isEmpty)
         #expect(!queue.hasRecords)
+    }
+
+    @Test("K44: suspendPass() while waiting for enable() keeps the completion, the record is sent once enabled")
+    func suspendBeforeEnableKeepsCompletion() async throws {
+        let file = try folder.write("a", receivedAt: base - 1000)
+        let queue = makeQueue()
+        let completed = QueueTestCompletions()
+        let wakeCall = queue.takeCall()
+        let suspendCall = queue.takeCall()
+
+        await queue.start(call: wakeCall, enabling: false) { completed.record(requests: sender.calls.count, fileExists: folder.exists(file)) }
+        await queue.suspend(call: suspendCall)
+        #expect(completed.entries.isEmpty)
+        await queue.enableAndWait()
+
+        #expect(sender.urls == [QueueTestFolder.url("a")])
+        #expect(completed.entries == [.init(requests: 1, fileExists: false)])
+    }
+
+    @Test("K44: a wake() arriving while the enabling pass runs completes at the end of that pass")
+    func wakeDuringEnablingPass() async throws {
+        let file = try folder.write("a", receivedAt: base - 1000)
+        let held = QueueTestSender(.hold)
+        let queue = makeTestQueue(folder: folder, sender: held, clock: clock)
+        let completed = QueueTestCompletions()
+        let enabled = Task { await queue.enableAndWait() }
+        await held.waitForCalls(1)
+
+        let woken = Task {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                queue.wake {
+                    completed.record(requests: held.calls.count, fileExists: folder.exists(file))
+                    continuation.resume()
+                }
+            }
+        }
+        await queue.waitUntilRepeatRequested()
+        #expect(completed.entries.isEmpty)
+
+        held.release(200)
+        await enabled.value
+        await woken.value
+
+        #expect(completed.entries == [.init(requests: 1, fileExists: false)])
     }
 
     @Test("K2: a queue without a pause sends on wake() right away")

@@ -102,9 +102,33 @@ final class PushDeliveryConfirmationWiringTests {
         _ = makeController(folder: folder)
 
         becomeActive()
-        await queue?.wakeAndWait()
+        await queue?.start(call: queue?.takeCall() ?? 0, enabling: false, completion: nil)
 
         #expect(sender.calls.isEmpty)
+    }
+
+    @Test("K44: a wake() completion before initialization is called only after the request")
+    func wakeCompletionWaitsForInitialization() async throws {
+        let configuration = try installedConfiguration()
+        let file = try folder.write("a", receivedAt: base)
+        let controller = makeController(folder: folder)
+        let completed = QueueTestCompletions()
+        let (sender, folder) = (self.sender, self.folder)
+
+        await queue?.start(call: queue?.takeCall() ?? 0, enabling: false) {
+            completed.record(requests: sender.calls.count, fileExists: folder.exists(file))
+        }
+        #expect(completed.entries.isEmpty)
+        #expect(sender.calls.isEmpty)
+
+        await initialize(controller, with: configuration)
+        await sender.waitForCalls(1)
+        let deadline = Date().addingTimeInterval(5)
+        while completed.entries.isEmpty && Date() < deadline {
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+
+        #expect(completed.entries == [.init(requests: 1, fileExists: false)])
     }
 
     @Test("K2: becoming active after initialization sends a new record")
