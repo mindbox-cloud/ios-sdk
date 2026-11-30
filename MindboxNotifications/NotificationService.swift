@@ -31,6 +31,28 @@ public protocol MindboxNotificationServiceProtocol: MindboxPushNotificationProto
     /// This is necessary as an indicator that the push notification has been delivered to Mindbox services.
     /// At the moment, this method only writes a push delivery log.
     func pushDelivered(_ request: UNNotificationRequest)
+
+    /// Confirms the delivery of a Mindbox push notification and calls `completion` when the confirmation is finished.
+    ///
+    /// Call this method in `didReceive(_:withContentHandler:)` of your own `NotificationService`
+    /// and show the notification in `completion`:
+    ///
+    ///     mindboxService.pushDelivered(request) {
+    ///         contentHandler(request.content)
+    ///     }
+    ///
+    /// `completion` is called once, on an arbitrary thread: after the server has answered
+    /// or after the last failed attempt, which takes up to about 9 seconds.
+    /// For a notification without a delivery confirmation address `completion` is called before the method returns.
+    /// Do not call this method if you pass the notification to `didReceive(_:withContentHandler:)` of the SDK:
+    /// it confirms the delivery itself.
+    func pushDelivered(_ request: UNNotificationRequest, completion: @escaping () -> Void)
+}
+
+public extension MindboxNotificationServiceProtocol {
+    func pushDelivered(_ request: UNNotificationRequest, completion: @escaping () -> Void) {
+        completion()
+    }
 }
 
 // MARK: - MindboxNotificationServiceProtocol
@@ -91,6 +113,32 @@ extension MindboxNotificationService: MindboxNotificationServiceProtocol {
     /// At the moment, this method only writes a push delivery log.
     public func pushDelivered(_ request: UNNotificationRequest) {
         logPushDelivered(request)
+    }
+
+    /// Confirms the delivery of a Mindbox push notification and calls `completion` when the confirmation is finished.
+    ///
+    /// Call this method in `didReceive(_:withContentHandler:)` of your own `NotificationService`
+    /// and show the notification in `completion`:
+    ///
+    ///     mindboxService.pushDelivered(request) {
+    ///         contentHandler(request.content)
+    ///     }
+    ///
+    /// `completion` is called once, on an arbitrary thread: after the server has answered
+    /// or after the last failed attempt, which takes up to about 9 seconds.
+    /// For a notification without a delivery confirmation address `completion` is called before the method returns.
+    /// Do not call this method if you pass the notification to `didReceive(_:withContentHandler:)` of the SDK:
+    /// it confirms the delivery itself.
+    public func pushDelivered(_ request: UNNotificationRequest, completion: @escaping () -> Void) {
+        print("[NotificationService] pushDelivered(_:completion:), request id: \(request.identifier)")
+        guard let delivery = startDeliveryConfirmation(for: request) else {
+            completion()
+            return
+        }
+        Task {
+            await delivery.value
+            completion()
+        }
     }
 }
 
