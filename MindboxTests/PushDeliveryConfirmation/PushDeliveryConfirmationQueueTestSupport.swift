@@ -129,6 +129,10 @@ final class QueueTestSender: PushDeliveryConfirmationSending, @unchecked Sendabl
         self.replies = replies
     }
 
+    init(replies: [Reply]) {
+        self.replies = replies
+    }
+
     var calls: [Call] {
         lock.withLock { log }
     }

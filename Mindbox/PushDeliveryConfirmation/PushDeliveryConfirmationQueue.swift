@@ -146,13 +146,7 @@ actor PushDeliveryConfirmationQueue {
     }
 
     private func sendDue(from inbox: PushDeliveryConfirmationInbox) async {
-        if let lastSuccess = inbox.lastSuccess(), lastSuccess > updatedAt {
-            if pause != nil {
-                log("[Confirmations] Pause reset by extension success")
-            }
-            clearPause()
-            updatedAt = lastSuccess
-        }
+        noticeExtensionSuccess(in: inbox)
 
         let (fetched, dropped) = inbox.items(now: now())
         let items = orderedByFailures(fetched)
@@ -191,6 +185,7 @@ actor PushDeliveryConfirmationQueue {
                 updatedAt = answeredAt
                 guard !isPassSuspended else { return }
             case .throttled, .failed:
+                noticeExtensionSuccess(in: inbox)
                 countFailure(of: item, answer: answer)
                 let next = schedule.nextPause(after: answer, previous: pause)
                 let wait = next.map(schedule.wait) ?? 0
@@ -206,6 +201,15 @@ actor PushDeliveryConfirmationQueue {
                 return
             }
         }
+    }
+
+    private func noticeExtensionSuccess(in inbox: PushDeliveryConfirmationInbox) {
+        guard let lastSuccess = inbox.lastSuccess(), lastSuccess > updatedAt else { return }
+        if pause != nil {
+            log("[Confirmations] Pause reset by extension success")
+        }
+        clearPause()
+        updatedAt = lastSuccess
     }
 
     private func orderedByFailures(_ items: [PushDeliveryConfirmationInbox.Item]) -> [PushDeliveryConfirmationInbox.Item] {
