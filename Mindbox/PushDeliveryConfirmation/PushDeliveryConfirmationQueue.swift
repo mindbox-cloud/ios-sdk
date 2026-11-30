@@ -46,6 +46,7 @@ actor PushDeliveryConfirmationQueue {
     private(set) var updatedAt: Int64 = 0
     private(set) var repeatRequested = false
 
+    private var failures: [String: Int] = [:]
     private var isEnabled = false
     private var lastWakeCall: UInt64 = 0
     private var extensionThrottleAt: Int64?
@@ -153,7 +154,8 @@ actor PushDeliveryConfirmationQueue {
             updatedAt = lastSuccess
         }
 
-        let (items, dropped) = inbox.items(now: now())
+        let (fetched, dropped) = inbox.items(now: now())
+        let items = orderedByFailures(fetched)
         if !items.isEmpty {
             log("[Confirmations] Pass started, records: \(items.count)")
         }
@@ -184,10 +186,12 @@ actor PushDeliveryConfirmationQueue {
                     log("[Confirmations] HTTP \(statusCode) → delete")
                 }
                 inbox.remove(item)
+                failures[Self.recordName(item)] = nil
                 clearPause()
                 updatedAt = answeredAt
                 guard !isPassSuspended else { return }
             case .throttled, .failed:
+                countFailure(of: item, answer: answer)
                 let next = schedule.nextPause(after: answer, previous: pause)
                 let wait = next.map(schedule.wait) ?? 0
                 pause = next
@@ -202,6 +206,27 @@ actor PushDeliveryConfirmationQueue {
                 return
             }
         }
+    }
+
+    private func orderedByFailures(_ items: [PushDeliveryConfirmationInbox.Item]) -> [PushDeliveryConfirmationInbox.Item] {
+        let names = Set(items.map(Self.recordName))
+        failures = failures.filter { names.contains($0.key) }
+        return items.enumerated()
+            .sorted { lhs, rhs in
+                let (left, right) = (failures[Self.recordName(lhs.element)] ?? 0, failures[Self.recordName(rhs.element)] ?? 0)
+                return left != right ? left < right : lhs.offset < rhs.offset
+            }
+            .map(\.element)
+    }
+
+    private func countFailure(of item: PushDeliveryConfirmationInbox.Item, answer: PushDeliveryConfirmationAnswer) {
+        if answer == .failed {
+            failures[Self.recordName(item), default: 0] += 1
+        }
+    }
+
+    private static func recordName(_ item: PushDeliveryConfirmationInbox.Item) -> String {
+        item.fileURL.deletingPathExtension().lastPathComponent
     }
 
     private func applyExtensionThrottle(in items: [PushDeliveryConfirmationInbox.Item], now current: Int64) {

@@ -100,10 +100,10 @@ struct PushDeliveryConfirmationQueuePauseTests {
         await queue.passAtNextAttempt(clock: clock)
 
         #expect(await clock.waitForSleeps(3) == [10, 20, 10])
-        #expect(sender.urls == ["a", "a", "a", "b"].map(QueueTestFolder.url))
+        #expect(sender.urls == ["a", "b", "a", "b"].map(QueueTestFolder.url))
     }
 
-    @Test("K50: 500 then 404 on the first record and 500 on the second sleep 10 and 10 again")
+    @Test("K50: 500 on the first record, then 404 on the second and 500 on the first again sleep 10 and 10")
     func rejectionResetsPause() async throws {
         try folder.write("a", receivedAt: base - 2000)
         try folder.write("b", receivedAt: base - 1000)
@@ -115,7 +115,7 @@ struct PushDeliveryConfirmationQueuePauseTests {
         await queue.passAtNextAttempt(clock: clock)
 
         #expect(await clock.waitForSleeps(2) == [10, 10])
-        #expect(sender.urls == ["a", "a", "b"].map(QueueTestFolder.url))
+        #expect(sender.urls == ["a", "b", "a"].map(QueueTestFolder.url))
     }
 
     @Test("K8: repeated wake() during a pause sends nothing")
@@ -155,7 +155,7 @@ struct PushDeliveryConfirmationQueuePauseTests {
 
         await queue.passAtNextAttempt(clock: clock)
 
-        #expect(sender.urls == ["a", "a"].map(QueueTestFolder.url))
+        #expect(sender.urls == ["a", "b"].map(QueueTestFolder.url))
         #expect(await queue.pause == PushDeliveryConfirmationPause(answer: .failed, duration: 20))
         #expect(await clock.waitForSleeps(3).last == 20)
     }

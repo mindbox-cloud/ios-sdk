@@ -168,7 +168,7 @@ struct PushDeliveryConfirmationQueueExtensionTests {
         await queue.passAtNextAttempt(clock: clock)
 
         #expect(await clock.waitForSleeps(7).last == 200)
-        let expected = Array(repeating: "a", count: 5) + ["b", "c", "c"]
+        let expected = Array(repeating: "a", count: 4) + ["b", "c", "a", "a"]
         #expect(sender.urls == expected.map(QueueTestFolder.url))
     }
 

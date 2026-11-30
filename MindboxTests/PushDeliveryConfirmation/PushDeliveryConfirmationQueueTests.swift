@@ -129,8 +129,8 @@ struct PushDeliveryConfirmationQueueTests {
         #expect(files.allSatisfy { folder.exists($0) })
     }
 
-    @Test("K27: while the first record keeps failing, the second is never sent in five passes")
-    func failingHeadBlocksTheRest() async throws {
+    @Test("K27: while both records keep failing, they take turns in five passes")
+    func failingRecordsTakeTurns() async throws {
         try folder.write("a", receivedAt: base - 2000)
         try folder.write("b", receivedAt: base - 1000)
         sender.enqueue(500, 500, 500, 500, 500)
@@ -143,7 +143,7 @@ struct PushDeliveryConfirmationQueueTests {
             await clock.waitForSleeps(count)
         }
 
-        #expect(sender.urls == Array(repeating: QueueTestFolder.url("a"), count: 5))
+        #expect(sender.urls == ["a", "b", "a", "b", "a"].map(QueueTestFolder.url))
     }
 
     @Test("K25, K36: a record written after an empty pass waits for the next wake()")
