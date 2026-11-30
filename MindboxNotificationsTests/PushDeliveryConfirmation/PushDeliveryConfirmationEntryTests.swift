@@ -29,6 +29,14 @@ struct PushDeliveryConfirmationEntryTests {
         return UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
     }
 
+    private func currentMillisecond() -> Int64 {
+        Int64((Date().timeIntervalSince1970 * 1000).rounded())
+    }
+
+    private func waitForNextMillisecond(after millisecond: Int64) {
+        while currentMillisecond() == millisecond {}
+    }
+
     @Test("A new service uses the shared registry")
     func newServiceUsesSharedRegistry() {
         #expect(MindboxNotificationService().deliveryRegistry === PushDeliveryConfirmationRegistry.shared)
@@ -82,8 +90,11 @@ struct PushDeliveryConfirmationEntryTests {
         let store = PushDeliveryConfirmationStore.temporary()
         let service = makeService(store: store)
 
-        await service.startDeliveryConfirmation(for: makeRequest(identifier: "first", deliveredUrl: "https://\(host)/delivered"))?.value
-        await service.startDeliveryConfirmation(for: makeRequest(identifier: "second", deliveredUrl: "https://\(host)/delivered"))?.value
+        let first = service.startDeliveryConfirmation(for: makeRequest(identifier: "first", deliveredUrl: "https://\(host)/delivered"))
+        waitForNextMillisecond(after: currentMillisecond())
+        let second = service.startDeliveryConfirmation(for: makeRequest(identifier: "second", deliveredUrl: "https://\(host)/delivered"))
+        await first?.value
+        await second?.value
 
         #expect(PushDeliveryConfirmationStub.requests(to: host).count == 6)
         #expect(store.fileExtensions == ["json", "json"])
