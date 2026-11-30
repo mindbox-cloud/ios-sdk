@@ -291,8 +291,8 @@ struct PushDeliveryConfirmerTests {
         let elapsed = Date().timeIntervalSince(started)
         let offsets = offsets(to: host)
         #expect(offsets.count == 3)
-        #expect(offsets[1] - offsets[0] >= 400)
-        #expect(offsets[2] - offsets[1] >= 400)
+        #expect(offsets[1] >= 450)
+        #expect(offsets[2] >= 950)
         #expect(elapsed >= 0.9)
     }
 
