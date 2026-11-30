@@ -15,8 +15,15 @@ struct PushDeliveryConfirmationStoreTests {
 
     private let address = "https://api.mindbox.ru/delivered?id=42"
 
+    private let defaultReceivedAt = Date(timeIntervalSince1970: 1_800_000_000.5)
+
+    private func name(_ address: String, receivedAt: Date) -> String {
+        let milliseconds = Int64((receivedAt.timeIntervalSince1970 * 1000).rounded())
+        return SHA256.hash(data: Data("\(address)\n\(milliseconds)".utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     private var hash: String {
-        SHA256.hash(data: Data(address.utf8)).map { String(format: "%02x", $0) }.joined()
+        name(address, receivedAt: defaultReceivedAt)
     }
 
     private func confirmation(
@@ -48,8 +55,8 @@ struct PushDeliveryConfirmationStoreTests {
         #expect(json["lastAttemptAt"] == nil)
     }
 
-    @Test("One URL is one record however many times it is saved")
-    func oneUrlOneRecord() throws {
+    @Test("One push is one record however many times it is saved, and the name is the hash of the URL and the receive time")
+    func onePushOneRecord() throws {
         let store = PushDeliveryConfirmationStore.temporary()
         let confirmation = try confirmation()
 
@@ -59,6 +66,48 @@ struct PushDeliveryConfirmationStoreTests {
         #expect(store.fileNames == ["\(hash).pending"])
         #expect(store.directory.lastPathComponent != "MindboxPushDeliveryConfirmations")
         #expect(PushDeliveryConfirmationRecord.directoryName == "MindboxPushDeliveryConfirmations")
+    }
+
+    @Test("The same URL with two receive times is two records, and one is untouched by saving, releasing and removing the other")
+    func sameUrlTwoPushes() throws {
+        let store = PushDeliveryConfirmationStore.temporary()
+        let earlier = try confirmation(receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let later = try confirmation(receivedAt: Date(timeIntervalSince1970: 1_800_000_001))
+        try store.save(earlier)
+        let earlierBytes = try Data(contentsOf: store.fileURL(for: earlier, state: .pending))
+
+        try store.save(later)
+        #expect(store.fileNames.count == 2)
+        try store.release(later, lastStatusCode: 500, lastAttemptAt: Date(timeIntervalSince1970: 1_800_000_004))
+        #expect(store.fileNames.sorted() == [
+            store.fileURL(for: earlier, state: .pending).lastPathComponent,
+            store.fileURL(for: later, state: .released).lastPathComponent
+        ].sorted())
+        store.remove(later)
+
+        #expect(store.fileNames == [store.fileURL(for: earlier, state: .pending).lastPathComponent])
+        #expect(try Data(contentsOf: store.fileURL(for: earlier, state: .pending)) == earlierBytes)
+        #expect(store.fileURL(for: earlier, state: .pending).deletingPathExtension() != store.fileURL(for: later, state: .pending).deletingPathExtension())
+    }
+
+    @Test("One confirmation saved, released and removed touches only its own file under one name")
+    func oneConfirmationOneName() throws {
+        let store = PushDeliveryConfirmationStore.temporary()
+        let other = try confirmation(receivedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let confirmation = try confirmation()
+        try store.save(other)
+        let otherName = store.fileURL(for: other, state: .pending).lastPathComponent
+        let stem = store.fileURL(for: confirmation, state: .pending).deletingPathExtension().lastPathComponent
+        #expect(stem == hash)
+        #expect(store.fileURL(for: confirmation, state: .released).deletingPathExtension().lastPathComponent == stem)
+
+        try store.save(confirmation)
+        #expect(store.fileNames.sorted() == [otherName, "\(stem).pending"].sorted())
+        try store.release(confirmation, lastStatusCode: 500, lastAttemptAt: Date(timeIntervalSince1970: 1_800_000_004))
+        #expect(store.fileNames.sorted() == [otherName, "\(stem).json"].sorted())
+        store.remove(confirmation)
+
+        #expect(store.fileNames == [otherName])
     }
 
     @Test("Releasing writes .json with the last answer and removes .pending")

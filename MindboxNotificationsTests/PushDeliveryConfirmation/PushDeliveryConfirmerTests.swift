@@ -45,15 +45,31 @@ struct PushDeliveryConfirmerTests {
         #expect(await PushDeliveryConfirmationSender.stubbed().send(try confirmation(host: host)) == code)
     }
 
-    @Test("The sender does not follow a redirect and returns its status code")
-    func senderDoesNotFollowRedirect() async throws {
-        let target = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+    @Test("The sender follows a redirect and returns the status code of the final answer")
+    func senderFollowsRedirect() async throws {
+        let target = PushDeliveryConfirmationStub.makeHost(answering: .status(204))
         let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "https://\(target)/elsewhere"))
 
         let statusCode = await PushDeliveryConfirmationSender.stubbed().send(try confirmation(host: host))
 
-        #expect(statusCode == 302)
-        #expect(PushDeliveryConfirmationStub.requests(to: target).isEmpty)
+        #expect(statusCode == 204)
+        #expect(PushDeliveryConfirmationStub.requests(to: target).count == 1)
+    }
+
+    @Test("The time limit covers the whole redirect chain, the redirect hop gets no fresh time")
+    func timeoutCoversRedirectChain() async throws {
+        let target = PushDeliveryConfirmationStub.makeHost(answering: .silence)
+        let host = PushDeliveryConfirmationStub.makeHost(
+            answering: .redirect(to: "https://\(target)/elsewhere", status: 307, after: 0.6)
+        )
+        let started = Date()
+
+        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 0.8).send(try confirmation(host: host))
+
+        let elapsed = Date().timeIntervalSince(started)
+        #expect(statusCode == nil)
+        #expect(PushDeliveryConfirmationStub.requests(to: target).count == 1)
+        #expect(elapsed < 1.1)
     }
 
     @Test("Without an answer the sender returns nil")
@@ -169,9 +185,71 @@ struct PushDeliveryConfirmerTests {
         #expect(json["lastAttemptAt"] as? Int64 == 1_800_000_010_000)
     }
 
-    @Test("A final refusal stops the attempts and removes the record", arguments: [302, 400, 404])
+    @Test("A final refusal stops the attempts and removes the record", arguments: [400, 404])
     func refusalStops(code: Int) async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(code))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+
+        await confirmer.start(try confirmation(host: host)).value
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
+        #expect(store.fileNames.isEmpty)
+    }
+
+    @Test("K57: a 307 redirect repeats the POST with the body {} on the second host and the confirmation counts as delivered")
+    func redirect307RepeatsPost() async throws {
+        let target = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "https://\(target)/delivered?id=42", status: 307))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+
+        await confirmer.start(try confirmation(host: host)).value
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
+        let requests = PushDeliveryConfirmationStub.requests(to: target)
+        #expect(requests.count == 1)
+        let request = try #require(requests.first)
+        #expect(request.httpMethod == "POST")
+        #expect(PushDeliveryConfirmationStub.body(of: request) == Data("{}".utf8))
+        #expect(store.fileNames == ["last-success"])
+    }
+
+    @Test("K58: a 302 redirect goes to the second host with a GET and the confirmation counts as delivered")
+    func redirect302ChangesToGet() async throws {
+        let target = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "https://\(target)/delivered?id=42"))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+
+        await confirmer.start(try confirmation(host: host)).value
+
+        let requests = PushDeliveryConfirmationStub.requests(to: target)
+        #expect(requests.count == 1)
+        #expect(requests.first?.httpMethod == "GET")
+        #expect(store.fileNames == ["last-success"])
+    }
+
+    @Test("K58: a 302 redirect to a host that answers 500 is a failure and the attempts go on")
+    func redirectToFailingHostRetries() async throws {
+        let target = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "https://\(target)/delivered?id=42"))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+        let confirmation = try confirmation(host: host)
+
+        await confirmer.start(confirmation).value
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).count == 3)
+        #expect(PushDeliveryConfirmationStub.requests(to: target).count == 3)
+        #expect(store.fileNames == [store.fileURL(for: confirmation, state: .released).lastPathComponent])
+        let json = try jsonObject(at: store.fileURL(for: confirmation, state: .released))
+        #expect(json["lastStatusCode"] as? Int == 500)
+    }
+
+    @Test("K59: a 302 without a new address makes one request, removes the record and does not repeat")
+    func redirectWithoutLocationIsRefusal() async throws {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(302))
         let store = PushDeliveryConfirmationStore.temporary()
         let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
 
@@ -213,8 +291,8 @@ struct PushDeliveryConfirmerTests {
         let elapsed = Date().timeIntervalSince(started)
         let offsets = offsets(to: host)
         #expect(offsets.count == 3)
-        #expect(offsets[1] - offsets[0] >= 400)
-        #expect(offsets[2] - offsets[1] >= 400)
+        #expect(offsets[1] >= 450)
+        #expect(offsets[2] >= 950)
         #expect(elapsed >= 0.9)
     }
 
@@ -267,8 +345,8 @@ struct PushDeliveryConfirmerTests {
         #expect(completions.value == 1)
     }
 
-    @Test("The same URL twice leaves one consistent record")
-    func sameUrlTwiceLeavesOneConsistentRecord() async throws {
+    @Test("The same push handled twice leaves one consistent record")
+    func samePushTwiceLeavesOneConsistentRecord() async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
         let store = PushDeliveryConfirmationStore.temporary()
         let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
@@ -284,6 +362,48 @@ struct PushDeliveryConfirmerTests {
         let record = try JSONDecoder().decode(PushDeliveryConfirmationRecord.self, from: data)
         #expect(record.url == confirmation.url.absoluteString)
         #expect(record.lastStatusCode == 500)
+    }
+
+    @Test("Two pushes with the same URL that both fail leave two records, each with its own receive time")
+    func sameUrlTwoFailedPushesLeaveTwoRecords() async throws {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+        let first = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let second = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_007))
+
+        let firstTask = confirmer.start(first)
+        let secondTask = confirmer.start(second)
+        await firstTask.value
+        await secondTask.value
+
+        #expect(store.fileNames.sorted() == [
+            store.fileURL(for: first, state: .released).lastPathComponent,
+            store.fileURL(for: second, state: .released).lastPathComponent
+        ].sorted())
+        for (push, receivedAt) in [(first, Int64(1_800_000_000_000)), (second, Int64(1_800_000_007_000))] {
+            let data = try Data(contentsOf: store.fileURL(for: push, state: .released))
+            let record = try JSONDecoder().decode(PushDeliveryConfirmationRecord.self, from: data)
+            #expect(record.receivedAt == receivedAt)
+            #expect(record.url == push.url.absoluteString)
+            #expect(record.lastStatusCode == 500)
+        }
+    }
+
+    @Test("The record of an earlier failed push survives a later successful push with the same URL")
+    func earlierRecordSurvivesLaterSuccess() async throws {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let earlier = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let later = try confirmation(host: host, receivedAt: Date(timeIntervalSince1970: 1_800_000_007))
+        await PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0).start(earlier).value
+        let earlierBytes = try Data(contentsOf: store.fileURL(for: earlier, state: .released))
+        PushDeliveryConfirmationStub.setAnswer(.status(204), for: host)
+
+        await PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0).start(later).value
+
+        #expect(store.fileNames.sorted() == [store.fileURL(for: earlier, state: .released).lastPathComponent, "last-success"].sorted())
+        #expect(try Data(contentsOf: store.fileURL(for: earlier, state: .released)) == earlierBytes)
     }
 
     @Test("The request is finished and the record is removed after the confirmer is released")
