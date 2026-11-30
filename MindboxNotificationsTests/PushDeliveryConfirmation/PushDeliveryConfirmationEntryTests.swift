@@ -344,6 +344,25 @@ struct PushDeliveryConfirmationEntryTests {
         #expect(calls.count == 1)
     }
 
+    @Test("pushDelivered(_:completion:) called through the protocol type confirms the delivery")
+    func protocolTypedCallConfirmsDelivery() async {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+        let service: any MindboxNotificationServiceProtocol = makeService(store: PushDeliveryConfirmationStore.temporary())
+        let request = makeRequest(deliveredUrl: "https://\(host)/delivered")
+        let calls = CallCounter()
+
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            service.pushDelivered(request) {
+                if calls.record() == 1 {
+                    continuation.resume()
+                }
+            }
+        }
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
+        #expect(calls.count == 1)
+    }
+
     @Test("pushDelivered(_:completion:) is reachable from Objective-C")
     func pushDeliveredIsReachableFromObjectiveC() {
         #expect(MindboxNotificationService().responds(to: NSSelectorFromString("pushDelivered:completion:")))
