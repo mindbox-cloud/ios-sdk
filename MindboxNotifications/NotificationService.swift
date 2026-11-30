@@ -45,23 +45,24 @@ extension MindboxNotificationService: MindboxNotificationServiceProtocol {
             return
         }
 
-        pushDelivered(request)
+        logPushDelivered(request)
 
         let payload = parse(request: request)
-        let confirmation = PushDeliveryConfirmation(deliveredUrl: payload?.withCallbacks?.callbacks?.deliveredUrl)
         let encodedImageURL = payload?.withImageURL?.imageUrl?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
         let imageURL = encodedImageURL.flatMap { URL(string: $0) }
+        let delivery = startDeliveryConfirmation(for: request)
 
-        guard confirmation != nil || imageURL != nil else {
+        guard delivery != nil || imageURL != nil else {
             proceedFinalStage(bestAttemptContent)
             return
         }
 
         let pending = DispatchGroup()
 
-        if let confirmation {
+        if let delivery {
             pending.enter()
-            deliveryConfirmer.start(confirmation) {
+            Task {
+                await delivery.value
                 pending.leave()
             }
         }
@@ -89,14 +90,31 @@ extension MindboxNotificationService: MindboxNotificationServiceProtocol {
     /// This is necessary as an indicator that the push notification has been delivered to Mindbox services.
     /// At the moment, this method only writes a push delivery log.
     public func pushDelivered(_ request: UNNotificationRequest) {
-        let message = "[NotificationService] \(#function), request id: \(request.identifier)"
-        print(message)
+        logPushDelivered(request)
+    }
+}
+
+extension MindboxNotificationService {
+    func startDeliveryConfirmation(for request: UNNotificationRequest) -> Task<Void, Never>? {
+        let deliveredUrl = parse(request: request)?.withCallbacks?.callbacks?.deliveredUrl
+        guard let confirmation = PushDeliveryConfirmation(deliveredUrl: deliveredUrl) else {
+            return nil
+        }
+        let key = "\(request.identifier)\n\(confirmation.url.absoluteString)"
+        return deliveryRegistry.task(for: key) {
+            deliveryConfirmer.start(confirmation)
+        }
     }
 }
 
 // MARK: Private methods for MindboxNotificationServiceProtocol
 
 private extension MindboxNotificationService {
+    func logPushDelivered(_ request: UNNotificationRequest) {
+        let message = "[NotificationService] pushDelivered(_:), request id: \(request.identifier)"
+        print(message)
+    }
+
     func downloadImage(with url: URL, completion: @escaping () -> Void) {
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             defer { completion() }
