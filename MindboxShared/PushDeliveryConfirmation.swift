@@ -23,12 +23,15 @@ public struct PushDeliveryConfirmation: Equatable, Sendable {
     public init?(deliveredUrl: String?, receivedAt: Date = Date()) {
         guard let deliveredUrl,
               let url = URL(string: deliveredUrl),
-              url.scheme?.lowercased() == "https",
-              url.host?.isEmpty == false,
+              Self.isAllowedAddress(url),
               URLComponents(url: url, resolvingAgainstBaseURL: false) != nil else {
             return nil
         }
         self.init(url: url, receivedAt: receivedAt)
+    }
+
+    static func isAllowedAddress(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host?.isEmpty == false
     }
 
     public func request(sentAt: Date = Date(), headers: [String: String]) -> URLRequest {

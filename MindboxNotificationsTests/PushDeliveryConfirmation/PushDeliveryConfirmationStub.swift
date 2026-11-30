@@ -29,6 +29,10 @@ final class PushDeliveryConfirmationStub: URLProtocol {
         return host
     }
 
+    static func setAnswer(_ answer: Answer, for host: String) {
+        lock.withLock { answers[host] = answer }
+    }
+
     static func requests(to host: String) -> [URLRequest] {
         lock.withLock { received[host] ?? [] }
     }
