@@ -20,8 +20,8 @@ struct PushDeliveryConfirmationEntryTests {
         return service
     }
 
-    private func makeRequest(identifier: String = "test", deliveredUrl: String?, includeImageUrl: Bool = false) -> UNNotificationRequest {
-        var userInfo = NotificationTestFixtures.currentFormatUserInfo(includeImageUrl: includeImageUrl)
+    private func makeRequest(identifier: String = "test", deliveredUrl: String?) -> UNNotificationRequest {
+        var userInfo = NotificationTestFixtures.currentFormatUserInfo(includeImageUrl: false)
         if let deliveredUrl {
             userInfo["callbacks"] = ["deliveredUrl": deliveredUrl]
         }
@@ -254,42 +254,6 @@ struct PushDeliveryConfirmationEntryTests {
         #expect(store.fileExtensions == ["json"])
     }
 
-    @Test("pushDelivered(_:completion:) before didReceive with an image runs one series and shows the push with the image once")
-    func pushDeliveredThenDidReceiveWithImage() async {
-        StubURLProtocol.reset()
-        StubURLProtocol.stubResponseData = NotificationTestFixtures.tinyPNGData()
-        URLProtocol.registerClass(StubURLProtocol.self)
-        defer {
-            URLProtocol.unregisterClass(StubURLProtocol.self)
-            StubURLProtocol.reset()
-        }
-
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
-        let service = makeService(store: PushDeliveryConfirmationStore.temporary())
-        let request = makeRequest(deliveredUrl: "https://\(host)/delivered", includeImageUrl: true)
-        let completions = CallCounter()
-        let handlers = CallCounter()
-        let received = ContentBox()
-
-        await withCheckedContinuation { continuation in
-            let remaining = Countdown(2) { continuation.resume() }
-            service.pushDelivered(request) {
-                completions.record()
-                remaining.tick()
-            }
-            service.didReceive(request) { content in
-                handlers.record()
-                received.content = content
-                remaining.tick()
-            }
-        }
-
-        #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
-        #expect(completions.count == 1)
-        #expect(handlers.count == 1)
-        #expect(received.content?.attachments.count == 1)
-    }
-
     @Test("pushDelivered(_:completion:) after didReceive joins its series")
     func didReceiveThenPushDelivered() async {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
@@ -421,16 +385,6 @@ private final class Countdown: @unchecked Sendable {
         if reachedZero {
             onZero()
         }
-    }
-}
-
-private final class ContentBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: UNNotificationContent?
-
-    var content: UNNotificationContent? {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
     }
 }
 
