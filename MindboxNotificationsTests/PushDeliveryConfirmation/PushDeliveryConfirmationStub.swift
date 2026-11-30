@@ -23,6 +23,8 @@ final class PushDeliveryConfirmationStub: URLProtocol {
     nonisolated(unsafe) private static var answers: [String: Answer] = [:]
     nonisolated(unsafe) private static var received: [String: [URLRequest]] = [:]
 
+    private var timers: [Timer] = []
+
     static func makeHost(answering answer: Answer) -> String {
         let host = "\(UUID().uuidString.lowercased()).confirmation.test"
         lock.withLock { answers[host] = answer }
@@ -73,12 +75,12 @@ final class PushDeliveryConfirmationStub: URLProtocol {
         case .status(let code):
             respond(url: url, code: code, headers: nil)
         case .delayedStatus(let code, let delay):
-            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
+            onLoadingThread(after: delay) { [weak self] in
                 self?.respond(url: url, code: code, headers: nil)
             }
         case .redirect(let location, let status, let delay):
             let original = request
-            DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
+            onLoadingThread(after: delay) { [weak self] in
                 self?.redirect(original, to: location, status: status)
             }
         case .failure(let code):
@@ -88,7 +90,16 @@ final class PushDeliveryConfirmationStub: URLProtocol {
         }
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        timers.forEach { $0.invalidate() }
+        timers.removeAll()
+    }
+
+    private func onLoadingThread(after delay: TimeInterval, _ work: @escaping () -> Void) {
+        let timer = Timer(timeInterval: delay, repeats: false) { _ in work() }
+        RunLoop.current.add(timer, forMode: .common)
+        timers.append(timer)
+    }
 
     private static func resolve(_ answer: Answer, at index: Int) -> Answer {
         guard case .sequence(let answers) = answer, !answers.isEmpty else {

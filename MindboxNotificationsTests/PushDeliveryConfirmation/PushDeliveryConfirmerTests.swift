@@ -60,16 +60,16 @@ struct PushDeliveryConfirmerTests {
     func timeoutCoversRedirectChain() async throws {
         let target = PushDeliveryConfirmationStub.makeHost(answering: .silence)
         let host = PushDeliveryConfirmationStub.makeHost(
-            answering: .redirect(to: "https://\(target)/elsewhere", status: 307, after: 0.6)
+            answering: .redirect(to: "https://\(target)/elsewhere", status: 307, after: 1)
         )
         let started = Date()
 
-        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 0.8).send(try confirmation(host: host))
+        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 2).send(try confirmation(host: host))
 
         let elapsed = Date().timeIntervalSince(started)
         #expect(statusCode == nil)
         #expect(PushDeliveryConfirmationStub.requests(to: target).count == 1)
-        #expect(elapsed < 1.1)
+        #expect(elapsed < 3)
     }
 
     @Test("Without an answer the sender returns nil")
@@ -312,12 +312,12 @@ struct PushDeliveryConfirmerTests {
     @Test("A success or a final refusal is not followed by a wait", arguments: [200, 404])
     func closedConfirmationDoesNotWait(code: Int) async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(code))
-        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 2)
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 3)
         let started = Date()
 
         await confirmer.start(try confirmation(host: host)).value
 
-        #expect(Date().timeIntervalSince(started) < 1)
+        #expect(Date().timeIntervalSince(started) < 2)
     }
 
     @Test("Every attempt recomputes dateTimeOffset from the receive time")

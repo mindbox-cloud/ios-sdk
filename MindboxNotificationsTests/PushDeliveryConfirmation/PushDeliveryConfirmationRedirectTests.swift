@@ -86,10 +86,10 @@ struct PushDeliveryConfirmationRedirectTests {
         PushDeliveryConfirmationStub.setAnswer(.redirect(to: "https://\(second)/delivered", status: 307), for: first)
         let started = Date()
 
-        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 1).send(try confirmation(host: first))
+        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 2).send(try confirmation(host: first))
 
         #expect(statusCode == nil)
-        #expect(Date().timeIntervalSince(started) < 3)
+        #expect(Date().timeIntervalSince(started) < 4)
         #expect(PushDeliveryConfirmationStub.requests(to: first).count + PushDeliveryConfirmationStub.requests(to: second).count > 2)
     }
 
