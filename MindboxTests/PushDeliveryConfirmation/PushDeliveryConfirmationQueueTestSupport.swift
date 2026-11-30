@@ -146,22 +146,21 @@ final class QueueTestSender: PushDeliveryConfirmationSending, @unchecked Sendabl
     }
 
     func send(_ confirmation: PushDeliveryConfirmation, sentAt: Date) async -> Int? {
-        let result: (reply: Reply, ready: [CheckedContinuation<Void, Never>]) = lock.withLock {
-            log.append(Call(confirmation: confirmation, sentAt: sentAt))
-            let reply = replies.isEmpty ? .status(200) : replies.removeFirst()
-            let ready = waiters.filter { $0.count <= log.count }.map(\.continuation)
-            waiters.removeAll { $0.count <= log.count }
-            return (reply, ready)
-        }
-        result.ready.forEach { $0.resume() }
-        switch result.reply {
+        let call = Call(confirmation: confirmation, sentAt: sentAt)
+        let reply: Reply = lock.withLock { replies.isEmpty ? .status(200) : replies.removeFirst() }
+        switch reply {
         case let .status(code):
+            record(call).forEach { $0.resume() }
             return code
         case .hold:
-            return await hold()
+            return await hold(call)
         case .holdIgnoringCancellation:
             return await withCheckedContinuation { (continuation: CheckedContinuation<Int?, Never>) in
-                lock.withLock { held = continuation }
+                let ready: [CheckedContinuation<Void, Never>] = lock.withLock {
+                    held = continuation
+                    return recordLocked(call)
+                }
+                ready.forEach { $0.resume() }
             }
         }
     }
@@ -187,15 +186,29 @@ final class QueueTestSender: PushDeliveryConfirmationSending, @unchecked Sendabl
         }
     }
 
-    private func hold() async -> Int? {
+    private func record(_ call: Call) -> [CheckedContinuation<Void, Never>] {
+        lock.withLock { recordLocked(call) }
+    }
+
+    private func recordLocked(_ call: Call) -> [CheckedContinuation<Void, Never>] {
+        log.append(call)
+        let ready = waiters.filter { $0.count <= log.count }.map(\.continuation)
+        waiters.removeAll { $0.count <= log.count }
+        return ready
+    }
+
+    private func hold(_ call: Call) async -> Int? {
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Int?, Never>) in
-                let cancelled: Bool = lock.withLock {
-                    guard !Task.isCancelled else { return true }
-                    held = continuation
-                    return false
+                let result: (cancelled: Bool, ready: [CheckedContinuation<Void, Never>]) = lock.withLock {
+                    let cancelled = Task.isCancelled
+                    if !cancelled {
+                        held = continuation
+                    }
+                    return (cancelled, recordLocked(call))
                 }
-                if cancelled {
+                result.ready.forEach { $0.resume() }
+                if result.cancelled {
                     continuation.resume(returning: nil)
                 }
             }
