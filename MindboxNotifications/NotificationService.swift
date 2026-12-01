@@ -49,12 +49,6 @@ public protocol MindboxNotificationServiceProtocol: MindboxPushNotificationProto
     func pushDelivered(_ request: UNNotificationRequest, completion: @escaping () -> Void)
 }
 
-public extension MindboxNotificationServiceProtocol {
-    func pushDelivered(_ request: UNNotificationRequest, completion: @escaping () -> Void) {
-        completion()
-    }
-}
-
 // MARK: - MindboxNotificationServiceProtocol
 
 extension MindboxNotificationService: MindboxNotificationServiceProtocol {

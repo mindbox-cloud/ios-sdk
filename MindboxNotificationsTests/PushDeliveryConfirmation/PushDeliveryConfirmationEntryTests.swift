@@ -352,18 +352,6 @@ struct PushDeliveryConfirmationEntryTests {
         #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
     }
 
-    @Test("A foreign service type gets pushDelivered(_:completion:) that calls completion")
-    func foreignServiceCallsCompletion() {
-        let service = ForeignNotificationService()
-        let calls = CallCounter()
-
-        service.pushDelivered(makeRequest(deliveredUrl: nil)) {
-            calls.record()
-        }
-
-        #expect(calls.count == 1)
-    }
-
     @Test("pushDelivered(_:completion:) called through the protocol type confirms the delivery")
     func protocolTypedCallConfirmsDelivery() async {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
@@ -425,19 +413,4 @@ private final class Countdown: @unchecked Sendable {
             onZero()
         }
     }
-}
-
-private struct ForeignNotificationService: MindboxNotificationServiceProtocol {
-    var contentHandler: ((UNNotificationContent) -> Void)?
-    var bestAttemptContent: UNMutableNotificationContent?
-
-    func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {}
-
-    func serviceExtensionTimeWillExpire() {}
-
-    func pushDelivered(_ request: UNNotificationRequest) {}
-
-    func isMindboxPush(userInfo: [AnyHashable: Any]) -> Bool { false }
-
-    func getMindboxPushData(userInfo: [AnyHashable: Any]) -> MBPushNotification? { nil }
 }
