@@ -7,6 +7,7 @@
 
 import Testing
 import Foundation
+import CryptoKit
 import UserNotifications
 @_spi(Internal) @testable import MindboxNotifications
 
@@ -33,8 +34,9 @@ struct PushDeliveryConfirmationEntryTests {
         Int64((Date().timeIntervalSince1970 * 1000).rounded())
     }
 
-    private func waitForNextMillisecond(after millisecond: Int64) {
-        while currentMillisecond() == millisecond {}
+    private func recordName(address: String, millisecond: Int64, requestIdentifier: String) -> String {
+        let source = "\(address)\n\(millisecond)\n\(requestIdentifier)"
+        return SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private func pushDelivered<Snapshot>(
@@ -106,13 +108,31 @@ struct PushDeliveryConfirmationEntryTests {
         let service = makeService(store: store)
 
         let first = service.startDeliveryConfirmation(for: makeRequest(identifier: "first", deliveredUrl: "https://\(host)/delivered"))
-        waitForNextMillisecond(after: currentMillisecond())
         let second = service.startDeliveryConfirmation(for: makeRequest(identifier: "second", deliveredUrl: "https://\(host)/delivered"))
         await first?.value
         await second?.value
 
         #expect(PushDeliveryConfirmationStub.requests(to: host).count == 6)
         #expect(store.fileExtensions == ["json", "json"])
+    }
+
+    @Test("The record of a push is named by its address, receive time and request identifier")
+    func recordNameIncludesRequestIdentifier() async {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
+        let store = PushDeliveryConfirmationStore.temporary()
+        let service = makeService(store: store)
+        let address = "https://\(host)/delivered"
+
+        let before = currentMillisecond()
+        let task = service.startDeliveryConfirmation(for: makeRequest(identifier: "push-1", deliveredUrl: address))
+        let after = currentMillisecond()
+        await task?.value
+
+        let possibleNames = (before...after).map {
+            recordName(address: address, millisecond: $0, requestIdentifier: "push-1") + ".json"
+        }
+        #expect(store.fileNames.count == 1)
+        #expect(store.fileNames.allSatisfy(possibleNames.contains))
     }
 
     @Test("One identifier with two addresses runs a series for each address")

@@ -145,7 +145,7 @@ extension MindboxNotificationService: MindboxNotificationServiceProtocol {
 extension MindboxNotificationService {
     func startDeliveryConfirmation(for request: UNNotificationRequest) -> Task<Void, Never>? {
         let deliveredUrl = parse(request: request)?.withCallbacks?.callbacks?.deliveredUrl
-        guard let confirmation = PushDeliveryConfirmation(deliveredUrl: deliveredUrl) else {
+        guard let confirmation = PushDeliveryConfirmation(deliveredUrl: deliveredUrl, requestIdentifier: request.identifier) else {
             return nil
         }
         let key = "\(request.identifier)\n\(confirmation.url.absoluteString)"
