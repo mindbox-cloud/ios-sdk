@@ -44,11 +44,11 @@ final class PushDeliveryConfirmer: Sendable {
     @discardableResult
     func start(_ confirmation: PushDeliveryConfirmation, completion: (@Sendable () -> Void)? = nil) -> Task<Void, Never> {
         try? store?.save(confirmation)
-        let startedAt = ProcessInfo.processInfo.systemUptime
+        let startedAt = Self.monotonicTime()
         return Task { [sender, store, attemptInterval, now] in
             var lastStatusCode: Int?
             for attempt in 0..<Self.maxAttempts {
-                await Self.wait(untilUptime: startedAt + Double(attempt) * attemptInterval)
+                await Self.wait(until: startedAt + Double(attempt) * attemptInterval)
                 lastStatusCode = await sender.send(confirmation, sentAt: now())
                 switch Self.outcome(of: lastStatusCode) {
                 case .delivered:
@@ -69,10 +69,14 @@ final class PushDeliveryConfirmer: Sendable {
         }
     }
 
-    private static func wait(untilUptime uptime: TimeInterval) async {
-        let remaining = uptime - ProcessInfo.processInfo.systemUptime
+    private static func wait(until deadline: TimeInterval) async {
+        let remaining = deadline - monotonicTime()
         guard remaining > 0 else { return }
         try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000))
+    }
+
+    private static func monotonicTime() -> TimeInterval {
+        TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / TimeInterval(NSEC_PER_SEC)
     }
 
     static func outcome(of statusCode: Int?) -> Outcome {
