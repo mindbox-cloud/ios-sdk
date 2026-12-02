@@ -8,7 +8,7 @@
 
 import Foundation
 
-public enum Status: String, UnknownCodable {
+public enum Status: String, UnknownCodable, Sendable {
     case success = "Success"
     case validationError = "ValidationError"
     case protocolError = "ProtocolError"

@@ -8,7 +8,7 @@
 
 import Foundation
 
-public enum LogCategory: String, CaseIterable {
+public enum LogCategory: String, CaseIterable, Sendable {
 
     case general
     case network

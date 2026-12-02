@@ -19,7 +19,7 @@ open class RequestedPromotionRequest: Encodable {
     }
 }
 
-public enum PromotionType: String, Codable {
+public enum PromotionType: String, Codable, Sendable {
     case balance
     case externalPromoAction
     case issuedCoupon

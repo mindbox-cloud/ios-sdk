@@ -9,6 +9,6 @@
 import Foundation
 import MindboxLogger
 
-public enum ContentTypeResponse: String, UnknownDecodable {
+public enum ContentTypeResponse: String, UnknownDecodable, Sendable {
     case possibleDiscounts, text, unknown
 }

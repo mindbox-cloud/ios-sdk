@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum DateFormat: String, CaseIterable {
+public enum DateFormat: String, CaseIterable, Sendable {
     case api = "yyyy-MM-dd'T'HH:mm:ss"
     case utc = "yyyy-MM-dd'T'HH:mm:ss'Z'"
     case utcWithMillis = "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"

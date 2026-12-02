@@ -9,6 +9,6 @@
 import Foundation
 import MindboxLogger
 
-public enum LimitTypeResponse: String, UnknownCodable {
+public enum LimitTypeResponse: String, UnknownCodable, Sendable {
     case groupLimit, personalLimit, unknown
 }

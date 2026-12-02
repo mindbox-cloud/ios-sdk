@@ -77,7 +77,7 @@ open class LineRequest: Encodable {
     }
 }
 
-public enum QuantityTypeRequest: CustomStringConvertible {
+public enum QuantityTypeRequest: CustomStringConvertible, Sendable {
     case int(Int)
     case double(Double)
 

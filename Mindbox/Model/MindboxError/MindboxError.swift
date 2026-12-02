@@ -194,7 +194,7 @@ public extension MindboxError {
     }
 }
 
-public struct InternalError: CustomStringConvertible {
+public struct InternalError: CustomStringConvertible, Sendable {
     let errorKey: String
     var rawError: Error?
     var statusCode: Int?
@@ -273,7 +273,7 @@ public struct InternalError: CustomStringConvertible {
     }
 }
 
-public enum ErrorKey: String {
+public enum ErrorKey: String, Sendable {
     case general = "Error_general"
     case parsing = "Error_parsing"
     case invalidConfiguration = "Invalid_Configuration"

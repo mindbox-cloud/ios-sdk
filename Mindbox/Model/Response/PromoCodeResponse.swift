@@ -15,7 +15,7 @@ open class PromoCodeResponse: Codable {
     public let blockedDateTimeUtc: DateTime?
 }
 
-public enum IssueStatusResponse: String, UnknownCodable {
+public enum IssueStatusResponse: String, UnknownCodable, Sendable {
     case received = "Received"
     case promoCodeNotFound = "PromoCodeNotFound"
     case promoCodePoolNotFound = "PromoCodePoolNotFound"

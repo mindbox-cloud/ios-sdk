@@ -8,7 +8,7 @@
 import Foundation
 import MindboxLogger
 
-public enum PeriodTypeResponse: String, UnknownCodable {
+public enum PeriodTypeResponse: String, UnknownCodable, Sendable {
     case fixedDays = "FixedDays"
     case fixedMonths = "FixedMonths"
     case fixedWeeks = "FixedWeeks"

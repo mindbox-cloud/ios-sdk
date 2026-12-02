@@ -20,7 +20,7 @@ import Foundation
  5. none
  */
 @objc
-public enum LogLevel: Int, CaseIterable, Comparable, Equatable {
+public enum LogLevel: Int, CaseIterable, Comparable, Equatable, Sendable {
     case debug = 0
     case info = 1
     case `default` = 2

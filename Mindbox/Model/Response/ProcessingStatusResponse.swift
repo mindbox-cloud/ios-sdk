@@ -9,7 +9,7 @@
 import Foundation
 import MindboxLogger
 
-public enum ProcessingStatusResponse: String, UnknownCodable {
+public enum ProcessingStatusResponse: String, UnknownCodable, Sendable {
     case success = "Success"
     case processed = "Processed"
     case notProcessed = "NotProcessed"

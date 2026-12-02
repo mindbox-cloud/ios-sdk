@@ -8,7 +8,7 @@
 
 import Foundation
 
-public struct LoggerErrorModel {
+public struct LoggerErrorModel: Sendable {
     public init(errorType: LoggerErrorType, description: String? = nil, status: String? = nil, statusCode: Int? = nil, errorKey: String? = nil) {
         self.errorType = errorType
         self.description = description
@@ -24,7 +24,7 @@ public struct LoggerErrorModel {
     let errorKey: String?
 }
 
-public enum LoggerErrorType: String {
+public enum LoggerErrorType: String, Sendable {
     case validation
     case `protocol`
     case server

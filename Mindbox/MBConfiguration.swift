@@ -12,7 +12,7 @@ import MindboxLogger
 ///
 /// - Throws:`MindboxError.internalError` for invalid initialization parameters
 
-public struct MBConfiguration: Codable {
+public struct MBConfiguration: Codable, Sendable {
     public let endpoint: String
     public let domain: String
     public var operationsDomain: String?

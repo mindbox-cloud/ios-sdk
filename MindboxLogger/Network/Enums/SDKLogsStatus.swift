@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum SDKLogsStatus: Equatable {
+public enum SDKLogsStatus: Equatable, Sendable {
     case ok
     case noData
     case elderLog(date: String)

@@ -8,7 +8,7 @@
 import Foundation
 import MindboxLogger
 
-public enum AmountBenefitsTypeResponse: String, UnknownCodable {
+public enum AmountBenefitsTypeResponse: String, UnknownCodable, Sendable {
     case price = "Price"
     case percent = "Percent"
     case absolute = "Absolute"

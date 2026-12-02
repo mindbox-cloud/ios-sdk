@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct LogMessage {
+public struct LogMessage: Sendable {
     public let timestamp: Date
     public let message: String
 

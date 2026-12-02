@@ -9,6 +9,6 @@
 import Foundation
 import MindboxLogger
 
-public enum Sex: String, UnknownCodable {
+public enum Sex: String, UnknownCodable, Sendable {
     case male, female, unknown
 }

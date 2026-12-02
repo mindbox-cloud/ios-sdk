@@ -9,6 +9,6 @@
 import Foundation
 import MindboxLogger
 
-public enum UsageServiceStatusResponse: String, UnknownCodable {
+public enum UsageServiceStatusResponse: String, UnknownCodable, Sendable {
     case available, unavailable, unknown
 }

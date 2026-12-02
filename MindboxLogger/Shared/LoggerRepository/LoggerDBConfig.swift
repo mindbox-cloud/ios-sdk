@@ -8,7 +8,7 @@
 
 import Foundation
 
-public struct LoggerDBConfig {
+public struct LoggerDBConfig: Sendable {
     public let dbSizeLimitKB: Int
     public let lowWaterRatio: Double
     public let minDeleteFraction: Double

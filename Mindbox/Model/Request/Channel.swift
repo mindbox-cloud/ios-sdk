@@ -9,7 +9,7 @@
 import Foundation
 import MindboxLogger
 
-public enum Channel: String, UnknownCodable {
+public enum Channel: String, UnknownCodable, Sendable {
     case email = "Email"
     case sms = "Sms"
     case viber = "Viber"

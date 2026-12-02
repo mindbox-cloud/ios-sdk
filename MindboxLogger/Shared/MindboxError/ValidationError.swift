@@ -8,7 +8,7 @@
 
 import Foundation
 
-public struct ValidationError: Codable, CustomStringConvertible {
+public struct ValidationError: Codable, CustomStringConvertible, Sendable {
     public let status: Status
     /// Array of validation problems
     public let validationMessages: [ValidationMessage]
@@ -18,7 +18,7 @@ public struct ValidationError: Codable, CustomStringConvertible {
     }
 }
 
-public struct ValidationMessage: Codable {
+public struct ValidationMessage: Codable, Sendable {
     /// Message for specified field
     public let message: String?
     /// Location of field

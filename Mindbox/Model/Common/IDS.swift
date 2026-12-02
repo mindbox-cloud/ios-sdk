@@ -10,7 +10,7 @@ import Foundation
 
 // MARK: - IDS
 
-public struct IDS: Codable {
+public struct IDS: Codable, Sendable {
     public typealias DictionaryType = [String: String]
 
     private var value: [String: String] = [:]

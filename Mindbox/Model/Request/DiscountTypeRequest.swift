@@ -8,7 +8,7 @@
 
 import Foundation
 
-public enum DiscountTypeRequest: String, Encodable {
+public enum DiscountTypeRequest: String, Encodable, Sendable {
     case promoCode
     case externalPromoAction
 }

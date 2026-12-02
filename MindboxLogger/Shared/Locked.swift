@@ -59,3 +59,5 @@ public final class Locked<Value> {
         return try body(&value)
     }
 }
+
+extension Locked: @unchecked Sendable where Value: Sendable {}

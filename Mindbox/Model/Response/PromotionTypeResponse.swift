@@ -9,6 +9,6 @@
 import Foundation
 import MindboxLogger
 
-public enum PromotionTypeResponse: String, UnknownCodable {
+public enum PromotionTypeResponse: String, UnknownCodable, Sendable {
     case mindbox, external, unknown
 }

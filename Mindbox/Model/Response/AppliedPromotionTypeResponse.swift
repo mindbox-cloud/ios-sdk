@@ -9,7 +9,7 @@
 import Foundation
 import MindboxLogger
 
-public enum AppliedPromotionTypeResponse: String, UnknownCodable {
+public enum AppliedPromotionTypeResponse: String, UnknownCodable, Sendable {
     case discount
     case correctionDiscount
     case deliveryDiscount
