@@ -153,11 +153,12 @@ struct TrackVisitManagerTests {
     @Test("MBSessionManager drops the unused skip when the app enters background")
     func sessionManagerDropsUnusedSkipOnBackground() throws {
         let (sut, dbSpy, _) = makeSUT()
-        let sessionManager = MBSessionManager(trackVisitManager: sut)
+        let notificationCenter = NotificationCenter()
+        let sessionManager = MBSessionManager(trackVisitManager: sut, notificationCenter: notificationCenter)
 
         try sut.track(.universalLink(makeUserActivity()))
         withExtendedLifetime(sessionManager) {
-            NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+            notificationCenter.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
         }
         try sut.trackDirect()
 
