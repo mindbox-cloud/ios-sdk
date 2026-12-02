@@ -61,7 +61,10 @@ struct PushDeliveryConfirmationStore: Sendable {
     }
 
     func fileURL(for confirmation: PushDeliveryConfirmation, state: State) -> URL {
-        let source = "\(confirmation.url.absoluteString)\n\(Self.milliseconds(confirmation.receivedAt))"
+        var source = "\(confirmation.url.absoluteString)\n\(Self.milliseconds(confirmation.receivedAt))"
+        if let requestIdentifier = confirmation.requestIdentifier {
+            source += "\n\(requestIdentifier)"
+        }
         let digest = SHA256.hash(data: Data(source.utf8))
         let name = digest.map { String(format: "%02x", $0) }.joined()
         let pathExtension = state == .pending ? PushDeliveryConfirmationRecord.pendingExtension : PushDeliveryConfirmationRecord.releasedExtension

@@ -25,6 +25,7 @@ public class MindboxNotificationService: NSObject {
 
     var pushValidator: PushValidator?
     lazy var deliveryConfirmer = PushDeliveryConfirmer()
+    var deliveryRegistry = PushDeliveryConfirmationRegistry.shared
 
     // MARK: Public initializer
 

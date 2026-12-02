@@ -175,6 +175,48 @@ struct MindboxNotificationServiceTests {
         #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
     }
 
+    @Test("pushDelivered(_:completion:) before didReceive with an image runs one series and shows the push with the image once")
+    func pushDeliveredThenDidReceiveWithImage() async {
+        StubURLProtocol.reset()
+        StubURLProtocol.stubResponseData = NotificationTestFixtures.tinyPNGData()
+        URLProtocol.registerClass(StubURLProtocol.self)
+        defer {
+            URLProtocol.unregisterClass(StubURLProtocol.self)
+            StubURLProtocol.reset()
+        }
+
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+        service.deliveryRegistry = PushDeliveryConfirmationRegistry()
+        service.deliveryConfirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 0)
+        var userInfo = NotificationTestFixtures.currentFormatUserInfo()
+        userInfo["callbacks"] = ["deliveredUrl": "https://\(host)/delivered"]
+        let request = NotificationTestFixtures.makeRequest(userInfo: userInfo, title: "Test title", body: "Test description")
+        let completions = CallLog()
+        let handlers = CallLog()
+        let pending = DispatchGroup()
+
+        pending.enter()
+        pending.enter()
+        service.pushDelivered(request) {
+            if completions.record() == 1 {
+                pending.leave()
+            }
+        }
+        service.didReceive(request) { content in
+            if handlers.record(content) == 1 {
+                pending.leave()
+            }
+        }
+        await withCheckedContinuation { continuation in
+            pending.notify(queue: .global()) { continuation.resume() }
+        }
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).count == 1)
+        #expect(completions.count == 1)
+        #expect(handlers.count == 1)
+        #expect(handlers.content?.attachments.count == 1)
+    }
+
     @Test("The push is shown only after the third attempt")
     func pushWaitsForAllAttempts() async {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(500))
@@ -226,8 +268,60 @@ struct MindboxNotificationServiceTests {
 
     @Test("pushDelivered runs without producing best-attempt content")
     func pushDeliveredRuns() {
+        let legacy: LegacyPushDelivered = service
         let request = NotificationTestFixtures.makeRequest(userInfo: NotificationTestFixtures.currentFormatUserInfo())
-        service.pushDelivered(request)
+        legacy.legacyPushDelivered(request)
         #expect(service.bestAttemptContent == nil)
+    }
+
+    @Test("pushDelivered(_:) sends no request and writes no file for a push with a deliveredUrl")
+    func pushDeliveredSendsNothing() {
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
+        let store = PushDeliveryConfirmationStore.temporary()
+        service.deliveryRegistry = PushDeliveryConfirmationRegistry()
+        service.deliveryConfirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
+        var userInfo = NotificationTestFixtures.currentFormatUserInfo()
+        userInfo["callbacks"] = ["deliveredUrl": "https://\(host)/delivered"]
+        let request = NotificationTestFixtures.makeRequest(userInfo: userInfo)
+        let legacy: LegacyPushDelivered = service
+
+        legacy.legacyPushDelivered(request)
+
+        #expect(PushDeliveryConfirmationStub.requests(to: host).isEmpty)
+        #expect(store.fileNames.isEmpty)
+        #expect(service.bestAttemptContent == nil)
+    }
+}
+
+private protocol LegacyPushDelivered {
+    func legacyPushDelivered(_ request: UNNotificationRequest)
+}
+
+extension MindboxNotificationService: LegacyPushDelivered {
+    @available(*, deprecated)
+    fileprivate func legacyPushDelivered(_ request: UNNotificationRequest) {
+        pushDelivered(request)
+    }
+}
+
+private final class CallLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    private var lastContent: UNNotificationContent?
+
+    var count: Int {
+        lock.withLock { calls }
+    }
+
+    var content: UNNotificationContent? {
+        lock.withLock { lastContent }
+    }
+
+    func record(_ content: UNNotificationContent? = nil) -> Int {
+        lock.withLock {
+            calls += 1
+            lastContent = content
+            return calls
+        }
     }
 }

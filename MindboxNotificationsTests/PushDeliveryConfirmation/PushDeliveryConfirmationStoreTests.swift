@@ -28,9 +28,14 @@ struct PushDeliveryConfirmationStoreTests {
 
     private func confirmation(
         address: String? = nil,
-        receivedAt: Date = Date(timeIntervalSince1970: 1_800_000_000.5)
+        receivedAt: Date = Date(timeIntervalSince1970: 1_800_000_000.5),
+        requestIdentifier: String? = nil
     ) throws -> PushDeliveryConfirmation {
-        PushDeliveryConfirmation(url: try #require(URL(string: address ?? self.address)), receivedAt: receivedAt)
+        PushDeliveryConfirmation(
+            url: try #require(URL(string: address ?? self.address)),
+            receivedAt: receivedAt,
+            requestIdentifier: requestIdentifier
+        )
     }
 
     private func jsonObject(at url: URL) throws -> [String: Any] {
@@ -88,6 +93,31 @@ struct PushDeliveryConfirmationStoreTests {
         #expect(store.fileNames == [store.fileURL(for: earlier, state: .pending).lastPathComponent])
         #expect(try Data(contentsOf: store.fileURL(for: earlier, state: .pending)) == earlierBytes)
         #expect(store.fileURL(for: earlier, state: .pending).deletingPathExtension() != store.fileURL(for: later, state: .pending).deletingPathExtension())
+    }
+
+    @Test("The same URL and receive time with two request identifiers is two records, and one is untouched by releasing and removing the other")
+    func sameUrlSameTimeTwoRequests() throws {
+        let store = PushDeliveryConfirmationStore.temporary()
+        let first = try confirmation(requestIdentifier: "first")
+        let second = try confirmation(requestIdentifier: "second")
+
+        try store.save(first)
+        try store.save(second)
+        #expect(store.fileNames.count == 2)
+        try store.release(first, lastStatusCode: 500, lastAttemptAt: Date(timeIntervalSince1970: 1_800_000_004))
+        store.remove(second)
+
+        #expect(store.fileNames == [store.fileURL(for: first, state: .released).lastPathComponent])
+    }
+
+    @Test("The name of a record with a request identifier is the hash of the URL, the receive time and the identifier")
+    func nameWithRequestIdentifier() throws {
+        let store = PushDeliveryConfirmationStore.temporary()
+        let expected = SHA256.hash(data: Data("\(address)\n1800000000500\npush-1".utf8)).map { String(format: "%02x", $0) }.joined()
+
+        try store.save(try confirmation(requestIdentifier: "push-1"))
+
+        #expect(store.fileNames == ["\(expected).pending"])
     }
 
     @Test("One confirmation saved, released and removed touches only its own file under one name")

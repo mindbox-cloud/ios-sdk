@@ -14,20 +14,22 @@ public struct PushDeliveryConfirmation: Equatable, Sendable {
 
     public let url: URL
     public let receivedAt: Date
+    public let requestIdentifier: String?
 
-    public init(url: URL, receivedAt: Date) {
+    public init(url: URL, receivedAt: Date, requestIdentifier: String? = nil) {
         self.url = url
         self.receivedAt = receivedAt
+        self.requestIdentifier = requestIdentifier
     }
 
-    public init?(deliveredUrl: String?, receivedAt: Date = Date()) {
+    public init?(deliveredUrl: String?, receivedAt: Date = Date(), requestIdentifier: String? = nil) {
         guard let deliveredUrl,
               let url = URL(string: deliveredUrl),
               Self.isAllowedAddress(url),
               URLComponents(url: url, resolvingAgainstBaseURL: false) != nil else {
             return nil
         }
-        self.init(url: url, receivedAt: receivedAt)
+        self.init(url: url, receivedAt: receivedAt, requestIdentifier: requestIdentifier)
     }
 
     static func isAllowedAddress(_ url: URL) -> Bool {
