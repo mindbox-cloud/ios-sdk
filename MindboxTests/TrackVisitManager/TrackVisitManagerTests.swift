@@ -8,6 +8,7 @@
 
 import Testing
 import Foundation
+import UIKit
 @testable import Mindbox
 
 @Suite("TrackVisitManager", .tags(.trackVisit))
@@ -121,6 +122,48 @@ struct TrackVisitManagerTests {
         let secondBody = try decodeTrackVisit(from: dbSpy.createdEvents[1])
         #expect(firstBody.source == .link)
         #expect(secondBody.source == .direct)
+    }
+
+    // MARK: - Background drops an unused skip
+
+    @Test("universal link opened in the active app does not skip the direct visit after background")
+    func backgroundDropsUnusedSkip() throws {
+        let (sut, dbSpy, _) = makeSUT()
+
+        try sut.track(.universalLink(makeUserActivity()))
+        sut.appDidEnterBackground()
+        try sut.trackDirect()
+
+        let sources = try dbSpy.createdEvents.map { try decodeTrackVisit(from: $0).source }
+        #expect(sources == [.link, .direct])
+    }
+
+    @Test("universal link that opens the app from background still skips the direct visit")
+    func openingFromBackgroundStillSkipsDirect() throws {
+        let (sut, dbSpy, _) = makeSUT()
+
+        sut.appDidEnterBackground()
+        try sut.track(.universalLink(makeUserActivity()))
+        try sut.trackDirect()
+
+        let sources = try dbSpy.createdEvents.map { try decodeTrackVisit(from: $0).source }
+        #expect(sources == [.link])
+    }
+
+    @Test("MBSessionManager drops the unused skip when the app enters background")
+    func sessionManagerDropsUnusedSkipOnBackground() throws {
+        let (sut, dbSpy, _) = makeSUT()
+        let notificationCenter = NotificationCenter()
+        let sessionManager = MBSessionManager(trackVisitManager: sut, notificationCenter: notificationCenter)
+
+        try sut.track(.universalLink(makeUserActivity()))
+        withExtendedLifetime(sessionManager) {
+            notificationCenter.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        }
+        try sut.trackDirect()
+
+        let sources = try dbSpy.createdEvents.map { try decodeTrackVisit(from: $0).source }
+        #expect(sources == [.link, .direct])
     }
 
     // MARK: - Multiple universal links

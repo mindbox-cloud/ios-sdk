@@ -17,6 +17,7 @@ protocol TrackVisitCommonTrackProtocol {
 protocol TrackVisitSpecificTrackProtocol {
     func trackForeground() throws
     func trackDirect() throws
+    func appDidEnterBackground()
 }
 
 protocol TrackVisitManagerProtocol: TrackVisitCommonTrackProtocol, TrackVisitSpecificTrackProtocol {}
@@ -75,6 +76,12 @@ final class TrackVisitManager: TrackVisitManagerProtocol {
         SessionTemporaryStorage.shared.lastTrackVisit = (source: .direct, requestUrl: nil)
         Logger.common(message: "Tracked Visit event type direct", level: .info, category: .visit)
         try sendTrackVisit(encodable)
+    }
+
+    func appDidEnterBackground() {
+        if $skipNextDirectTrackVisit.exchange(false) {
+            Logger.common(message: "Dropping the unused trackDirect skip on entering background", level: .info, category: .visit)
+        }
     }
 
     private func handleLaunch(_ options: LaunchOptions?) throws {
