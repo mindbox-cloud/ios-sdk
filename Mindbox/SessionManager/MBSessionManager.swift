@@ -45,6 +45,7 @@ final class MBSessionManager {
         ) { [weak self] _ in
             Logger.common(message: "········ [Background] app did enter background ········", level: .info, category: .general)
             self?.isActive = false
+            self?.trackVisitManager.appDidEnterBackground()
         }
 
         NotificationCenter.default.addObserver(
