@@ -236,6 +236,7 @@
 		47980DB12E3B96EF0020EB34 /* CheckNotificationsStatusOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47980DB02E3B96EF0020EB34 /* CheckNotificationsStatusOperation.swift */; };
 		47A4FA6E2E7335A200569870 /* LoggerDatabaseLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA6D2E7335A200569870 /* LoggerDatabaseLoader.swift */; };
 		47A4FA702E73421200569870 /* LoggerDBConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA6F2E73421200569870 /* LoggerDBConfig.swift */; };
+		4D1A7C312F0B1E2200A1B001 /* LoggerBackgroundTaskLease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D1A7C302F0B1E2200A1B001 /* LoggerBackgroundTaskLease.swift */; };
 		47A4FA722E73565400569870 /* LogStoreTrimmer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA712E73565400569870 /* LogStoreTrimmer.swift */; };
 		47A4FA742E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA732E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift */; };
 		47ADB8152E8D3CEA00AFCCB2 /* DatabaseMetadataMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47ADB8142E8D3CEA00AFCCB2 /* DatabaseMetadataMigration.swift */; };
@@ -1036,6 +1037,7 @@
 		47980DB02E3B96EF0020EB34 /* CheckNotificationsStatusOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckNotificationsStatusOperation.swift; sourceTree = "<group>"; };
 		47A4FA6D2E7335A200569870 /* LoggerDatabaseLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggerDatabaseLoader.swift; sourceTree = "<group>"; };
 		47A4FA6F2E73421200569870 /* LoggerDBConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggerDBConfig.swift; sourceTree = "<group>"; };
+		4D1A7C302F0B1E2200A1B001 /* LoggerBackgroundTaskLease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerBackgroundTaskLease.swift"; sourceTree = "<group>"; };
 		47A4FA712E73565400569870 /* LogStoreTrimmer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogStoreTrimmer.swift; sourceTree = "<group>"; };
 		47A4FA732E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteLogicalSizeMeasurer.swift; sourceTree = "<group>"; };
 		47ADB8142E8D3CEA00AFCCB2 /* DatabaseMetadataMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseMetadataMigration.swift; sourceTree = "<group>"; };
@@ -3047,6 +3049,7 @@
 				A154E34D299E5B6D00F8F074 /* CDLogMessage.xcdatamodeld */,
 				A154E34F299E5B6D00F8F074 /* MBLoggerCoreDataManager.swift */,
 				47A4FA6F2E73421200569870 /* LoggerDBConfig.swift */,
+				4D1A7C302F0B1E2200A1B001 /* LoggerBackgroundTaskLease.swift */,
 				A154E350299E5B6D00F8F074 /* MBPersistentContainer.swift */,
 				A154E351299E5B6D00F8F074 /* CDLogMessage+CoreDataClass.swift */,
 				47A4FA6D2E7335A200569870 /* LoggerDatabaseLoader.swift */,
@@ -5093,6 +5096,7 @@
 				F397EEBE2A4489CE00D48CEC /* LoggerErrorModel.swift in Sources */,
 				A17853D429AF7EBE0072578F /* SDKLogsStatus.swift in Sources */,
 				47A4FA702E73421200569870 /* LoggerDBConfig.swift in Sources */,
+				4D1A7C312F0B1E2200A1B001 /* LoggerBackgroundTaskLease.swift in Sources */,
 				A17853DF29AF7EDE0072578F /* MBLoggerUtilitiesFetcher.swift in Sources */,
 				F3B2A3982A4C79D900E2CA25 /* MindboxLogger.swift in Sources */,
 				47A4FA722E73565400569870 /* LogStoreTrimmer.swift in Sources */,
