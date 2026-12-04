@@ -20,7 +20,8 @@ public class MBLoggerCoreDataManager {
             applicationGroupId: MBLoggerUtilitiesFetcher().applicationGroupIdentifier,
             storeURL: nil,
             descriptions: nil
-        ))
+        )),
+        backgroundTasks: UIApplicationBackgroundTaskScheduler(name: Constants.backgroundTaskName)
     )
     
     enum StorageState {
@@ -54,7 +55,20 @@ public class MBLoggerCoreDataManager {
     
     private var logBuffer: [LogMessage]
     private let queue: DispatchQueue
-    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+    #if DEBUG
+    var debugBeforeForegroundWrite: (() -> Void)?
+    #endif
+    // Non-nil while a foreground insert is admitted or running. Overlapping transitions
+    // can each lend it a lease until the insert returns.
+    private let foregroundWriteLeases = Locked<[LoggerBackgroundTaskLease]?>(wrappedValue: nil)
+    private let backgroundTasks: LoggerBackgroundTaskScheduling
+    /// Written on main, read on `queue`. Starts `true` to require protected writes
+    /// until the launch state is known, including when launched in background.
+    @Locked private var isInBackground = true
+    /// `queue` only.
+    private var backgroundMessagesSinceFlushAttempt = 0
+    /// `queue` only.
+    private var isTrimDeferred = false
     private var writesImmediately = false
     
     private var writeCount = 0 {
@@ -75,15 +89,25 @@ public class MBLoggerCoreDataManager {
     
     // MARK: Initializer
     
-    private init(config: LoggerDBConfig, loader: LoggerDatabaseLoading) {
+    private init(config: LoggerDBConfig, loader: LoggerDatabaseLoading, backgroundTasks: LoggerBackgroundTaskScheduling) {
         self.config = config
         self.loader = loader
+        self.backgroundTasks = backgroundTasks
         
         self.logBuffer = []
         self.queue = DispatchQueue(label: Constants.loggerQueueLabel, qos: .utility)
         self.storageState = .initializing
         
         queue.async { [weak self] in self?.bootstrap() }
+
+        // Observe before bootstrap finishes so an early transition is not missed.
+        setupNotificationCenterObservers()
+        // A background launch (silent push, background fetch, BGTask) posts no transition notification.
+        // Reading the state on the next main-queue turn is also safe before `UIApplicationMain` runs.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.backgroundTasks.isApplicationInBackground else { return }
+            self.leaveBackground(flushingBuffer: false)
+        }
     }
     
     deinit {
@@ -106,7 +130,6 @@ public class MBLoggerCoreDataManager {
             self.logBuffer.reserveCapacity(config.batchSize)
             self.storageState = .enabled
 
-            self.setupNotificationCenterObservers()
             self.checkDatabaseSizeAndDeleteIfNeededThroughInit()
         } catch {
             self.context = nil
@@ -140,7 +163,11 @@ public extension MBLoggerCoreDataManager {
             let newLogMessage = LogMessage(timestamp: timestamp, message: message)
             
             if self.writesImmediately {
-                self.persist([newLogMessage])
+                if !self.persist([newLogMessage]) {
+                    self.appendInBackground(newLogMessage)
+                }
+            } else if self.isInBackground {
+                self.appendInBackground(newLogMessage)
             } else {
                 self.logBuffer.append(newLogMessage)
                 if self.logBuffer.count >= self.config.batchSize {
@@ -152,12 +179,49 @@ public extension MBLoggerCoreDataManager {
         }
     }
     
-    private func writeBufferToCoreData() {
-        persist(logBuffer)
+    private func appendInBackground(_ message: LogMessage) {
+        logBuffer.append(message)
+        let limit = max(config.backgroundBufferLimit, config.batchSize)
+        if logBuffer.count > limit {
+            logBuffer.removeFirst(logBuffer.count - limit)
+        }
+
+        backgroundMessagesSinceFlushAttempt += 1
+        // Retry once per batch, not per message, after a denied task.
+        guard backgroundMessagesSinceFlushAttempt >= config.batchSize else { return }
+        writeBufferUnderBackgroundTask()
+    }
+
+    private func writeBufferUnderBackgroundTask() {
+        backgroundMessagesSinceFlushAttempt = 0
+        guard !logBuffer.isEmpty, isStoreLoaded else { return }
+        guard let lease = LoggerBackgroundTaskLease.begin(using: backgroundTasks) else { return }
+        writeBufferToCoreData(using: lease)
+    }
+
+    private func writeBufferToCoreData(using lease: LoggerBackgroundTaskLease? = nil) {
+        guard persist(logBuffer, using: lease) else { return }
         logBuffer.removeAll(keepingCapacity: true)
     }
-    
-    private func persist(_ logs: [LogMessage]) {
+
+    @discardableResult
+    private func persist(_ logs: [LogMessage], using lease: LoggerBackgroundTaskLease? = nil) -> Bool {
+        if let lease {
+            return lease.run { insert(logs) }
+        }
+        #if DEBUG
+        debugBeforeForegroundWrite?()
+        #endif
+        foregroundWriteLeases.wrappedValue = []
+        defer {
+            foregroundWriteLeases.exchange(nil)?.forEach { $0.foregroundWriteFinished() }
+        }
+        guard !isInBackground else { return false }
+        insert(logs)
+        return true
+    }
+
+    private func insert(_ logs: [LogMessage]) {
         guard storageState == .enabled, hasPersistentStore, let context else { return }
         guard !logs.isEmpty else { return }
         
@@ -321,42 +385,60 @@ private extension MBLoggerCoreDataManager {
                                                object: nil)
     }
     
+    // UIKit posts both notifications on the main thread; a host app may not, so hop instead of trapping.
+    // Both handlers then run on main, which keeps transitions and the launch-state read ordered.
+
     @objc
     func applicationWillEnterForeground() {
-        queue.async { self.writesImmediately = false }
-    }
-    
-    @objc
-    func applicationDidEnterBackground() {
-        backgroundTaskID = UIApplication.shared.beginBackgroundTask(
-            withName: Constants.backgroundTaskName
-        ) { [weak self] in
-            guard let self else { return }
-            UIApplication.shared.endBackgroundTask(self.backgroundTaskID)
-            self.backgroundTaskID = .invalid
-        }
-        
-        guard backgroundTaskID != .invalid else {
-            queue.async { self.writesImmediately = true }
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.applicationWillEnterForeground() }
             return
         }
-        
+        leaveBackground(flushingBuffer: true)
+    }
+
+    /// Main thread only.
+    func leaveBackground(flushingBuffer: Bool) {
+        isInBackground = false
         queue.async { [weak self] in
-            guard let self else {
-                UIApplication.shared.endBackgroundTask(self?.backgroundTaskID ?? .invalid)
-                return
+            guard let self, !self.isInBackground else { return }
+            self.backgroundMessagesSinceFlushAttempt = 0
+            if flushingBuffer {
+                self.writeBufferToCoreData()
             }
-            
-            self.flushBufferInBackground()
-            
-            UIApplication.shared.endBackgroundTask(self.backgroundTaskID)
-            self.backgroundTaskID = .invalid
+            if self.isTrimDeferred {
+                self.isTrimDeferred = false
+                self.trimIfNeeded()
+            }
         }
     }
-    
-    func flushBufferInBackground() {
-        writesImmediately = true
-        writeBufferToCoreData()
+
+    @objc
+    func applicationDidEnterBackground() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.applicationDidEnterBackground() }
+            return
+        }
+        isInBackground = true
+        guard storageState != .disabled else { return }
+        let protectingWrite = foregroundWriteLeases.wrappedValue != nil
+        guard let lease = LoggerBackgroundTaskLease.begin(using: backgroundTasks, protectingForegroundWrite: protectingWrite) else { return }
+        if protectingWrite {
+            let attached = foregroundWriteLeases.mutate { leases in
+                guard leases != nil else { return false }
+                leases?.append(lease)
+                return true
+            }
+            if !attached { lease.foregroundWriteFinished() }
+        }
+        queue.async { [weak self] in
+            guard let self, self.isInBackground else {
+                lease.finish()
+                return
+            }
+            self.backgroundMessagesSinceFlushAttempt = 0
+            self.writeBufferToCoreData(using: lease)
+        }
     }
 }
 
@@ -391,6 +473,10 @@ private extension MBLoggerCoreDataManager {
     }
     
     func trimIfNeeded(precomputedSizeKB: Int? = nil) {
+        guard !isInBackground else {
+            isTrimDeferred = true
+            return
+        }
         guard isStoreLoaded, let trimmer else { return }
         do {
             try trimmer.maybeTrim(precomputedSizeKB: precomputedSizeKB) { [weak self] fraction in
@@ -408,8 +494,13 @@ private extension MBLoggerCoreDataManager {
 #if DEBUG
 extension MBLoggerCoreDataManager {
     
-    convenience init(debug: Bool, config: LoggerDBConfig, loader: LoggerDatabaseLoading) {
-        self.init(config: config, loader: loader)
+    convenience init(
+        debug: Bool,
+        config: LoggerDBConfig,
+        loader: LoggerDatabaseLoading,
+        backgroundTasks: LoggerBackgroundTaskScheduling = UIApplicationBackgroundTaskScheduler(name: Constants.backgroundTaskName)
+    ) {
+        self.init(config: config, loader: loader, backgroundTasks: backgroundTasks)
     }
     
     // MARK: Introspection
@@ -418,6 +509,8 @@ extension MBLoggerCoreDataManager {
     var debugLimitTheNumberOfOperationsBeforeCheckingIfDeletionIsRequired: Int { config.writesPerTrimCheck }
 
     var debugWritesImmediately: Bool { writesImmediately }
+    var debugIsInBackground: Bool { isInBackground }
+    var debugIsTrimDeferred: Bool { isTrimDeferred }
     var debugWriteCount: Int { writeCount }
 
     var debugSerialQueue: DispatchQueue { queue }
@@ -444,7 +537,7 @@ extension MBLoggerCoreDataManager {
     }
 
     func debugFlushBufferInBackground() {
-        queue.async { self.flushBufferInBackground() }
+        queue.async { self.writeBufferUnderBackgroundTask() }
     }
 
     func debugTrimIfNeeded(precomputedSizeKB: Int?) {
