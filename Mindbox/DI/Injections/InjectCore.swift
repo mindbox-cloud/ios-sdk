@@ -52,8 +52,7 @@ extension MBContainer {
             let dataFacade = DI.injectOrFail(InAppConfigurationDataFacadeProtocol.self)
             return InappMapper(targetingChecker: targetingChecker,
                                inappFilterService: inappFilterService,
-                               dataFacade: dataFacade,
-                               ticketService: DI.injectOrFail(TicketServiceProtocol.self))
+                               dataFacade: dataFacade)
         }
 
         register(InAppConfigurationManagerProtocol.self) {

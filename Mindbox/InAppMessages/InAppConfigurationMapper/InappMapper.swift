@@ -30,7 +30,6 @@ class InappMapper: InappMapperProtocol {
     private let inappFilterService: InappFilterProtocol
     private let dataFacade: InAppConfigurationDataFacadeProtocol
     private let formBuilder: InappFormBuilder
-    private let ticketService: TicketServiceProtocol
 
     @Locked private var shownInappIDWithHashValue: [String: Int] = [:]
 
@@ -39,9 +38,7 @@ class InappMapper: InappMapperProtocol {
 
     init(targetingChecker: InAppTargetingCheckerProtocol,
          inappFilterService: InappFilterProtocol,
-         dataFacade: InAppConfigurationDataFacadeProtocol,
-         ticketService: TicketServiceProtocol) {
-        self.ticketService = ticketService
+         dataFacade: InAppConfigurationDataFacadeProtocol) {
         self.targetingChecker = targetingChecker
         self.inappFilterService = inappFilterService
         self.dataFacade = dataFacade
@@ -340,14 +337,6 @@ class InappMapper: InappMapperProtocol {
         DispatchQueue.global().async {
             let operation = Self.operation(from: event)
             for inapp in inapps where formData == nil {
-                if let strategy = inapp.content.dynamicParamsLoadingStrategy {
-                    if strategy.ticket.required {
-                        self.ticketService.requestTicket(timeout: strategy.ticket.timeout) { _ in }
-                    }
-                    Logger.common(message: "[InappMapper] Skipping inApp with id = \(inapp.inAppId): loading of dynamic params is not supported yet",
-                                  level: .info, category: .inAppMessages)
-                    continue
-                }
                 formData = self.formBuilder.makeFormData(inapp, extraParams: nil, operation: operation)
             }
 

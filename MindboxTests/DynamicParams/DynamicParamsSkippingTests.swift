@@ -10,7 +10,7 @@ import Foundation
 import Testing
 @testable import Mindbox
 
-@Suite("Dynamic params skipping")
+@Suite("Dynamic params in selection")
 struct DynamicParamsSkippingTests {
 
     private enum Id {
@@ -20,7 +20,6 @@ struct DynamicParamsSkippingTests {
         static let place = "dynamic-params-place"
     }
 
-    private let spy = TicketServiceSpy()
     private let mapper: InappMapper
     private let builder: RequestedInappBuilder
     private let filter: InappFilterProtocol
@@ -34,8 +33,7 @@ struct DynamicParamsSkippingTests {
         let facade = DI.injectOrFail(InAppConfigurationDataFacadeProtocol.self)
         mapper = InappMapper(targetingChecker: DI.injectOrFail(InAppTargetingCheckerProtocol.self),
                              inappFilterService: filter,
-                             dataFacade: facade,
-                             ticketService: spy)
+                             dataFacade: facade)
         builder = RequestedInappBuilder(inappFilterService: filter, dataFacade: facade)
     }
 
@@ -84,59 +82,36 @@ struct DynamicParamsSkippingTests {
         }
     }
 
-    @Test("A skipped strategy in-app asks for a ticket, the ordinary one is shown")
-    func triggerSkipsAndRequestsTicket() async throws {
+    @Test("A strategy in-app wins the trigger like any other")
+    func strategyInappWinsTheTrigger() async throws {
         let config = try candidates([Self.inapp(id: Id.strategy, strategy: Self.strategy(required: true)),
                                      Self.inapp(id: Id.ordinary)])
 
         let formData = await trigger(config)
 
-        #expect(formData?.inAppId == Id.ordinary)
-        #expect(spy.timeouts == [2.0])
+        #expect(formData?.inAppId == Id.strategy)
+        #expect(formData?.content.dynamicParamsLoadingStrategy != nil)
     }
 
-    @Test("Only a strategy in-app gives no form and one ticket request")
-    func triggerWithOnlyAStrategyInapp() async throws {
-        let config = try candidates([Self.inapp(id: Id.strategy, strategy: Self.strategy(required: true))])
-
-        #expect(await trigger(config) == nil)
-        #expect(spy.timeouts == [2.0])
-    }
-
-    @Test("A strategy without a required ticket is skipped silently")
-    func triggerWithTicketNotRequired() async throws {
-        let config = try candidates([Self.inapp(id: Id.strategy, strategy: Self.strategy(required: false)),
-                                     Self.inapp(id: Id.ordinary)])
-
-        #expect(await trigger(config)?.inAppId == Id.ordinary)
-        #expect(spy.timeouts.isEmpty)
-    }
-
-    @Test("A strategy in-app behind the winner is not looked at")
-    func triggerDoesNotLookPastTheWinner() async throws {
+    @Test("An ordinary in-app ahead of a strategy one still wins")
+    func ordinaryInappAheadStillWins() async throws {
         let config = try candidates([Self.inapp(id: Id.ordinary),
                                      Self.inapp(id: Id.strategy, strategy: Self.strategy(required: true))])
 
-        #expect(await trigger(config)?.inAppId == Id.ordinary)
-        #expect(spy.timeouts.isEmpty)
+        let formData = await trigger(config)
+
+        #expect(formData?.inAppId == Id.ordinary)
+        #expect(formData?.content.dynamicParamsLoadingStrategy == nil)
     }
 
-    @Test("Ordinary in-apps request no ticket")
-    func triggerWithOrdinaryInappsOnly() async throws {
-        let config = try candidates([Self.inapp(id: Id.ordinary), Self.inapp(id: Id.secondOrdinary)])
-
-        #expect(await trigger(config) != nil)
-        #expect(spy.timeouts.isEmpty)
-    }
-
-    @Test("Every trigger pass asks for a ticket again")
-    func everyPassAsksAgain() async throws {
+    @Test("Only a strategy in-app gives its form")
+    func triggerWithOnlyAStrategyInapp() async throws {
         let config = try candidates([Self.inapp(id: Id.strategy, strategy: Self.strategy(required: true))])
 
-        _ = await trigger(config)
-        _ = await trigger(config)
+        let formData = await trigger(config)
 
-        #expect(spy.timeouts == [2.0, 2.0])
+        #expect(formData != nil)
+        #expect(formData?.inAppId == Id.strategy)
     }
 
     @Test("A place skips the strategy block and takes the ordinary one without a ticket")
@@ -147,7 +122,6 @@ struct DynamicParamsSkippingTests {
         let result = await selection(config)
 
         #expect(result.inapp?.inAppId == Id.ordinary)
-        #expect(spy.timeouts.isEmpty)
     }
 
     @Test("A place with only a strategy block is empty")
@@ -155,7 +129,6 @@ struct DynamicParamsSkippingTests {
         let config = try candidates([Self.inapp(id: Id.strategy, strategy: Self.strategy(required: true), embeddedAt: Id.place)])
 
         #expect(await selection(config) == .decided(nil))
-        #expect(spy.timeouts.isEmpty)
     }
 
     @Test("A page is not offered a strategy in-app")
@@ -170,7 +143,6 @@ struct DynamicParamsSkippingTests {
         }
 
         #expect(ids == [Id.ordinary])
-        #expect(spy.timeouts.isEmpty)
     }
 
     @Test("Show by id refuses a strategy in-app and builds an ordinary one")
@@ -187,6 +159,5 @@ struct DynamicParamsSkippingTests {
 
         #expect(refused == nil)
         #expect(built != nil)
-        #expect(spy.timeouts.isEmpty)
     }
 }

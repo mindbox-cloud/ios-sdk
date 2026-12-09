@@ -40,6 +40,7 @@ final class InappScheduleManager: InappScheduleManagerProtocol {
     let budget: InappShowBudgeting
     let accountant: InappShowAccounting
     let failureManager: InappShowFailureManagerProtocol
+    private let ticketService: TicketServiceProtocol
     private let isInBackground: () -> Bool
     private let now: () -> Date
 
@@ -50,12 +51,14 @@ final class InappScheduleManager: InappScheduleManagerProtocol {
          budget: InappShowBudgeting,
          accountant: InappShowAccounting,
          failureManager: InappShowFailureManagerProtocol,
+         ticketService: TicketServiceProtocol,
          isInBackground: @escaping () -> Bool = { UIApplication.shared.applicationState == .background },
          now: @escaping () -> Date = Date.init) {
         self.presentationManager = presentationManager
         self.budget = budget
         self.accountant = accountant
         self.failureManager = failureManager
+        self.ticketService = ticketService
         self.isInBackground = isInBackground
         self.now = now
         addObserver()
@@ -145,10 +148,27 @@ internal extension InappScheduleManager {
         let reservation = reserveSlot(for: winner.inapp)
         guard reservation != .refused else { return }
 
+        let holdsSlot = winner.holdsSlot || reservation == .granted
+        if let strategy = winner.inapp.content.dynamicParamsLoadingStrategy {
+            loadDynamicParams(of: winner.inapp, by: strategy, holdsSlot: holdsSlot)
+            return
+        }
+
         presentInapp(winner.inapp,
                      stopwatch: ForegroundStopwatch(),
                      processingDuration: winner.processingDuration,
-                     holdsSlot: winner.holdsSlot || reservation == .granted)
+                     holdsSlot: holdsSlot)
+    }
+
+    private func loadDynamicParams(of inapp: InAppFormData, by strategy: DynamicParamsLoadingStrategy, holdsSlot: Bool) {
+        if strategy.ticket.required {
+            ticketService.requestTicket(timeout: strategy.ticket.timeout) { _ in }
+        }
+        Logger.common(message: "[InappScheduleManager] Not showing \(inapp.inAppId): loading of dynamic params is not supported yet",
+                      level: .info, category: .inAppMessages)
+        if holdsSlot {
+            budget.release(.overlay(inapp.inAppId))
+        }
     }
 
     // On main: isPresenting is read here, before the hop to queue.
