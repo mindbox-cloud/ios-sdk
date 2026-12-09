@@ -45,7 +45,8 @@ final class LayersFilterService: LayersFilterProtocol {
                     let webviewLayer = WebviewContentBackgroundLayer(
                         baseUrl: baseUrl,
                         contentUrl: contentUrl,
-                        params: webviewContentBackgroundLayerDTO.params ?? [:]
+                        params: webviewContentBackgroundLayerDTO.params ?? [:],
+                        dynamicParamsLoadingStrategy: webviewContentBackgroundLayerDTO.dynamicParamsLoadingStrategy
                     )
                     let newLayer = try ContentBackgroundLayer(type: layer.layerType, layer: webviewLayer)
                     filteredLayers.append(newLayer)

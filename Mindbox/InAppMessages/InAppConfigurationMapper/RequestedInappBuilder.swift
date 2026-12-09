@@ -46,6 +46,12 @@ final class RequestedInappBuilder {
             return nil
         }
 
+        guard variant.dynamicParamsLoadingStrategy == nil else {
+            Logger.common(message: "[RequestedInappBuilder] In-app \(id) loads dynamic params, which is not supported yet.",
+                          level: .error, category: .inAppMessages)
+            return nil
+        }
+
         return InAppTransitionData(inAppId: inapp.id,
                                    isPriority: inapp.isPriority,
                                    delayTime: inapp.delayTime,

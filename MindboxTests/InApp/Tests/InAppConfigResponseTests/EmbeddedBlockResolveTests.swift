@@ -337,7 +337,8 @@ struct EmbeddedBlockResolveTests {
                                                   failureManager: failures)
         return InappMapper(targetingChecker: targetingChecker,
                            inappFilterService: DI.injectOrFail(InappFilterProtocol.self),
-                           dataFacade: facade)
+                           dataFacade: facade,
+                           ticketService: DI.injectOrFail(TicketServiceProtocol.self))
     }
 
     @Test("A winner is a winner even when a fetch failure cut someone else")
