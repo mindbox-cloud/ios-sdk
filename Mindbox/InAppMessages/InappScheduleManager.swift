@@ -148,27 +148,17 @@ internal extension InappScheduleManager {
         let reservation = reserveSlot(for: winner.inapp)
         guard reservation != .refused else { return }
 
-        let holdsSlot = winner.holdsSlot || reservation == .granted
-        if let strategy = winner.inapp.content.dynamicParamsLoadingStrategy {
-            loadDynamicParams(of: winner.inapp, by: strategy, holdsSlot: holdsSlot)
-            return
-        }
-
+        requestTicketIfNeeded(for: winner.inapp)
         presentInapp(winner.inapp,
                      stopwatch: ForegroundStopwatch(),
                      processingDuration: winner.processingDuration,
-                     holdsSlot: holdsSlot)
+                     holdsSlot: winner.holdsSlot || reservation == .granted)
     }
 
-    private func loadDynamicParams(of inapp: InAppFormData, by strategy: DynamicParamsLoadingStrategy, holdsSlot: Bool) {
-        if strategy.ticket.required {
-            ticketService.requestTicket(timeout: strategy.ticket.timeout) { _ in }
-        }
-        Logger.common(message: "[InappScheduleManager] Not showing \(inapp.inAppId): loading of dynamic params is not supported yet",
-                      level: .info, category: .inAppMessages)
-        if holdsSlot {
-            budget.release(.overlay(inapp.inAppId))
-        }
+    private func requestTicketIfNeeded(for inapp: InAppFormData) {
+        guard let ticket = inapp.content.dynamicParamsLoadingStrategy?.ticket, ticket.required else { return }
+
+        ticketService.requestTicket(timeout: ticket.timeout) { _ in }
     }
 
     // On main: isPresenting is read here, before the hop to queue.
