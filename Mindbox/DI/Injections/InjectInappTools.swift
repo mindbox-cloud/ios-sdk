@@ -10,6 +10,10 @@ import Foundation
 
 extension MBContainer {
     func registerInappTools() -> Self {
+        register(TicketServiceProtocol.self) {
+            TicketService()
+        }
+
         register(LayerActionFilterProtocol.self) {
             LayerActionFilterService()
         }

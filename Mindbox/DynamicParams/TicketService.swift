@@ -1,0 +1,163 @@
+//
+//  TicketService.swift
+//  Mindbox
+//
+//  Created by Akylbek Utekeshev on 09.12.2026.
+//  Copyright © 2026 Mindbox.
+//
+
+import Foundation
+import UIKit
+import MindboxLogger
+
+enum TicketOutcome: Equatable {
+    case ticket(String)
+    case noProvider
+    case noTicket
+    case timedOut
+}
+
+protocol TicketServiceProtocol: AnyObject {
+    func setProvider(_ provider: @escaping TicketProvider)
+    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void)
+}
+
+final class TicketService: TicketServiceProtocol {
+
+    private enum Finish {
+        case answered
+        case timedOut
+    }
+
+    private final class Context {
+        var finish: Finish?
+        var completion: ((TicketOutcome) -> Void)?
+
+        init(completion: @escaping (TicketOutcome) -> Void) {
+            self.completion = completion
+        }
+    }
+
+    private final class ObserverBox {
+        var token: NSObjectProtocol?
+        var fired = false
+    }
+
+    private let applicationState: () -> UIApplication.State
+    private let notificationCenter: NotificationCenter
+    private let providerQueue: DispatchQueue
+    private let queue = DispatchQueue(label: "com.Mindbox.ticketService")
+    private let lock = NSLock()
+    private var provider: TicketProvider?
+    private var hadRequestWithoutProvider = false
+
+    init(applicationState: @escaping () -> UIApplication.State = { UIApplication.shared.applicationState },
+         notificationCenter: NotificationCenter = .default,
+         providerQueue: DispatchQueue = .global(qos: .userInitiated)) {
+        self.applicationState = applicationState
+        self.notificationCenter = notificationCenter
+        self.providerQueue = providerQueue
+    }
+
+    func setProvider(_ provider: @escaping TicketProvider) {
+        lock.lock()
+        self.provider = provider
+        let askedWithoutProvider = hadRequestWithoutProvider
+        lock.unlock()
+
+        Logger.common(message: "[TicketService] Ticket provider set", level: .info, category: .inAppMessages)
+        if askedWithoutProvider {
+            Logger.common(message: "[TicketService] Ticket provider set after the SDK had already asked for a ticket without it",
+                          level: .error,
+                          category: .inAppMessages)
+        }
+    }
+
+    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) {
+        DispatchQueue.main.async { [self] in
+            if applicationState() == .active {
+                start(timeout: timeout, completion: completion)
+                return
+            }
+
+            Logger.common(message: "[TicketService] Ticket requested: waiting for the app to resume",
+                          level: .info,
+                          category: .inAppMessages)
+            let box = ObserverBox()
+            box.token = notificationCenter.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                       object: nil,
+                                                       queue: .main) { [weak self, box] _ in
+                guard !box.fired else { return }
+                box.fired = true
+                if let token = box.token {
+                    self?.notificationCenter.removeObserver(token)
+                    box.token = nil
+                }
+                self?.start(timeout: timeout, completion: completion)
+            }
+        }
+    }
+
+    private func start(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) {
+        lock.lock()
+        let currentProvider = provider
+        if currentProvider == nil {
+            hadRequestWithoutProvider = true
+        }
+        lock.unlock()
+
+        let context = Context(completion: completion)
+
+        guard let currentProvider else {
+            Logger.common(message: "[TicketService] Ticket requested: no ticket provider", level: .info, category: .inAppMessages)
+            queue.async { [self] in
+                complete(context, .noProvider, finish: .answered)
+            }
+            return
+        }
+
+        let request = TicketRequest { [weak self] answer in
+            self?.queue.async {
+                self?.handleAnswer(answer, context: context)
+            }
+        }
+        providerQueue.async {
+            currentProvider(request)
+        }
+        queue.asyncAfter(deadline: .now() + timeout) { [self] in
+            guard context.finish == nil else { return }
+            Logger.common(message: "[TicketService] Ticket requested: provider did not answer in \(Int(timeout * 1000)) ms",
+                          level: .error,
+                          category: .inAppMessages)
+            complete(context, .timedOut, finish: .timedOut)
+        }
+    }
+
+    private func handleAnswer(_ answer: String?, context: Context) {
+        switch context.finish {
+        case .timedOut:
+            Logger.common(message: "[TicketService] Ticket provider answered after the request ended, the answer is ignored",
+                          level: .error,
+                          category: .inAppMessages)
+        case .answered:
+            Logger.common(message: "[TicketService] Ticket request was already answered, the answer is ignored",
+                          level: .error,
+                          category: .inAppMessages)
+        case nil:
+            if let answer, !answer.isEmpty {
+                Logger.common(message: "[TicketService] Ticket requested: provider returned a ticket", level: .info, category: .inAppMessages)
+                complete(context, .ticket(answer), finish: .answered)
+            } else {
+                Logger.common(message: "[TicketService] Ticket requested: provider returned no ticket", level: .info, category: .inAppMessages)
+                complete(context, .noTicket, finish: .answered)
+            }
+        }
+    }
+
+    private func complete(_ context: Context, _ outcome: TicketOutcome, finish: Finish) {
+        context.finish = finish
+        let completion = context.completion
+        context.completion = nil
+        completion?(outcome)
+    }
+}
