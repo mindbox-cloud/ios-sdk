@@ -131,6 +131,7 @@ final class TicketService: TicketServiceProtocol {
         }
         return TicketRequestCancellation { [weak self, box] in
             context.cancel()
+            self?.queue.async { context.completion = nil }
             box.fired = true
             if let token = box.token {
                 self?.notificationCenter.removeObserver(token)

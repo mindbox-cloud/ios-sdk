@@ -327,6 +327,27 @@ struct TicketServiceTests {
         #expect(completions.count == 0)
     }
 
+    @Test("Cancel releases the completion while the host still holds the request")
+    func cancelReleasesCompletion() async {
+        let service = makeService()
+        let requests = RequestBox()
+        service.setProvider { requests.set($0) }
+
+        let (cancellation, isCompletionReleased) = requestHoldingCompletion(service)
+        while requests.value == nil { await sleep(0.01) }
+        await MainActor.run { cancellation.cancel() }
+        await sleep(0.1)
+
+        #expect(requests.value != nil)
+        #expect(isCompletionReleased())
+    }
+
+    private func requestHoldingCompletion(_ service: TicketService) -> (TicketRequestCancellation, () -> Bool) {
+        let captured = Counter()
+        let cancellation = service.requestTicket(timeout: 5) { _ in captured.increment() }
+        return (cancellation, { [weak captured] in captured == nil })
+    }
+
     @Test("Cancel after completion is a no-op and a double cancel is safe")
     func cancelAfterCompletion() async {
         let service = makeService()
