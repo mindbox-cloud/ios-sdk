@@ -11,10 +11,10 @@ import Foundation
 /// A closure the host app gives to the SDK at initialization to supply an authentication ticket.
 ///
 /// The SDK calls it off the main thread, once per ticket request. Answer exactly once with `request.resolve(_:)`.
-public typealias TicketProvider = (_ request: TicketRequest) -> Void
+public typealias TicketProvider = @Sendable (_ request: TicketRequest) -> Void
 
 /// A single request for an authentication ticket, handed to the `TicketProvider`.
-public final class TicketRequest {
+public final class TicketRequest: @unchecked Sendable {
     private let onResolve: (String?) -> Void
 
     init(onResolve: @escaping (String?) -> Void) {
