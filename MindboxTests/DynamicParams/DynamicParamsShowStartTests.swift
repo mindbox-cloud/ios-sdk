@@ -398,4 +398,31 @@ struct DynamicParamsShowStartTests {
         #expect(reservations[.overlay("1")] != nil)
         #expect(presentationManagerMock.presentCallsCount == 0)
     }
+
+    @Test("A session reset during the ticket wait drops the in-app and frees the screen")
+    func sessionResetDropsTheWait() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .shouldDiscardInapps, object: nil)
+                SessionTemporaryStorage.shared.erase()
+                continuation.resume()
+            }
+        }
+        await awaitSchedule()
+
+        #expect(ticketSpy.cancelledCount == 1)
+        #expect(scheduledCount == 0)
+
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
+
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        await showScheduled(inapp(id: "2"))
+
+        #expect(presentationManagerMock.presentCallsCount == 1)
+        #expect(presentationManagerMock.receivedInAppUIModel?.inAppId == "2")
+    }
 }

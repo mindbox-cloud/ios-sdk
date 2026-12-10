@@ -191,6 +191,15 @@ internal extension InappScheduleManager {
         }
     }
 
+    func discardInappAwaitingTicket() {
+        guard let wait = pendingWait else { return }
+
+        wait.cancellation?.cancel()
+        pendingWait = nil
+        Logger.common(message: "[InappScheduleManager] \(wait.scheduled.inapp.inAppId) dropped: the session was reset during the ticket wait",
+                      level: .debug, category: .inAppMessages)
+    }
+
     // On main.
     private func presentAfterTicket(_ inapp: InAppFormData, stopwatch: ForegroundStopwatch, processingDuration: TimeInterval, holdsSlot: Bool) {
         pendingWait = nil
@@ -367,6 +376,13 @@ internal extension InappScheduleManager {
             queue: .main
         ) { [weak self] _ in
             self?.holdInappAwaitingTicket()
+        })
+        observerTokens.append(NotificationCenter.default.addObserver(
+            forName: .shouldDiscardInapps,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.discardInappAwaitingTicket()
         })
     }
     
