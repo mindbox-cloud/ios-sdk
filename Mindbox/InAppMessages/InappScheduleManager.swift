@@ -43,6 +43,7 @@ final class InappScheduleManager: InappScheduleManagerProtocol {
     private let ticketService: TicketServiceProtocol
     private let isInBackground: () -> Bool
     private let now: () -> Date
+    private var isWaitingForTicket = false
 
     let queue = DispatchQueue(label: "com.Mindbox.delayedInAppManager", qos: .userInitiated)
     var inappsByPresentationTime: [TimeInterval: [ScheduledInapp]] = [:]
@@ -138,7 +139,7 @@ internal extension InappScheduleManager {
 
     // On main.
     private func presentIfScreenIsFree(_ winner: ScheduledInapp) {
-        guard !presentationManager.isPresenting else {
+        guard !presentationManager.isPresenting, !isWaitingForTicket else {
             Logger.common(message: "[InappScheduleManager] Another in-app is already being shown, skipping \(winner.inapp.inAppId)",
                           level: .debug, category: .inAppMessages)
             giveBackSlot(of: winner)
@@ -148,22 +149,39 @@ internal extension InappScheduleManager {
         let reservation = reserveSlot(for: winner.inapp)
         guard reservation != .refused else { return }
 
-        requestTicketIfNeeded(for: winner.inapp)
-        presentInapp(winner.inapp,
-                     stopwatch: ForegroundStopwatch(),
-                     processingDuration: winner.processingDuration,
-                     holdsSlot: winner.holdsSlot || reservation == .granted)
+        let holdsSlot = winner.holdsSlot || reservation == .granted
+        let stopwatch = ForegroundStopwatch()
+        guard let ticket = winner.inapp.content.dynamicParamsLoadingStrategy?.ticket, ticket.required else {
+            presentInapp(winner.inapp, stopwatch: stopwatch, processingDuration: winner.processingDuration, holdsSlot: holdsSlot)
+            return
+        }
+
+        isWaitingForTicket = true
+        ticketService.requestTicket(timeout: ticket.timeout) { _ in
+            DispatchQueue.main.async {
+                self.presentAfterTicket(winner.inapp, stopwatch: stopwatch, processingDuration: winner.processingDuration, holdsSlot: holdsSlot)
+            }
+        }
     }
 
-    private func requestTicketIfNeeded(for inapp: InAppFormData) {
-        guard let ticket = inapp.content.dynamicParamsLoadingStrategy?.ticket, ticket.required else { return }
+    // On main.
+    private func presentAfterTicket(_ inapp: InAppFormData, stopwatch: ForegroundStopwatch, processingDuration: TimeInterval, holdsSlot: Bool) {
+        isWaitingForTicket = false
+        guard !presentationManager.isPresenting else {
+            Logger.common(message: "[InappScheduleManager] Another in-app is already being shown, skipping \(inapp.inAppId)",
+                          level: .debug, category: .inAppMessages)
+            if holdsSlot {
+                budget.release(.overlay(inapp.inAppId))
+            }
+            return
+        }
 
-        ticketService.requestTicket(timeout: ticket.timeout) { _ in }
+        presentInapp(inapp, stopwatch: stopwatch, processingDuration: processingDuration, holdsSlot: holdsSlot)
     }
 
     // On main: isPresenting is read here, before the hop to queue.
     func holdEligibleInapp(_ presentationTime: TimeInterval) {
-        let isScreenTaken = presentationManager.isPresenting
+        let isScreenTaken = presentationManager.isPresenting || isWaitingForTicket
         queue.async {
             guard var winner = self.takeWinner(at: presentationTime) else { return }
 

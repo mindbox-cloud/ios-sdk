@@ -131,14 +131,33 @@ struct DynamicParamsShowStartTests {
 
     // MARK: - Tests
 
-    @Test("A required ticket is requested once the show starts and the in-app is presented")
+    @Test("A required ticket is requested once the show starts and the in-app waits for the answer")
     func requiredTicketIsRequested() async {
         await showScheduled(inapp(id: "1", strategy: strategy(required: true, timeout: 2)))
 
         #expect(ticketSpy.timeouts == [2])
+        #expect(presentationManagerMock.presentCallsCount == 0)
+        #expect(reservations[.overlay("1")] != nil)
+
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
+
         #expect(presentationManagerMock.presentCallsCount == 1)
         #expect(presentationManagerMock.receivedInAppUIModel?.inAppId == "1")
-        #expect(reservations[.overlay("1")] != nil)
+    }
+
+    @Test("The in-app is presented after any outcome of the ticket request",
+          arguments: [TicketOutcome.noTicket, .timedOut, .noProvider])
+    func presentedAfterAnyOutcome(outcome: TicketOutcome) async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        ticketSpy.answerAll(with: outcome)
+        await awaitMainQueue()
+
+        #expect(presentationManagerMock.presentCallsCount == 1)
+        #expect(presentationManagerMock.receivedInAppUIModel?.inAppId == "1")
     }
 
     @Test("The ticket timeout comes from the strategy")
@@ -146,7 +165,6 @@ struct DynamicParamsShowStartTests {
         await showScheduled(inapp(id: "1", strategy: strategy(required: true, timeout: 0.5)))
 
         #expect(ticketSpy.timeouts == [0.5])
-        #expect(presentationManagerMock.presentCallsCount == 1)
     }
 
     @Test("A strategy without a required ticket requests nothing and is presented")
@@ -203,6 +221,11 @@ struct DynamicParamsShowStartTests {
         await awaitSchedule()
 
         #expect(ticketSpy.timeouts == [2])
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        ticketSpy.answerAll(with: .noTicket)
+        await awaitMainQueue()
+
         #expect(presentationManagerMock.presentCallsCount == 1)
     }
 
@@ -219,27 +242,49 @@ struct DynamicParamsShowStartTests {
         await comeToForeground()
 
         #expect(ticketSpy.timeouts == [2])
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        ticketSpy.answerAll(with: .noTicket)
+        await awaitMainQueue()
+
         #expect(presentationManagerMock.presentCallsCount == 1)
     }
 
-    @Test("The ticket request does not wait for an answer before the show")
-    func showDoesNotWaitForTheTicket() async {
+    @Test("While a ticket is awaited no other scheduled in-app takes the screen")
+    func awaitedTicketKeepsTheScreen() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        await showScheduled(inapp(id: "2"))
+
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
+
+        #expect(presentationManagerMock.presentCallsCount == 1)
+        #expect(presentationManagerMock.receivedInAppUIModel?.inAppId == "1")
+    }
+
+    @Test("An in-app that took the screen during the wait wins and the slot is released")
+    func screenTakenDuringTheWait() async {
         await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
 
-        #expect(ticketSpy.timeouts.count == 1)
-        #expect(presentationManagerMock.presentCallsCount == 1)
+        presentationManagerMock.hasActivePresentation = true
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
 
-        ticketSpy.answerAll(with: .timedOut)
-        await awaitSchedule()
-
-        #expect(presentationManagerMock.presentCallsCount == 1)
+        #expect(presentationManagerMock.presentCallsCount == 0)
+        #expect(reservations[.overlay("1")] == nil)
     }
 
     @Test("Every show start of a strategy in-app requests a ticket")
     func everyShowStartRequestsATicket() async {
         await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
         presentationManagerMock.hasActivePresentation = false
         await showScheduled(inapp(id: "2", strategy: strategy(required: true)))
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
 
         #expect(ticketSpy.timeouts.count == 2)
         #expect(presentationManagerMock.presentCallsCount == 2)
