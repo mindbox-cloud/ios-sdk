@@ -17,9 +17,24 @@ enum TicketOutcome: Equatable {
     case timedOut
 }
 
+final class TicketRequestCancellation {
+    private var onCancel: (() -> Void)?
+
+    init(onCancel: @escaping () -> Void = {}) {
+        self.onCancel = onCancel
+    }
+
+    func cancel() {
+        let action = onCancel
+        onCancel = nil
+        action?()
+    }
+}
+
 protocol TicketServiceProtocol: AnyObject {
     func setProvider(_ provider: @escaping TicketProvider)
-    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void)
+    @discardableResult
+    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) -> TicketRequestCancellation
 }
 
 final class TicketService: TicketServiceProtocol {
@@ -32,9 +47,23 @@ final class TicketService: TicketServiceProtocol {
     private final class Context {
         var finish: Finish?
         var completion: ((TicketOutcome) -> Void)?
+        private let lock = NSLock()
+        private var cancelled = false
 
         init(completion: @escaping (TicketOutcome) -> Void) {
             self.completion = completion
+        }
+
+        var isCancelled: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return cancelled
+        }
+
+        func cancel() {
+            lock.lock()
+            cancelled = true
+            lock.unlock()
         }
     }
 
@@ -73,17 +102,21 @@ final class TicketService: TicketServiceProtocol {
         }
     }
 
-    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) {
+    @discardableResult
+    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) -> TicketRequestCancellation {
+        let context = Context(completion: completion)
+        let box = ObserverBox()
         DispatchQueue.main.async { [self] in
+            guard !context.isCancelled else { return }
+
             if applicationState() == .active {
-                start(timeout: timeout, completion: completion)
+                start(timeout: timeout, context: context)
                 return
             }
 
             Logger.common(message: "[TicketService] Ticket requested: waiting for the app to resume",
                           level: .info,
                           category: .inAppMessages)
-            let box = ObserverBox()
             box.token = notificationCenter.addObserver(forName: UIApplication.didBecomeActiveNotification,
                                                        object: nil,
                                                        queue: .main) { [weak self, box] _ in
@@ -93,20 +126,28 @@ final class TicketService: TicketServiceProtocol {
                     self?.notificationCenter.removeObserver(token)
                     box.token = nil
                 }
-                self?.start(timeout: timeout, completion: completion)
+                self?.start(timeout: timeout, context: context)
+            }
+        }
+        return TicketRequestCancellation { [weak self, box] in
+            context.cancel()
+            box.fired = true
+            if let token = box.token {
+                self?.notificationCenter.removeObserver(token)
+                box.token = nil
             }
         }
     }
 
-    private func start(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) {
+    private func start(timeout: TimeInterval, context: Context) {
+        guard !context.isCancelled else { return }
+
         lock.lock()
         let currentProvider = provider
         if currentProvider == nil {
             hadRequestWithoutProvider = true
         }
         lock.unlock()
-
-        let context = Context(completion: completion)
 
         guard let currentProvider else {
             Logger.common(message: "[TicketService] Ticket requested: no ticket provider", level: .info, category: .inAppMessages)
@@ -125,7 +166,7 @@ final class TicketService: TicketServiceProtocol {
             currentProvider(request)
         }
         queue.asyncAfter(deadline: .now() + timeout) { [self] in
-            guard context.finish == nil else { return }
+            guard context.finish == nil, !context.isCancelled else { return }
             Logger.common(message: "[TicketService] Ticket requested: provider did not answer in \(Int(timeout * 1000)) ms",
                           level: .error,
                           category: .inAppMessages)
@@ -134,6 +175,8 @@ final class TicketService: TicketServiceProtocol {
     }
 
     private func handleAnswer(_ answer: String?, context: Context) {
+        guard !context.isCancelled else { return }
+
         switch context.finish {
         case .timedOut:
             Logger.common(message: "[TicketService] Ticket provider answered after the request ended, the answer is ignored",
@@ -158,6 +201,8 @@ final class TicketService: TicketServiceProtocol {
         context.finish = finish
         let completion = context.completion
         context.completion = nil
+        guard !context.isCancelled else { return }
+
         completion?(outcome)
     }
 }

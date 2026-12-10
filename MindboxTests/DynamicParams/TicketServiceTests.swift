@@ -288,6 +288,64 @@ struct TicketServiceTests {
         #expect(completions.count == 1)
     }
 
+    @Test("Cancel while waiting for didBecomeActive never calls the provider or the completion")
+    func cancelWhileWaitingForActivation() async {
+        let box = StateBox(.inactive)
+        let center = NotificationCenter()
+        let service = makeService(state: box, center: center)
+        let calls = Counter()
+        let completions = Counter()
+        service.setProvider { request in
+            calls.increment()
+            request.resolve("abc")
+        }
+
+        let cancellation = service.requestTicket(timeout: 0.2) { _ in completions.increment() }
+        await sleep(0.1)
+        await MainActor.run { cancellation.cancel() }
+        box.current = .active
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        await sleep(0.4)
+
+        #expect(calls.count == 0)
+        #expect(completions.count == 0)
+    }
+
+    @Test("Cancel after the provider was called silences the answer and the timeout")
+    func cancelAfterProviderCalled() async {
+        let service = makeService()
+        let requests = RequestBox()
+        let completions = Counter()
+        service.setProvider { requests.set($0) }
+
+        let cancellation = service.requestTicket(timeout: 0.2) { _ in completions.increment() }
+        while requests.value == nil { await sleep(0.01) }
+        await MainActor.run { cancellation.cancel() }
+        requests.value?.resolve("late")
+        await sleep(0.4)
+
+        #expect(completions.count == 0)
+    }
+
+    @Test("Cancel after completion is a no-op and a double cancel is safe")
+    func cancelAfterCompletion() async {
+        let service = makeService()
+        service.setProvider { $0.resolve("abc") }
+        let completions = Counter()
+
+        let cancellation = await withCheckedContinuation { (continuation: CheckedContinuation<TicketRequestCancellation, Never>) in
+            let handle = service.requestTicket(timeout: 0.3) { _ in completions.increment() }
+            continuation.resume(returning: handle)
+        }
+        await sleep(0.1)
+        await MainActor.run {
+            cancellation.cancel()
+            cancellation.cancel()
+        }
+
+        #expect(completions.count == 1)
+    }
+
     @Test("Completion is not delivered on the main thread")
     func completionOffMainThread() async {
         let service = makeService()
@@ -319,6 +377,23 @@ private final class OutcomeBox {
         lock.lock()
         defer { lock.unlock() }
         return items
+    }
+}
+
+private final class RequestBox {
+    private let lock = NSLock()
+    private var request: TicketRequest?
+
+    func set(_ newValue: TicketRequest) {
+        lock.lock()
+        request = newValue
+        lock.unlock()
+    }
+
+    var value: TicketRequest? {
+        lock.lock()
+        defer { lock.unlock() }
+        return request
     }
 }
 

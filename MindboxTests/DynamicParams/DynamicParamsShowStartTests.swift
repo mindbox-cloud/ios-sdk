@@ -8,6 +8,7 @@
 
 import Foundation
 import Testing
+import UIKit
 @testable import Mindbox
 
 @Suite("Dynamic params at the start of the show", .serialized)
@@ -127,6 +128,23 @@ struct DynamicParamsShowStartTests {
         host.clockOffset += 5
         scheduleManager.checkExpiredInapps()
         await awaitSchedule()
+    }
+
+    private func goToBackground() async {
+        host.isInBackground = true
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                self.scheduleManager.holdInappAwaitingTicket()
+                continuation.resume()
+            }
+        }
+        await awaitSchedule()
+    }
+
+    private func returnToForeground(sessionExpired: Bool) async {
+        host.isInBackground = false
+        SessionTemporaryStorage.shared.configSessionExpirationTime = sessionExpired ? Date().addingTimeInterval(1) : nil
+        await comeToForeground()
     }
 
     // MARK: - Tests
@@ -288,5 +306,96 @@ struct DynamicParamsShowStartTests {
 
         #expect(ticketSpy.timeouts.count == 2)
         #expect(presentationManagerMock.presentCallsCount == 2)
+    }
+
+    @Test("Going to the background during the ticket wait cancels the request and returns the in-app to the queue")
+    func backgroundDuringTheWaitAbandonsIt() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        #expect(scheduledCount == 0)
+
+        await goToBackground()
+
+        #expect(ticketSpy.cancelledCount == 1)
+        #expect(scheduledCount == 1)
+        #expect(reservations[.overlay("1")] != nil)
+        #expect(presentationManagerMock.presentCallsCount == 0)
+    }
+
+    @Test("A completion that races with the cancel presents nothing and keeps the slot")
+    func lateCompletionAfterAbandonIsIgnored() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        await goToBackground()
+
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitSchedule()
+
+        #expect(presentationManagerMock.presentCallsCount == 0)
+        #expect(reservations[.overlay("1")] != nil)
+        #expect(scheduledCount == 1)
+    }
+
+    @Test("Return with a live session requests the ticket anew and presents the in-app once")
+    func returnWithLiveSession() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        await goToBackground()
+
+        await returnToForeground(sessionExpired: false)
+
+        #expect(ticketSpy.timeouts == [2, 2])
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        ticketSpy.answerAll(with: .ticket("dummy"))
+        await awaitMainQueue()
+
+        #expect(presentationManagerMock.presentCallsCount == 1)
+        #expect(presentationManagerMock.receivedInAppUIModel?.inAppId == "1")
+    }
+
+    @Test("Return with an expired session drops the in-app and releases the slot")
+    func returnWithExpiredSession() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        await goToBackground()
+
+        await returnToForeground(sessionExpired: true)
+
+        #expect(ticketSpy.timeouts == [2])
+        #expect(presentationManagerMock.presentCallsCount == 0)
+        #expect(scheduledCount == 0)
+        #expect(reservations[.overlay("1")] == nil)
+    }
+
+    @Test("After the abandon no stale waiting state blocks another in-app")
+    func abandonLeavesNoStaleWaiting() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        await goToBackground()
+        await returnToForeground(sessionExpired: true)
+
+        await showScheduled(inapp(id: "2"))
+
+        #expect(presentationManagerMock.presentCallsCount == 1)
+        #expect(presentationManagerMock.receivedInAppUIModel?.inAppId == "2")
+    }
+
+    @Test("Holding without a pending wait changes nothing")
+    func holdWithoutPendingWait() async {
+        await goToBackground()
+
+        #expect(ticketSpy.cancelledCount == 0)
+        #expect(scheduledCount == 0)
+        #expect(reservations.isEmpty)
+    }
+
+    @Test("The didEnterBackground notification abandons the wait")
+    func notificationAbandonsTheWait() async {
+        await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
+        host.isInBackground = true
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        await awaitSchedule()
+
+        #expect(ticketSpy.cancelledCount == 1)
+        #expect(scheduledCount == 1)
+        #expect(reservations[.overlay("1")] != nil)
+        #expect(presentationManagerMock.presentCallsCount == 0)
     }
 }

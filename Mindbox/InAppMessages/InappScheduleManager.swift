@@ -43,7 +43,15 @@ final class InappScheduleManager: InappScheduleManagerProtocol {
     private let ticketService: TicketServiceProtocol
     private let isInBackground: () -> Bool
     private let now: () -> Date
-    private var isWaitingForTicket = false
+    private var pendingWait: PendingTicketWait?
+    private var observerTokens: [NSObjectProtocol] = []
+
+    private struct PendingTicketWait {
+        let id = UUID()
+        var scheduled: ScheduledInapp
+        let presentationTime: TimeInterval
+        var cancellation: TicketRequestCancellation?
+    }
 
     let queue = DispatchQueue(label: "com.Mindbox.delayedInAppManager", qos: .userInitiated)
     var inappsByPresentationTime: [TimeInterval: [ScheduledInapp]] = [:]
@@ -66,7 +74,7 @@ final class InappScheduleManager: InappScheduleManagerProtocol {
     }
 
     deinit {
-        NotificationCenter.default.removeObserver(self)
+        observerTokens.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     weak var delegate: InAppMessagesDelegate?
@@ -133,13 +141,13 @@ internal extension InappScheduleManager {
         guard let winner = takeWinner(at: presentationTime) else { return }
 
         DispatchQueue.main.async {
-            self.presentIfScreenIsFree(winner)
+            self.presentIfScreenIsFree(winner, at: presentationTime)
         }
     }
 
     // On main.
-    private func presentIfScreenIsFree(_ winner: ScheduledInapp) {
-        guard !presentationManager.isPresenting, !isWaitingForTicket else {
+    private func presentIfScreenIsFree(_ winner: ScheduledInapp, at presentationTime: TimeInterval) {
+        guard !presentationManager.isPresenting, pendingWait == nil else {
             Logger.common(message: "[InappScheduleManager] Another in-app is already being shown, skipping \(winner.inapp.inAppId)",
                           level: .debug, category: .inAppMessages)
             giveBackSlot(of: winner)
@@ -156,17 +164,36 @@ internal extension InappScheduleManager {
             return
         }
 
-        isWaitingForTicket = true
-        ticketService.requestTicket(timeout: ticket.timeout) { _ in
+        var held = winner
+        held.holdsSlot = holdsSlot
+        var wait = PendingTicketWait(scheduled: held, presentationTime: presentationTime)
+        let waitId = wait.id
+        wait.cancellation = ticketService.requestTicket(timeout: ticket.timeout) { _ in
             DispatchQueue.main.async {
+                guard self.pendingWait?.id == waitId else { return }
+
                 self.presentAfterTicket(winner.inapp, stopwatch: stopwatch, processingDuration: winner.processingDuration, holdsSlot: holdsSlot)
             }
+        }
+        pendingWait = wait
+    }
+
+    // On main.
+    func holdInappAwaitingTicket() {
+        guard let wait = pendingWait else { return }
+
+        wait.cancellation?.cancel()
+        pendingWait = nil
+        queue.async {
+            self.inappsByPresentationTime[wait.presentationTime, default: []].append(wait.scheduled)
+            Logger.common(message: "[InappScheduleManager] \(wait.scheduled.inapp.inAppId) waits for the foreground",
+                          level: .debug, category: .inAppMessages)
         }
     }
 
     // On main.
     private func presentAfterTicket(_ inapp: InAppFormData, stopwatch: ForegroundStopwatch, processingDuration: TimeInterval, holdsSlot: Bool) {
-        isWaitingForTicket = false
+        pendingWait = nil
         guard !presentationManager.isPresenting else {
             Logger.common(message: "[InappScheduleManager] Another in-app is already being shown, skipping \(inapp.inAppId)",
                           level: .debug, category: .inAppMessages)
@@ -181,7 +208,7 @@ internal extension InappScheduleManager {
 
     // On main: isPresenting is read here, before the hop to queue.
     func holdEligibleInapp(_ presentationTime: TimeInterval) {
-        let isScreenTaken = presentationManager.isPresenting || isWaitingForTicket
+        let isScreenTaken = presentationManager.isPresenting || pendingWait != nil
         queue.async {
             guard var winner = self.takeWinner(at: presentationTime) else { return }
 
@@ -327,13 +354,20 @@ internal extension InappScheduleManager {
     }
     
     func addObserver() {
-        NotificationCenter.default.addObserver(
+        observerTokens.append(NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification,
             object: nil,
             queue: nil
         ) { [weak self] _ in
             self?.checkExpiredInapps()
-        }
+        })
+        observerTokens.append(NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.holdInappAwaitingTicket()
+        })
     }
     
     func checkExpiredInapps() {
