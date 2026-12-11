@@ -15,6 +15,7 @@ enum TicketOutcome: Equatable {
     case noProvider
     case noTicket
     case timedOut
+    case providerFailed
 }
 
 final class TicketRequestCancellation {
@@ -42,6 +43,11 @@ final class TicketService: TicketServiceProtocol {
     private enum Finish {
         case answered
         case timedOut
+    }
+
+    private enum ProviderAnswer {
+        case resolved(String?)
+        case rejected(String)
     }
 
     private final class Context {
@@ -158,11 +164,19 @@ final class TicketService: TicketServiceProtocol {
             return
         }
 
-        let request = TicketRequest { [weak self] answer in
-            self?.queue.async {
-                self?.handleAnswer(answer, context: context)
+        let request = TicketRequest(
+            onResolve: { [weak self] answer in
+                self?.queue.async {
+                    self?.handleAnswer(.resolved(answer), context: context)
+                }
+            },
+            onReject: { [weak self] error in
+                let description = "\(type(of: error)): \(error.localizedDescription)"
+                self?.queue.async {
+                    self?.handleAnswer(.rejected(description), context: context)
+                }
             }
-        }
+        )
         providerQueue.async {
             currentProvider(request)
         }
@@ -175,7 +189,7 @@ final class TicketService: TicketServiceProtocol {
         }
     }
 
-    private func handleAnswer(_ answer: String?, context: Context) {
+    private func handleAnswer(_ answer: ProviderAnswer, context: Context) {
         guard !context.isCancelled else { return }
 
         switch context.finish {
@@ -188,12 +202,18 @@ final class TicketService: TicketServiceProtocol {
                           level: .error,
                           category: .inAppMessages)
         case nil:
-            if let answer, !answer.isEmpty {
+            switch answer {
+            case .resolved(let ticket?) where !ticket.isEmpty:
                 Logger.common(message: "[TicketService] Ticket requested: provider returned a ticket", level: .info, category: .inAppMessages)
-                complete(context, .ticket(answer), finish: .answered)
-            } else {
+                complete(context, .ticket(ticket), finish: .answered)
+            case .resolved:
                 Logger.common(message: "[TicketService] Ticket requested: provider returned no ticket", level: .info, category: .inAppMessages)
                 complete(context, .noTicket, finish: .answered)
+            case .rejected(let description):
+                Logger.common(message: "[TicketService] Ticket requested: provider failed with \(description)",
+                              level: .error,
+                              category: .inAppMessages)
+                complete(context, .providerFailed, finish: .answered)
             }
         }
     }
