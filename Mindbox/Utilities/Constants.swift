@@ -35,7 +35,7 @@ enum Constants {
 
     enum Versions {
         static let webBridgeVersion = 1
-        static let sdkVersionNumeric = 13
+        static let sdkVersionNumeric = 14
     }
 
     enum WebViewLocalState {

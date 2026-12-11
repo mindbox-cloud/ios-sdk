@@ -81,6 +81,22 @@ public class Mindbox: NSObject {
         DI.injectOrFail(InAppWebViewPrewarmServiceProtocol.self).prewarmProcess()
     }
 
+    /**
+     Method to instruct sdk of its initialization with a ticket provider.
+
+     - Parameters:
+        - configuration: MBConfiguration struct with configuration
+        - ticketProvider: A closure the SDK calls when it needs an authentication ticket. It is called off the main thread, once per ticket request.
+          Answer exactly once with `request.resolve(_:)`. `nil` or an empty string means "no ticket". A late or repeated answer is ignored.
+          Passing `nil` keeps the provider that is already set.
+     */
+    public func initialization(configuration: MBConfiguration, ticketProvider: TicketProvider?) {
+        if let ticketProvider {
+            DI.injectOrFail(TicketServiceProtocol.self).setProvider(ticketProvider)
+        }
+        initialization(configuration: configuration)
+    }
+
     private var observeTokens: [UUID] = []
 
     /**

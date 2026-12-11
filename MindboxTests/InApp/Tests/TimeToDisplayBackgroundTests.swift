@@ -30,7 +30,8 @@ struct TimeToDisplayBackgroundTests {
             presentationManager: presentationManagerMock,
             budget: DI.injectOrFail(InappShowBudgeting.self),
             accountant: InappShowAccountant(tracker: trackerMock, budget: DI.injectOrFail(InappShowBudgeting.self)),
-            failureManager: InappShowFailureManagerMock()
+            failureManager: InappShowFailureManagerMock(),
+            ticketService: TicketServiceSpy()
         )
 
         SessionTemporaryStorage.shared.erase()

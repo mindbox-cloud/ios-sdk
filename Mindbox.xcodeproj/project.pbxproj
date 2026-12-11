@@ -1596,6 +1596,8 @@
 		471D4C3B2FEED16200856EA5 /* TestPlans */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = TestPlans; sourceTree = "<group>"; };
 		57A1B3230000000000000203 /* EmbeddedBlocks */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = EmbeddedBlocks; sourceTree = "<group>"; };
 		57A1B3230000000000000300 /* EmbeddedBlocks */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = EmbeddedBlocks; sourceTree = "<group>"; };
+		57A1B3230000000000000700 /* DynamicParams */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = DynamicParams; sourceTree = "<group>"; };
+		57A1B3230000000000000701 /* DynamicParams */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = DynamicParams; sourceTree = "<group>"; };
 		57A1B3230000000000000400 /* Handlers */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Handlers; sourceTree = "<group>"; };
 		57A1B3230000000000000401 /* BridgeHandlers */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = BridgeHandlers; sourceTree = "<group>"; };
 		A8C878878353491FA01AC096 /* WebViewPrewarmTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = WebViewPrewarmTests; sourceTree = "<group>"; };
@@ -1762,6 +1764,7 @@
 				A179589C2979708B00609E91 /* Resources */,
 				33EBF0AE264E6269002A35D5 /* SessionManager */,
 				57A1B3230000000000000300 /* EmbeddedBlocks */,
+				57A1B3230000000000000700 /* DynamicParams */,
 				57A1B3230000000000000600 /* PushDeliveryConfirmation */,
 				84F5655C2628433900269FD6 /* TrackVisitManager */,
 				D2F7E2402BADB89900B24BB8 /* UserVisitManager */,
@@ -1795,6 +1798,7 @@
 				84B625EE25C98A8000AB6228 /* Validators */,
 				F3CD20282F600A800065392A /* Configuration */,
 				57A1B3230000000000000203 /* EmbeddedBlocks */,
+				57A1B3230000000000000701 /* DynamicParams */,
 				57A1B3230000000000000601 /* PushDeliveryConfirmation */,
 				313B233E25ADEA0F00A1CB72 /* MindboxTests.swift */,
 				A1B2C3D4E5F60718293A4B02 /* MindboxOperationsTests.swift */,
@@ -4108,6 +4112,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				57A1B3230000000000000300 /* EmbeddedBlocks */,
+				57A1B3230000000000000700 /* DynamicParams */,
 				57A1B3230000000000000400 /* Handlers */,
 				57A1B3230000000000000600 /* PushDeliveryConfirmation */,
 			);
@@ -4131,6 +4136,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				57A1B3230000000000000203 /* EmbeddedBlocks */,
+				57A1B3230000000000000701 /* DynamicParams */,
 				57A1B3230000000000000601 /* PushDeliveryConfirmation */,
 				57A1B3230000000000000401 /* BridgeHandlers */,
 				A8C878878353491FA01AC096 /* WebViewPrewarmTests */,

@@ -74,7 +74,13 @@ extension InAppDTO {
         }
 
         self.targeting = try container.decode(Targeting.self, forKey: .targeting)
-        self.form = try container.decode(InAppFormDTO.self, forKey: .form)
+        do {
+            self.form = try container.decode(InAppFormDTO.self, forKey: .form)
+        } catch let error as DynamicParamsLoadingStrategyError {
+            Logger.common(message: "[DynamicParams] In-app with ID '\(self.id)' dropped: \(error.reason)",
+                          level: .error, category: .inAppMessages)
+            throw error
+        }
 
         self.tags = try? container.decodeIfPresent([String: String].self, forKey: .tags)
     }

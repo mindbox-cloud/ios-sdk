@@ -77,7 +77,7 @@ class InappMapper: InappMapperProtocol {
             self.withTargeting(trigger) { release in
                 self.evaluate(self.placeQuery(place, candidates), event: trigger) { verdict, cutByFetchFailure in
                     self.evaluate(self.placeTargetingQuery(place, candidates), event: trigger) { targeted in
-                        let winner = verdict.first
+                        let winner = self.firstWithoutDynamicParams(in: verdict, at: place)
                         self.vouch(targeted, winner: winner, at: place)
                         release()
 
@@ -106,7 +106,7 @@ class InappMapper: InappMapperProtocol {
                 self.evaluate(self.pageTargetingQuery(ids, candidates), event: nil) { offered in
                     self.vouchOffers(offered, by: requesterInappId)
                     release()
-                    completion(verdict.map(\.inAppId))
+                    completion(verdict.filter { !self.skipsDynamicParams($0) }.map(\.inAppId))
                 }
             }
         }
@@ -349,6 +349,24 @@ class InappMapper: InappMapperProtocol {
                 completion(formData)
             }
         }
+    }
+
+    private func skipsDynamicParams(_ inapp: InAppTransitionData) -> Bool {
+        guard inapp.content.dynamicParamsLoadingStrategy != nil else { return false }
+
+        Logger.common(message: "[InappMapper] In-app \(inapp.inAppId) loads dynamic params, which is not supported yet",
+                      level: .info, category: .inAppMessages)
+        return true
+    }
+
+    private func firstWithoutDynamicParams(in verdict: [InAppTransitionData], at place: String) -> InAppTransitionData? {
+        for inapp in verdict {
+            guard inapp.content.dynamicParamsLoadingStrategy != nil else { return inapp }
+
+            Logger.common(message: "[InappMapper] Place '\(place)': in-app \(inapp.inAppId) loads dynamic params, which is not supported yet, skipping it",
+                          level: .info, category: .inAppMessages)
+        }
+        return nil
     }
 
     private func vouchCatchUp(_ suitable: [InAppTransitionData], event: ApplicationEvent?) {

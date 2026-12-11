@@ -10,6 +10,10 @@ import Foundation
 
 extension MBContainer {
     func registerInappTools() -> Self {
+        register(TicketServiceProtocol.self) {
+            TicketService()
+        }
+
         register(LayerActionFilterProtocol.self) {
             LayerActionFilterService()
         }
@@ -119,7 +123,8 @@ extension MBContainer {
                 presentationManager: DI.injectOrFail(InAppPresentationManagerProtocol.self),
                 budget: DI.injectOrFail(InappShowBudgeting.self),
                 accountant: DI.injectOrFail(InappShowAccounting.self),
-                failureManager: DI.injectOrFail(InappShowFailureManagerProtocol.self)
+                failureManager: DI.injectOrFail(InappShowFailureManagerProtocol.self),
+                ticketService: DI.injectOrFail(TicketServiceProtocol.self)
             )
         }
 

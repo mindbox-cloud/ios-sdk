@@ -43,6 +43,7 @@ struct InappScheduleManagerTests {
             budget: budget,
             accountant: InappShowAccountant(tracker: DI.injectOrFail(InAppMessagesTracker.self), budget: budget),
             failureManager: failureManagerMock,
+            ticketService: TicketServiceSpy(),
             isInBackground: { host.isInBackground },
             now: { host.now }
         )
@@ -489,6 +490,7 @@ struct InappScheduleManagerTests {
             budget: budget,
             accountant: InappShowAccountant(tracker: tracker, budget: budget),
             failureManager: failureManagerMock,
+            ticketService: TicketServiceSpy(),
             isInBackground: { false }
         )
     }
@@ -881,6 +883,7 @@ struct InappScheduleManagerTests {
             budget: budget,
             accountant: InappShowAccountant(tracker: InAppMessagesTrackerSpyMock(), budget: budget),
             failureManager: failureManagerMock,
+            ticketService: TicketServiceSpy(),
             isInBackground: isInBackground
         )
         manager.delegate = delegate

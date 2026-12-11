@@ -11,10 +11,12 @@ struct WebviewContentBackgroundLayerDTO: ContentBackgroundLayerProtocol {
     let baseUrl: String?
     let contentUrl: String?
     let params: [String: JSONValue]?
+    var dynamicParamsLoadingStrategy: DynamicParamsLoadingStrategy?
 }
 
 struct WebviewContentBackgroundLayer: ContentBackgroundLayerProtocol {
     let baseUrl: String
     let contentUrl: String
     let params: [String: JSONValue]
+    var dynamicParamsLoadingStrategy: DynamicParamsLoadingStrategy?
 }
