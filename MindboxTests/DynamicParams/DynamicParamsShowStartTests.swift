@@ -165,7 +165,7 @@ struct DynamicParamsShowStartTests {
     }
 
     @Test("The in-app is presented after any outcome of the ticket request",
-          arguments: [TicketOutcome.noTicket, .timedOut, .noProvider])
+          arguments: [TicketOutcome.noTicket, .timedOut, .noProvider, .providerFailed])
     func presentedAfterAnyOutcome(outcome: TicketOutcome) async {
         await showScheduled(inapp(id: "1", strategy: strategy(required: true)))
 

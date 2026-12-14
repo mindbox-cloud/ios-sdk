@@ -97,6 +97,14 @@ struct TicketServiceTests {
         #expect(await request(service) == .noTicket)
     }
 
+    @Test("Provider rejects the request")
+    func providerRejects() async {
+        let service = makeService()
+        service.setProvider { $0.reject(NSError(domain: "test", code: 1)) }
+
+        #expect(await request(service) == .providerFailed)
+    }
+
     @Test("No provider gives noProvider")
     func noProvider() async {
         let service = makeService()
