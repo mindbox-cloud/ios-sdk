@@ -8,7 +8,7 @@
 
 import XCTest
 @testable import Mindbox
-@testable import MindboxLogger
+@_spi(Internal) @testable import MindboxLogger
 
 final class SDKLogManagerTests: XCTestCase {
 
@@ -109,10 +109,9 @@ final class SDKLogManagerTests: XCTestCase {
         let dateFrom = Date().addingTimeInterval(-60)
         let dateTo = Date()
 
-        let logDate = Date().addingTimeInterval(-30)
-        let testLog = LogMessage(timestamp: logDate, message: "OK Log")
+        let testLog = "OK Log"
 
-        let status = logsManager.getStatus(firstLog: nil, lastLog: nil, logs: [testLog], from: dateFrom, to: dateTo)
+        let status = logsManager.getStatus(LogExport(firstLogTime: nil, lastLogTime: nil, lines: [testLog], isTruncated: false), from: dateFrom, to: dateTo)
         XCTAssertEqual(status, SDKLogsStatus.ok)
     }
 
@@ -120,7 +119,7 @@ final class SDKLogManagerTests: XCTestCase {
         let dateFrom = Date().addingTimeInterval(-60)
         let dateTo = Date()
 
-        let status = logsManager.getStatus(firstLog: nil, lastLog: nil, logs: [], from: dateFrom, to: dateTo)
+        let status = logsManager.getStatus(LogExport(firstLogTime: nil, lastLogTime: nil, lines: [], isTruncated: false), from: dateFrom, to: dateTo)
         XCTAssertEqual(status, SDKLogsStatus.noData)
     }
 
@@ -130,9 +129,8 @@ final class SDKLogManagerTests: XCTestCase {
 
         let logDate = Date()
         let stringLogDate = logDate.toString(withFormat: .utc)
-        let firstLog = LogMessage(timestamp: logDate, message: "First log")
 
-        let status = logsManager.getStatus(firstLog: firstLog, lastLog: nil, logs: [], from: dateFrom, to: dateTo)
+        let status = logsManager.getStatus(LogExport(firstLogTime: logDate, lastLogTime: nil, lines: [], isTruncated: false), from: dateFrom, to: dateTo)
         XCTAssertEqual(status, SDKLogsStatus.elderLog(date: stringLogDate))
     }
 
@@ -142,9 +140,8 @@ final class SDKLogManagerTests: XCTestCase {
 
         let logDate = Date().addingTimeInterval(-300)
         let stringLogDate = logDate.toString(withFormat: .utc)
-        let lastLog = LogMessage(timestamp: logDate, message: "Latest log")
 
-        let status = logsManager.getStatus(firstLog: nil, lastLog: lastLog, logs: [], from: dateFrom, to: dateTo)
+        let status = logsManager.getStatus(LogExport(firstLogTime: nil, lastLogTime: logDate, lines: [], isTruncated: false), from: dateFrom, to: dateTo)
         XCTAssertEqual(status, SDKLogsStatus.latestLog(date: stringLogDate))
     }
 
@@ -152,25 +149,8 @@ final class SDKLogManagerTests: XCTestCase {
         let dateFrom = Date().addingTimeInterval(-60)
         let dateTo = Date()
 
-        let timestamp = Date().addingTimeInterval(-30)
-        let message = String(repeating: "HelloWorld", count: 300000)
-        let bigMessage = LogMessage(timestamp: timestamp, message: message)
-
-        let status = logsManager.getStatus(firstLog: nil, lastLog: nil, logs: [bigMessage], from: dateFrom, to: dateTo)
+        let status = logsManager.getStatus(LogExport(firstLogTime: nil, lastLogTime: nil, lines: ["HelloWorld"], isTruncated: true), from: dateFrom, to: dateTo)
         XCTAssertEqual(status, SDKLogsStatus.largeSize)
-    }
-
-    func test_actualLogs() throws {
-        let normalLog = LogMessage(timestamp: Date(), message: "HelloWorld")
-
-        let bigMessage = String(repeating: "Hello", count: 300000)
-        let bigLog = LogMessage(timestamp: Date(), message: bigMessage)
-
-        let expectedResult = [normalLog.description]
-        let actualLogs = logsManager.actualLogs(allLogs: [normalLog, bigLog])
-
-        XCTAssertEqual(actualLogs.count, 1)
-        XCTAssertEqual(actualLogs, expectedResult)
     }
 
     private func makeLog(requestId: String = "1",

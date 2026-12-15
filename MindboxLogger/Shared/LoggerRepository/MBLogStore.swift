@@ -2,6 +2,18 @@ import Foundation
 import os
 import UIKit.UIApplication
 
+@_spi(Internal)
+public struct LogExport {
+
+    public let firstLogTime: Date?
+
+    public let lastLogTime: Date?
+
+    public let lines: [String]
+
+    public let isTruncated: Bool
+}
+
 public final class MBLogStore {
 
     public static let shared = MBLogStore(
@@ -57,6 +69,19 @@ public final class MBLogStore {
         return ascending ? messages : messages.reversed()
     }
 
+    @_spi(Internal)
+    public func export(from: Date, to: Date, byteLimit: Int) -> LogExport {
+        let window = store.read {
+            $0.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to), byteLimit: byteLimit)
+        }
+        return LogExport(
+            firstLogTime: window.firstLogTime.map(Self.date),
+            lastLogTime: window.lastLogTime.map(Self.date),
+            lines: window.lines.map(\.exportLine),
+            isTruncated: window.isTruncated
+        )
+    }
+
     public func deleteAll() throws {
         store.deleteAll()
     }
@@ -81,7 +106,11 @@ public final class MBLogStore {
     }
 
     private static func message(_ record: LogRecord) -> LogMessage {
-        LogMessage(timestamp: Date(timeIntervalSince1970: TimeInterval(record.time) / 1000), message: record.message)
+        LogMessage(timestamp: date(record.time), message: record.message)
+    }
+
+    private static func date(_ time: Int64) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(time) / 1000)
     }
 }
 
