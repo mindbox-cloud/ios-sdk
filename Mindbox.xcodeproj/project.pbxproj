@@ -238,6 +238,10 @@
 		47A4FA702E73421200569870 /* LoggerDBConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA6F2E73421200569870 /* LoggerDBConfig.swift */; };
 		47A4FA722E73565400569870 /* LogStoreTrimmer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA712E73565400569870 /* LogStoreTrimmer.swift */; };
 		47A4FA742E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47A4FA732E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift */; };
+		EF2FA9E089E0A6070B962500 /* LogRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50944FC2A97EC2CDAD4DAF1 /* LogRecord.swift */; };
+		68B208091E5F2ED79C75870A /* LogFileDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE55C81CB647077DDA269675 /* LogFileDirectory.swift */; };
+		58B43A8B7D93CF3027B8E40A /* LogFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ABE1D1CA46E388336EF357E /* LogFileStore.swift */; };
+		5E42644CB9A1CD5C518FDD47 /* LogFileReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AABBF765DC7FB880AF1950 /* LogFileReader.swift */; };
 		47ADB8152E8D3CEA00AFCCB2 /* DatabaseMetadataMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47ADB8142E8D3CEA00AFCCB2 /* DatabaseMetadataMigration.swift */; };
 		47B1B6AB2F6174FB000A4B67 /* WebViewLocalStateStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B1B6AA2F6174FB000A4B67 /* WebViewLocalStateStorage.swift */; };
 		47B90E2F2C625F9A00BD93E7 /* TestBaseMigrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B90E2E2C625F9A00BD93E7 /* TestBaseMigrations.swift */; };
@@ -392,6 +396,7 @@
 		57A1B3A10000000000000004 /* PushDeliveryConfirmationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A1B3A10000000000000002 /* PushDeliveryConfirmationRecord.swift */; };
 		9BC24E6F28F694EA00C2619C /* SDKVersionProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC24E6E28F694CA00C2619C /* SDKVersionProvider.swift */; };
 		9BC24E7028F694EB00C2619C /* SDKVersionProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC24E6E28F694CA00C2619C /* SDKVersionProvider.swift */; };
+		DC55204D621AFCE5F71DA385 /* SDKVersionProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC24E6E28F694CA00C2619C /* SDKVersionProvider.swift */; };
 		9BC24E7428F6953D00C2619C /* InAppConfigurationAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC24E7228F6953D00C2619C /* InAppConfigurationAPI.swift */; };
 		9BC24E7528F6953D00C2619C /* ConfigResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC24E7328F6953D00C2619C /* ConfigResponse.swift */; };
 		9BC24E7A28F6C08700C2619C /* InAppConfiguration.json in Resources */ = {isa = PBXBuildFile; fileRef = 9BC24E7928F6C08700C2619C /* InAppConfiguration.json */; };
@@ -1049,6 +1054,10 @@
 		47A4FA6F2E73421200569870 /* LoggerDBConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggerDBConfig.swift; sourceTree = "<group>"; };
 		47A4FA712E73565400569870 /* LogStoreTrimmer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogStoreTrimmer.swift; sourceTree = "<group>"; };
 		47A4FA732E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteLogicalSizeMeasurer.swift; sourceTree = "<group>"; };
+		A50944FC2A97EC2CDAD4DAF1 /* LogRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogRecord.swift; sourceTree = "<group>"; };
+		DE55C81CB647077DDA269675 /* LogFileDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFileDirectory.swift; sourceTree = "<group>"; };
+		3ABE1D1CA46E388336EF357E /* LogFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFileStore.swift; sourceTree = "<group>"; };
+		25AABBF765DC7FB880AF1950 /* LogFileReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogFileReader.swift; sourceTree = "<group>"; };
 		47ADB8142E8D3CEA00AFCCB2 /* DatabaseMetadataMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseMetadataMigration.swift; sourceTree = "<group>"; };
 		47B1B6AA2F6174FB000A4B67 /* WebViewLocalStateStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewLocalStateStorage.swift; sourceTree = "<group>"; };
 		47B90E2E2C625F9A00BD93E7 /* TestBaseMigrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestBaseMigrations.swift; sourceTree = "<group>"; };
@@ -3040,8 +3049,20 @@
 				A154E34B299E5B6D00F8F074 /* MBLogger.swift */,
 				4E6471F03836872F636E7A0B /* Locked.swift */,
 				A154E34C299E5B6D00F8F074 /* LoggerRepository */,
+				D19989F30096E6CDFBA7528F /* LogFiles */,
 			);
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		D19989F30096E6CDFBA7528F /* LogFiles */ = {
+			isa = PBXGroup;
+			children = (
+				A50944FC2A97EC2CDAD4DAF1 /* LogRecord.swift */,
+				DE55C81CB647077DDA269675 /* LogFileDirectory.swift */,
+				3ABE1D1CA46E388336EF357E /* LogFileStore.swift */,
+				25AABBF765DC7FB880AF1950 /* LogFileReader.swift */,
+			);
+			path = LogFiles;
 			sourceTree = "<group>";
 		};
 		A154E339299E5B6D00F8F074 /* Group */ = {
@@ -5154,6 +5175,11 @@
 				A17853DE29AF7EDE0072578F /* FileManager+Extensions.swift in Sources */,
 				A17853DA29AF7ED90072578F /* LogLevel.swift in Sources */,
 				47A4FA742E73569F00569870 /* SQLiteLogicalSizeMeasurer.swift in Sources */,
+				EF2FA9E089E0A6070B962500 /* LogRecord.swift in Sources */,
+				68B208091E5F2ED79C75870A /* LogFileDirectory.swift in Sources */,
+				58B43A8B7D93CF3027B8E40A /* LogFileStore.swift in Sources */,
+				5E42644CB9A1CD5C518FDD47 /* LogFileReader.swift in Sources */,
+				DC55204D621AFCE5F71DA385 /* SDKVersionProvider.swift in Sources */,
 				F3B2A39F2A4C79E200E2CA25 /* UnknownDecodable.swift in Sources */,
 				A17853EB29AF7EF30072578F /* MBPersistentContainer.swift in Sources */,
 				A17853D829AF7ED90072578F /* LogWriter.swift in Sources */,
