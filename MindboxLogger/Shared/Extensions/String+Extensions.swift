@@ -12,10 +12,6 @@ public enum DateFormat: String, CaseIterable {
     case utc = "yyyy-MM-dd'T'HH:mm:ss'Z'"
     case utcWithMillis = "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"
 
-    var value: String {
-        return self.rawValue
-    }
-
     private static func makeFormatter(for format: DateFormat) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

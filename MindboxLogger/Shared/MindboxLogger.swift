@@ -28,10 +28,7 @@ public class Logger {
 
     public static func error(_ error: LoggerErrorModel,
                              level: LogLevel = .error,
-                             category: LogCategory = .network,
-                             fileName: String = #file,
-                             line: Int = #line,
-                             funcName: String = #function) {
+                             category: LogCategory = .network) {
         var logMessage: String = ""
         logMessage += "\n[\(error.errorType.rawValue) error: \(error.description ?? "No description")]"
         if let status = error.status {
@@ -53,10 +50,7 @@ public class Logger {
     @available(*, deprecated, message: "Method deprecated. Use error(_ error: LoggerErrorModel:) instead")
     public static func error(_ error: MindboxError,
                              level: LogLevel = .error,
-                             category: LogCategory = .network,
-                             fileName: String = #file,
-                             line: Int = #line,
-                             funcName: String = #function
+                             category: LogCategory = .network
     ) {
         var logMessage: String = ""
 
@@ -92,10 +86,7 @@ public class Logger {
     }
 
     public static func network(request: URLRequest,
-                               httpAdditionalHeaders: [AnyHashable: Any]? = nil,
-                               fileName: String = #file,
-                               line: Int = #line,
-                               funcName: String = #function) {
+                               httpAdditionalHeaders: [AnyHashable: Any]? = nil) {
 
         let urlString = request.url?.absoluteString ?? ""
         let components = NSURLComponents(string: urlString)
@@ -132,10 +123,7 @@ public class Logger {
 
     public static func response(data: Data?,
                                 response: URLResponse?,
-                                error: Error?,
-                                fileName: String = #file,
-                                line: Int = #line,
-                                funcName: String = #function) {
+                                error: Error?) {
         let urlString = response?.url?.absoluteString
         let components = NSURLComponents(string: urlString ?? "")
 
@@ -174,10 +162,7 @@ public class Logger {
     public static func common(message: String,
                               level: LogLevel = .debug,
                               category: LogCategory = .general,
-                              subsystem: String? = nil,
-                              fileName: String = #file,
-                              line: Int = #line,
-                              funcName: String = #function) {
+                              subsystem: String? = nil) {
         let borders: Borders = ("", "\n")
         log(message: message, level: level, category: category, borders: borders, subsystem: subsystem)
     }
