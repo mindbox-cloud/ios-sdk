@@ -40,6 +40,37 @@ struct MBLogStoreTests {
         #expect(descending.map(\.message) == ["Test message 3", "Test message 2", "Test message 1"])
     }
 
+    @Test func deleteAllEmptiesTheStoreAndCompletesWithoutBlocking() throws {
+        let store = self.store
+        append("Test message", at: Self.base)
+        let storeBusy = DispatchSemaphore(value: 0)
+        isolated.queue.async { storeBusy.wait() }
+        let returned = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            try? store.deleteAll()
+            returned.signal()
+        }
+        let returnedWhileTheStoreWasBusy = returned.wait(timeout: .now() + 2) == .success
+        storeBusy.signal()
+        #expect(returnedWhileTheStoreWasBusy)
+        #expect(try store.getFirstLog() == nil)
+        #expect(try store.fetchPeriod(.distantPast, .distantFuture).isEmpty)
+        #expect(isolated.directory.files().isEmpty)
+    }
+
+    @Test func startupRemovesTheLegacyCoreDataLogFiles() throws {
+        let legacy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MBLogStoreTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: legacy) }
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        for name in ["CDLogMessage.sqlite", "CDLogMessage.sqlite-wal", "CDLogMessage.sqlite-shm"] {
+            try Data("x".utf8).write(to: legacy.appendingPathComponent(name))
+        }
+        let started = IsolatedMBLogStore(legacyLocations: [legacy])
+        started.queue.sync {}
+        #expect(try FileManager.default.contentsOfDirectory(atPath: legacy.path) == [])
+    }
+
     private func append(_ message: String, at date: Date) {
         store.append(level: .debug, category: .general, message: message, date: date)
     }
