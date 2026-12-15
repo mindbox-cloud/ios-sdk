@@ -8,11 +8,10 @@
 
 import Foundation
 import os
-import CoreData
 
 public class MBLogger {
 
-    public static let shared = MBLogger()
+    public static let shared = MBLogger(store: .shared)
 
     /**
      ### Levels:
@@ -32,9 +31,11 @@ public class MBLogger {
         case async(queue: DispatchQueue)
     }
 
+    private let store: MBLogStore
     private let executionMethod: ExecutionMethod
 
-    private init() {
+    init(store: MBLogStore) {
+        self.store = store
         #if DEBUG
             executionMethod = .sync(lock: NSRecursiveLock())
         #else
@@ -43,16 +44,7 @@ public class MBLogger {
     }
 
     func log(level: LogLevel, message: String, date: Date, category: LogCategory, subsystem: String) {
-
-        switch executionMethod {
-        case let .async(queue: queue):
-            queue.async {
-                self.writeToCD(message: message, timestamp: date)
-            }
-        case let .sync(lock: lock):
-            lock.lock(); defer { lock.unlock() }
-            self.writeToCD(message: message, timestamp: date)
-        }
+        store.append(level: level, category: category, message: message, date: date)
 
         guard logLevel.rawValue <= level.rawValue else {
             return
@@ -113,9 +105,5 @@ public class MBLogger {
 private extension MBLogger {
     private func makeWriter(subsystem: String, category: LogCategory) -> LogWriter {
         return OSLogWriter(subsystem: subsystem, category: category.rawValue.capitalized)
-    }
-
-    private func writeToCD(message: String, timestamp: Date = Date()) {
-        MBLoggerCoreDataManager.shared.create(message: message, timestamp: timestamp)
     }
 }
