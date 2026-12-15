@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import MindboxLogger
+@_spi(Internal) @testable import MindboxLogger
 
 @Suite("MBLogStore: the public log API over the log files", .tags(.storage))
 struct MBLogStoreTests {
@@ -53,6 +53,29 @@ struct MBLogStoreTests {
         let started = IsolatedMBLogStore(legacyLocations: [legacy])
         started.queue.sync {}
         #expect(try FileManager.default.contentsOfDirectory(atPath: legacy.path) == [])
+    }
+
+    @Test(arguments: [(800_000, 3, false), (133, 2, true)])
+    func exportStartsWithTheCoveringLaunchLineKeepsTheLinesThatFitTheByteLimitAndSaysWhetherTheRestWasCut(byteLimit: Int, keptLines: Int, isTruncated: Bool) {
+        append("Test message 1", at: Self.base)
+        append("Test message 2", at: Self.base.addingTimeInterval(10))
+        append("Test message 3", at: Self.base.addingTimeInterval(20))
+        let export = store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(20), byteLimit: byteLimit)
+        #expect(export.lines == Array([
+            "2025-12-15T10:00:00.250Z | launch | sdk 2.18.0, app 1.0 (1), iOS 26.0.0, m",
+            "2025-12-15T10:00:10.250Z | debug | general | Test message 2",
+            "2025-12-15T10:00:20.250Z | debug | general | Test message 3"
+        ].prefix(keptLines)))
+        #expect(export.isTruncated == isTruncated)
+    }
+
+    @Test func exportOfAWindowWithoutRecordsHasNoLines() {
+        append("Test message 1", at: Self.base)
+        append("Test message 2", at: Self.base.addingTimeInterval(20))
+        let export = store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(10), byteLimit: 800_000)
+        #expect(export.lines.isEmpty)
+        #expect(export.firstLogTime == Self.base)
+        #expect(export.lastLogTime == Self.base.addingTimeInterval(20))
     }
 
     private func append(_ message: String, at date: Date) {

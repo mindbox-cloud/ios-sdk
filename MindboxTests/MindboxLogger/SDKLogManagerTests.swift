@@ -153,6 +153,14 @@ final class SDKLogManagerTests: XCTestCase {
         XCTAssertEqual(status, SDKLogsStatus.largeSize)
     }
 
+    func test_status_whenNoLineFitsTheLimit_shouldReturnLargeSizeNotNoData() throws {
+        let dateFrom = Date().addingTimeInterval(-60)
+        let dateTo = Date()
+
+        let status = logsManager.getStatus(LogExport(firstLogTime: nil, lastLogTime: nil, lines: [], isTruncated: true), from: dateFrom, to: dateTo)
+        XCTAssertEqual(status, SDKLogsStatus.largeSize)
+    }
+
     private func makeLog(requestId: String = "1",
                          target: String,
                          from: Date = Date().addingTimeInterval(-60),
