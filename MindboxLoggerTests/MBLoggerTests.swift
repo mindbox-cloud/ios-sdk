@@ -46,4 +46,17 @@ struct MBLoggerTests {
             .record(LogRecord(time: 1_765_792_800_250, level: .debug, category: "network", message: "quiet"))
         ])
     }
+
+    @Test("Only a line at or above logLevel reaches the console, under the caller's subsystem")
+    func onlyLinesAtOrAboveTheLogLevelReachTheConsole() {
+        let isolated = IsolatedMBLogStore()
+        let logger = MBLogger(store: isolated.store)
+        logger.logLevel = .error
+        logger.log(level: .default, message: "below", date: Self.date, category: .network, subsystem: "com.host.app")
+        logger.log(level: .error, message: "at the level", date: Self.date, category: .network, subsystem: "com.host.app")
+        isolated.queue.sync {}
+        #expect(isolated.console.lines == [
+            .init(record: LogRecord(time: 1_765_792_800_250, level: .error, category: "network", message: "at the level"), subsystem: "com.host.app")
+        ])
+    }
 }
