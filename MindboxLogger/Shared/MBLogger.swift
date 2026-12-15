@@ -49,24 +49,12 @@ public class MBLogger {
      - Parameters:
         - level: LogLevel of the log
         - message: Log message
-        - fileName: By default it uses #file
-        - line: By default it uses #line
-        - funcName: By default it uses #function
      */
-    public func log(
-        level: LogLevel,
-        message: String,
-        fileName: String = #file,
-        line: Int = #line,
-        funcName: String = #function
-    ) {
+    public func log(level: LogLevel, message: String) {
         let subsystem = Bundle.main.bundleIdentifier ?? "cloud.Mindbox.UndefinedHostApplication"
         Logger.common(message: message,
                       level: level,
                       category: .general,
-                      subsystem: subsystem,
-                      fileName: fileName,
-                      line: line,
-                      funcName: funcName)
+                      subsystem: subsystem)
     }
 }
