@@ -438,6 +438,49 @@ final class LogFileStoreTests {
         #expect(try decodedLines(of: try #require(directory.files().first)) == [.launch(time: Self.launchTime, launch), .record(record)])
     }
 
+    @Test func consoleLinesComeOutOnTheStoreQueueInAppendOrderOnlyForFlaggedRecords() throws {
+        let store = makeStore(launch: try Self.launch("first"))
+        let records = try (1...4).map { try Self.record($0) }
+        let storeBusy = DispatchSemaphore(value: 0)
+        queue.async { storeBusy.wait() }
+        store.append(records[0], consoleSubsystem: "cloud.Mindbox")
+        store.append(records[1])
+        store.append(records[2], consoleSubsystem: "com.host.app")
+        store.append(records[3], consoleSubsystem: "cloud.Mindbox")
+        #expect(console.lines == [])
+        storeBusy.signal()
+        queue.sync {}
+        #expect(console.lines == [
+            .init(record: records[0], subsystem: "cloud.Mindbox"),
+            .init(record: records[2], subsystem: "com.host.app"),
+            .init(record: records[3], subsystem: "cloud.Mindbox")
+        ])
+    }
+
+    @Test func consoleLinesGoOutWhenTheFileWriteFailsAndTheDropReportStaysOffTheConsole() throws {
+        let disk = DiskSpy()
+        disk.writeErrors = [Self.diskFull]
+        let store = makeStore(launch: try Self.launch("first"), openWriter: disk.open)
+        let records = try (1...2).map { try Self.record($0) }
+        store.append(records[0], consoleSubsystem: "cloud.Mindbox")
+        queue.sync {}
+        store.append(records[1], consoleSubsystem: "cloud.Mindbox")
+        queue.sync {}
+        #expect(console.lines == records.map { .init(record: $0, subsystem: "cloud.Mindbox") })
+    }
+
+    @Test func consoleLinesGoOutForRecordsCutByDeleteAll() throws {
+        let store = makeStore(launch: try Self.launch("first"))
+        let records = try (1...2).map { try Self.record($0) }
+        queue.sync {
+            store.append(records[0], consoleSubsystem: "cloud.Mindbox")
+            store.deleteAll()
+            store.append(records[1], consoleSubsystem: "cloud.Mindbox")
+        }
+        queue.sync {}
+        #expect(console.lines == records.map { .init(record: $0, subsystem: "cloud.Mindbox") })
+    }
+
     private func makeStore(
         fileLimit: Int = 1_048_576,
         quota: Int = 10_485_760,

@@ -31,6 +31,25 @@ struct LogPrimitivesTests {
         }
     }
 
+    @Test("The console keeps one writer per subsystem and category instead of a new one per line")
+    func writerForTheSameSubsystemAndCategoryIsReused() {
+        let console = OSLogConsole()
+        let writer = console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network")
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network") === writer)
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "general") !== writer)
+        #expect(console.writer(subsystem: "cloud.Mindbox.Other", category: "network") !== writer)
+    }
+
+    @Test("The console drops its writers when a 65th subsystem and category arrives, so host subsystems cannot grow it without bound")
+    func consoleDropsItsWritersPastSixtyFour() {
+        let console = OSLogConsole()
+        let writer = console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network")
+        (1..<64).forEach { _ = console.writer(subsystem: "host.subsystem.\($0)", category: "network") }
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network") === writer)
+        _ = console.writer(subsystem: "host.subsystem.64", category: "network")
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network") !== writer)
+    }
+
     @Test("LogMessage.description prefixes the UTC timestamp")
     func logMessageDescription() {
         let date = Date(timeIntervalSince1970: 1_747_017_155)
