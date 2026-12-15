@@ -10,20 +10,6 @@ import Foundation
 
 public struct LoggerDBConfig {
     public let dbSizeLimitKB: Int
-    public let lowWaterRatio: Double
-    public let minDeleteFraction: Double
-    public let maxDeleteFraction: Double
-    public let batchSize: Int
-    public let writesPerTrimCheck: Int
-    public let trimCooldownSec: TimeInterval
 
-    public static let `default` = LoggerDBConfig(
-        dbSizeLimitKB: 10_240,
-        lowWaterRatio: 0.85,
-        minDeleteFraction: 0.05,
-        maxDeleteFraction: 0.50,
-        batchSize: 15,
-        writesPerTrimCheck: 5,
-        trimCooldownSec: 10
-    )
+    public static let `default` = LoggerDBConfig(dbSizeLimitKB: 10_240)
 }
