@@ -332,6 +332,9 @@ class InAppConfigurationManager: InAppConfigurationManagerProtocol {
             applySessionStorageSettings(settings)
         }
 
+        DI.injectOrFail(CartServiceProtocol.self)
+            .configDidConclude(setCartOperationName: configResponse?.settings?.operations?.setCart?.systemName)
+
         let candidates = configResponse.map { inappFilterService.candidates(from: $0) }
         let entry = $configEntry.mutate { entry -> ConfigEntry in
             entry = ConfigEntry(candidates: candidates, sessionEpoch: sessionEpoch, version: entry.version.next)

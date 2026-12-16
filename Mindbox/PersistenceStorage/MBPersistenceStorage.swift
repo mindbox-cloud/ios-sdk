@@ -267,6 +267,9 @@ class MBPersistenceStorage: PersistenceStorage {
     @UserDefaultsWrapper(key: .webViewLearnedHosts, defaultValue: nil)
     var webViewLearnedHosts: [String: [String]]?
 
+    @UserDefaultsWrapper(key: .cart, defaultValue: nil)
+    var cart: String?
+
     @UserDefaultsWrapper(key: .embeddedBlockPlaceRecords, defaultValue: nil)
     var embeddedBlockPlaceRecords: [String: Data]?
 
@@ -315,6 +318,7 @@ extension MBPersistenceStorage {
             case trackingIdsRecord = "MBPersistenceStorage-trackingIdsRecord"
             case webViewLocalStateVersion = "MBPersistenceStorage-webViewLocalStateVersion"
             case webViewLearnedHosts = "MBPersistenceStorage-webViewLearnedHosts"
+            case cart = "MBPersistenceStorage-cart"
             case embeddedBlockPlaceRecords = "MBPersistenceStorage-embeddedBlockPlaceRecords"
             case operationsDomainFromConfig = "MBPersistenceStorage-operationsDomainFromConfig"
 

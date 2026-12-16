@@ -602,6 +602,22 @@ public struct BridgeMessage: Codable {
         ///   ```
         case localStateChanged = "localState.changed"
 
+        /// Tells every open page that has sent ``ready`` that the app has written a new cart.
+        ///
+        /// - Payload: the stored cart, an empty array for an empty cart.
+        ///   ```json
+        ///   { "cart": [ { ... } ] }
+        ///   ```
+        /// - Response:
+        ///   ```json
+        ///   { "success": true }
+        ///   ```
+        /// - Error, when the page cannot use the payload:
+        ///   ```json
+        ///   { "error": "<string>" }
+        ///   ```
+        case cartChanged = "cart.changed"
+
         var requiresUserPresence: Bool {
             switch self {
             case .openLink, .settingsOpen, .permissionRequest:
@@ -621,7 +637,7 @@ public struct BridgeMessage: Codable {
                  .asyncOperation, .syncOperation,
                  .localStateGet, .localStateSet, .localStateInit,
                  .motionEvent, .navigationIntercepted,
-                 .initDataUpdated, .localStateChanged:
+                 .initDataUpdated, .localStateChanged, .cartChanged:
                 return false
             }
         }

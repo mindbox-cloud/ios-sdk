@@ -37,7 +37,12 @@ final class CoreController {
 
             SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = self.persistenceStorage.isInstalled
 
-            self.configValidation.compare(configuration, self.persistenceStorage.configuration)
+            let storedConfiguration = self.persistenceStorage.configuration
+            self.configValidation.compare(configuration, storedConfiguration)
+            if let storedConfiguration,
+               storedConfiguration.domain != configuration.domain || storedConfiguration.endpoint != configuration.endpoint {
+                DI.injectOrFail(CartServiceProtocol.self).reset()
+            }
             self.persistenceStorage.configuration = configuration
             self.trackingHostResolver.reportIfMainHostIsDeclaredAsTracking()
             if !self.persistenceStorage.isInstalled {

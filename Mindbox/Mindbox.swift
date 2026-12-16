@@ -433,6 +433,8 @@ public class Mindbox: NSObject {
     }
 
     private func enqueueAsyncEvent(operationSystemName: String, payloadJSON: String, validatePayloadAsJSON: Bool = false) {
+        let cartService = DI.injectOrFail(CartServiceProtocol.self)
+        let callNumber = cartService.nextCallNumber()
         eventQueue.async { [self] in
             if validatePayloadAsJSON, !Self.isValidJSON(payloadJSON) {
                 Logger.common(message: "Operation body is not valid JSON", level: .error, category: .notification)
@@ -440,6 +442,7 @@ public class Mindbox: NSObject {
             }
             let customEvent = CustomEvent(name: operationSystemName, payload: payloadJSON)
             let event = Event(type: .customEvent, body: BodyEncoder(encodable: customEvent).body)
+            cartService.handleOperation(name: operationSystemName, body: payloadJSON, callNumber: callNumber)
             self.sendCustomEventInapps(operationSystemName, jsonString: payloadJSON)
             guard let databaseRepository = self.databaseRepository else {
                 Logger.common(message: "Track executeAsyncOperation dropped: databaseRepository is nil", level: .error, category: .notification)
@@ -461,6 +464,8 @@ public class Mindbox: NSObject {
         completion: @escaping (Result<P, MindboxError>) -> Void
     ) {
         let eventRepository = DI.injectOrFail(EventRepository.self)
+        let cartService = DI.injectOrFail(CartServiceProtocol.self)
+        let callNumber = cartService.nextCallNumber()
         eventQueue.async { [self] in
             if validatePayloadAsJSON, !Self.isValidJSON(payloadJSON) {
                 Logger.common(message: "Operation body is not valid JSON", level: .error, category: .notification)
@@ -469,6 +474,7 @@ public class Mindbox: NSObject {
             }
             let customEvent = CustomEvent(name: operationSystemName, payload: payloadJSON)
             let event = Event(type: .syncEvent, body: BodyEncoder(encodable: customEvent).body)
+            cartService.handleOperation(name: operationSystemName, body: payloadJSON, callNumber: callNumber)
             eventRepository.send(type: P.self, event: event, completion: completion)
             self.sendCustomEventInapps(operationSystemName, jsonString: payloadJSON)
             Logger.common(message: "Track executeSyncOperation", level: .info, category: .notification)
