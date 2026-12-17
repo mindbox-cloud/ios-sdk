@@ -50,6 +50,23 @@ struct LoggerStaticAPITests {
         Logger.response(data: Data([0x00, 0x01]), response: http, error: nil)
     }
 
+    @Test(
+        "response(data:response:error:) logs the body as received: a JSON round-trip would respace, escape and reformat it, and drop a non-JSON body",
+        arguments: [#"{"url": "https://a.b/c", "n": 1.0}"#, "<html>502 Bad Gateway</html>"]
+    )
+    func responseLogsBodyAsReceived(body: String) throws {
+        let message = try loggedResponseMessage(body: Data(body.utf8))
+
+        #expect(message.contains("[Body]: \n\(body)\n"))
+    }
+
+    @Test("response(data:response:error:) adds no body part for an empty body")
+    func responseOmitsEmptyBody() throws {
+        let message = try loggedResponseMessage(body: Data())
+
+        #expect(!message.contains("[Body]"))
+    }
+
     @Test("common(message:) logs with and without an explicit subsystem")
     func common() {
         Logger.common(message: "plain message")
@@ -71,5 +88,16 @@ struct LoggerStaticAPITests {
         Logger.error(MindboxError.invalidResponse(nil))
         Logger.error(MindboxError.connectionError)
         Logger.error(MindboxError.unknown(NSError(domain: "d", code: 2)))
+    }
+
+    private func loggedResponseMessage(body: Data) throws -> String {
+        let url = try #require(URL(string: "https://api.mindbox.ru/v3/operations?transactionId=\(UUID().uuidString)"))
+        let http = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil))
+        let start = Date()
+
+        Logger.response(data: body, response: http, error: nil)
+
+        let logged = try MBLogStore.shared.fetchPeriod(start, Date()).filter { $0.message.contains(url.absoluteString) }
+        return try #require(logged.first?.message)
     }
 }

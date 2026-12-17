@@ -99,6 +99,9 @@ struct EventRoute: Route {
     }
 
     func loggableBody(from body: Data?) -> Data? {
+        if wrapper.event.type == .sdkLogs {
+            return body.map { Data("<SDK logs body: \($0.count) bytes, not logged>".utf8) }
+        }
         guard case .sdkOperation = request, let ids = wrapper.trackingIds else { return body }
         return ids.masking(body)
     }
