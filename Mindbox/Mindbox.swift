@@ -25,8 +25,6 @@ public class Mindbox: NSObject {
      - Important:
      Logs can be viewed via Console.app or Xcode output in runtime
      To filter SDK logs in Console.app use subsystem: cloud.Mindbox
-        - In __DEBUG__ schema logs writes _sync_
-        - In __RELEASE__ schema logs writes _async_ on queue with __qos: .utility__
 
      - Warninig:
       By default _logLevel_: __.error__

@@ -9,31 +9,20 @@
 import Foundation
 
 public class Logger {
-    private typealias Meta = (filename: String, line: Int, funcName: String)
     private typealias Borders = (start: String, end: String)
 
     private static let subsystem: String = "cloud.Mindbox"
     private static func log(message: String,
                             level: LogLevel,
                             category: LogCategory,
-                            meta: Meta,
                             borders: Borders,
                             subsystem: String? = nil) {
-        var header = "\n"
-        header += subsystem ?? self.subsystem + " "
-        header += category.emoji + " "
-        header += level.emoji + " "
-        let timestamp = Date()
-        header += timestamp.toString() + " "
-
-        header += "\n[\(sourceFileName(filePath: meta.filename))]:\(meta.line) \(meta.funcName)"
-
         MBLogger.shared.log(
             level: level,
             message: borders.start + message + borders.end,
-            date: timestamp,
+            date: Date(),
             category: category,
-            subsystem: subsystem ?? "cloud.Mindbox"
+            subsystem: subsystem ?? self.subsystem
         )
     }
 
@@ -57,9 +46,8 @@ public class Logger {
 
         let message = "LogManager: \n--- Error --- \(String(describing: logMessage)) \n--- End ---\n"
 
-        let meta: Meta = (fileName, line, funcName)
         let borders: Borders = ("", "\n")
-        log(message: message, level: .debug, category: .network, meta: meta, borders: borders)
+        log(message: message, level: .debug, category: .network, borders: borders)
     }
 
     @available(*, deprecated, message: "Method deprecated. Use error(_ error: LoggerErrorModel:) instead")
@@ -99,9 +87,8 @@ public class Logger {
 
         let message = "LogManager: \n--- Error --- \(String(describing: logMessage)) \n--- End ---\n"
 
-        let meta: Meta = (fileName, line, funcName)
         let borders: Borders = ("", "\n")
-        log(message: message, level: .debug, category: .network, meta: meta, borders: borders)
+        log(message: message, level: .debug, category: .network, borders: borders)
     }
 
     public static func network(request: URLRequest,
@@ -139,9 +126,8 @@ public class Logger {
         }
 
         let message = requestLog
-        let meta: Meta = (fileName, line, funcName)
         let borders: Borders = ("\n[---------- OUT ---------->\n", "\n------------------------>]")
-        log(message: message, level: .debug, category: .network, meta: meta, borders: borders)
+        log(message: message, level: .debug, category: .network, borders: borders)
     }
 
     public static func response(data: Data?,
@@ -181,9 +167,8 @@ public class Logger {
             level = .error
         }
         let message = responseLog
-        let meta: Meta = (fileName, line, funcName)
         let borders: Borders = ("\n[<---------- IN ----------\n", "\n<------------------------]")
-        log(message: message, level: level, category: .network, meta: meta, borders: borders)
+        log(message: message, level: level, category: .network, borders: borders)
     }
 
     public static func common(message: String,
@@ -193,16 +178,7 @@ public class Logger {
                               fileName: String = #file,
                               line: Int = #line,
                               funcName: String = #function) {
-        let meta: Meta = (fileName, line, funcName)
         let borders: Borders = ("", "\n")
-        log(message: message, level: level, category: category, meta: meta, borders: borders, subsystem: subsystem)
-    }
-}
-
-// MARK: - Private Functions
-private extension Logger {
-    static func sourceFileName(filePath: String) -> String {
-        let components = filePath.components(separatedBy: "/")
-        return components.last ?? ""
+        log(message: message, level: level, category: category, borders: borders, subsystem: subsystem)
     }
 }
