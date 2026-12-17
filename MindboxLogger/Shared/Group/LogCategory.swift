@@ -24,37 +24,4 @@ public enum LogCategory: String, CaseIterable {
     case webViewInAppMessages
     case appDelegate
     case embeddedBlocks
-
-    var emoji: String {
-        switch self {
-        case .general:
-            return "🤖"
-        case .network:
-            return "📡"
-        case .database:
-            return "📖"
-        case .loggerDatabase:
-            return "💿"
-        case .delivery:
-            return "⚙️"
-        case .background:
-            return "🕳"
-        case .notification:
-            return "✉️"
-        case .visit:
-            return "👁"
-        case .migration:
-            return "✈️"
-        case .inAppMessages:
-            return "🖼️"
-        case .pushTokenKeepalive:
-            return "🧟"
-        case .webViewInAppMessages:
-            return "🕸️"
-        case .appDelegate:
-            return "🪄"
-        case .embeddedBlocks:
-            return "📚"
-        }
-    }
 }

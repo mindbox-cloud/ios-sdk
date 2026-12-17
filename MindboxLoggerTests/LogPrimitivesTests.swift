@@ -12,24 +12,9 @@ import Foundation
 @Suite("Log primitives: category, level, writer, message", .tags(.loggingAPI))
 struct LogPrimitivesTests {
 
-    @Test("Every LogCategory exposes a non-empty emoji")
-    func categoryEmoji() {
-        #expect(LogCategory.allCases.count == 14)
-        for category in LogCategory.allCases {
-            #expect(!category.emoji.isEmpty, "\(category) has no emoji")
-        }
-        #expect(LogCategory.general.emoji == "🤖")
-        #expect(LogCategory.network.emoji == "📡")
-    }
-
-    @Test("LogLevel emoji, raw values and ordering")
+    @Test("LogLevel raw values and ordering")
     func logLevel() {
         #expect(LogLevel.allCases.count == 6)
-        #expect(LogLevel.none.emoji.isEmpty)
-        for level in LogLevel.allCases where level != .none {
-            #expect(!level.emoji.isEmpty, "\(level) has no emoji")
-        }
-
         #expect(LogLevel.debug.rawValue == 0)
         #expect(LogLevel.none.rawValue == 5)
 
@@ -44,6 +29,25 @@ struct LogPrimitivesTests {
         for level in LogLevel.allCases {
             writer.writeMessage("message at \(level)", logLevel: level)
         }
+    }
+
+    @Test("The console keeps one writer per subsystem and category instead of a new one per line")
+    func writerForTheSameSubsystemAndCategoryIsReused() {
+        let console = OSLogConsole()
+        let writer = console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network")
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network") === writer)
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "general") !== writer)
+        #expect(console.writer(subsystem: "cloud.Mindbox.Other", category: "network") !== writer)
+    }
+
+    @Test("The console drops its writers when a 65th subsystem and category arrives, so host subsystems cannot grow it without bound")
+    func consoleDropsItsWritersPastSixtyFour() {
+        let console = OSLogConsole()
+        let writer = console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network")
+        (1..<64).forEach { _ = console.writer(subsystem: "host.subsystem.\($0)", category: "network") }
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network") === writer)
+        _ = console.writer(subsystem: "host.subsystem.64", category: "network")
+        #expect(console.writer(subsystem: "cloud.Mindbox.UnitTest", category: "network") !== writer)
     }
 
     @Test("LogMessage.description prefixes the UTC timestamp")

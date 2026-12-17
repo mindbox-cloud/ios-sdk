@@ -17,6 +17,7 @@ final class LogFileStore {
 
     private struct PendingRecord {
         let record: LogRecord
+        let consoleSubsystem: String?
     }
 
     private struct Taken {
@@ -91,6 +92,7 @@ final class LogFileStore {
     private let launch: LaunchContext
     private let launchTime: Int64
     private let queue: DispatchQueue
+    private let console: LogConsole
     private let now: () -> Date
     private let openWriter: (URL) throws -> LogFileWriting
     private let pendingLimit: Int
@@ -113,6 +115,7 @@ final class LogFileStore {
         pendingLimit: Int = 8_388_608,
         launch: LaunchContext,
         queue: DispatchQueue,
+        console: LogConsole,
         now: @escaping () -> Date = Date.init,
         openWriter: @escaping (URL) throws -> LogFileWriting = { try FileHandle(forWritingTo: $0) }
     ) {
@@ -122,13 +125,14 @@ final class LogFileStore {
         self.launch = launch
         launchTime = LogRecord.time(of: now())
         self.queue = queue
+        self.console = console
         self.now = now
         self.openWriter = openWriter
         self.pendingLimit = pendingLimit
     }
 
-    func append(_ record: LogRecord) {
-        let entry = PendingRecord(record: record)
+    func append(_ record: LogRecord, consoleSubsystem: String? = nil) {
+        let entry = PendingRecord(record: record, consoleSubsystem: consoleSubsystem)
         let size = record.message.utf8.count + Self.pendingRecordOverhead
         scheduleDrain { $0.add(entry, size: size, limit: pendingLimit) }
     }
@@ -175,6 +179,11 @@ final class LogFileStore {
         let kept = taken.records.dropFirst(taken.deletedCount ?? 0)
         if !kept.isEmpty {
             write(kept)
+        }
+        for entry in taken.records {
+            if let subsystem = entry.consoleSubsystem {
+                console.write(entry.record, subsystem: subsystem)
+            }
         }
     }
 

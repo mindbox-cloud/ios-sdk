@@ -9,7 +9,8 @@ public final class MBLogStore {
             directory: .caches(),
             quota: LoggerDBConfig.default.dbSizeLimitKB * 1024,
             launch: .current(),
-            queue: DispatchQueue(label: "com.Mindbox.loggerManager", qos: .utility)
+            queue: DispatchQueue(label: "com.Mindbox.loggerManager", qos: .utility),
+            console: OSLogConsole()
         ),
         legacyLocations: {
             LegacyLogStoreCleanup.locations(applicationGroupIdentifier: MBLoggerUtilitiesFetcher().applicationGroupIdentifier)
@@ -60,8 +61,8 @@ public final class MBLogStore {
         store.deleteAll()
     }
 
-    func append(level: LogLevel, category: LogCategory, message: String, date: Date) {
-        store.append(Self.record(level: level, category: category, message: message, date: date))
+    func append(level: LogLevel, category: LogCategory, message: String, date: Date, consoleSubsystem: String?) {
+        store.append(Self.record(level: level, category: category, message: message, date: date), consoleSubsystem: consoleSubsystem)
     }
 
     func readWindow(from: Date, to: Date) -> LogWindow {

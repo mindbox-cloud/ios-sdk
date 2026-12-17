@@ -7,6 +7,7 @@ final class IsolatedMBLogStore {
 
     let directory: LogFileDirectory
     let queue: DispatchQueue
+    let console: RecordingLogConsole
     let store: MBLogStore
 
     private let root: URL
@@ -16,16 +17,19 @@ final class IsolatedMBLogStore {
             .appendingPathComponent("IsolatedMBLogStore-\(UUID().uuidString)", isDirectory: true)
         let directory = LogFileDirectory(url: root.appendingPathComponent("v1", isDirectory: true))
         let queue = DispatchQueue(label: "IsolatedMBLogStore")
+        let console = RecordingLogConsole()
         let files = LogFileStore(
             directory: directory,
             quota: 10_485_760,
             launch: Self.launch,
             queue: queue,
+            console: console,
             now: { Date(timeIntervalSince1970: 1_765_792_800.25) }
         )
         self.root = root
         self.directory = directory
         self.queue = queue
+        self.console = console
         store = MBLogStore(store: files, legacyLocations: { legacyLocations })
     }
 
