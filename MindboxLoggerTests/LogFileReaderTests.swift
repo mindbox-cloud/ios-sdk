@@ -61,8 +61,6 @@ final class LogFileReaderTests {
         let torn = { (time: Int64) in Data("{\"time\":\(time)\(tornTail)\n".utf8) }
         try write(torn(5) + records[0].encoded() + records[1].encoded() + torn(30), toFile: 1)
         let window = reader.window(from: 0, to: 0)
-        #expect(reader.first() == Self.record(at: 10))
-        #expect(reader.last() == Self.record(at: 20))
         #expect(window.firstLogTime == 10)
         #expect(window.lastLogTime == 20)
     }
@@ -87,8 +85,6 @@ final class LogFileReaderTests {
         let window = reader.window(from: 20, to: 30)
         #expect(window.firstLogTime == 10)
         #expect(window.lastLogTime == 40)
-        #expect(reader.first() == records[0])
-        #expect(reader.last() == records[3])
     }
 
     @Test func coveringLaunchLineComesFirstEvenWhenItIsBeforeFrom() throws {
@@ -126,8 +122,6 @@ final class LogFileReaderTests {
         #expect(window.lastLogTime == nil)
         _ = try directory.create(sequence: 1, now: 1)
         #expect(reader.window(from: 0, to: .max).lines.isEmpty)
-        #expect(reader.first() == nil)
-        #expect(reader.last() == nil)
     }
 
     @Test(arguments: [0, 2_000, 9_000, 1_000_000])

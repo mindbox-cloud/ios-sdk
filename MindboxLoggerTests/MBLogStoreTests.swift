@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import MindboxLogger
+@_spi(Internal) @testable import MindboxLogger
 
 @Suite("MBLogStore: the public log API over the log files", .tags(.storage))
 struct MBLogStoreTests {
@@ -11,21 +11,6 @@ struct MBLogStoreTests {
 
     private var store: MBLogStore {
         isolated.store
-    }
-
-    @Test func getFirstAndLastLogReturnEarliestAndLatest() throws {
-        let earliest = Self.base
-        let middle = Self.base.addingTimeInterval(30)
-        let latest = Self.base.addingTimeInterval(60)
-        append("Test message 2", at: middle)
-        append("Test message 3", at: latest)
-        append("Test message 1", at: earliest)
-        let first = try store.getFirstLog()
-        let last = try store.getLastLog()
-        #expect(first?.message == "Test message 1")
-        #expect(first?.timestamp == earliest)
-        #expect(last?.message == "Test message 3")
-        #expect(last?.timestamp == latest)
     }
 
     @Test func fetchPeriodDescendingReversesTheOrder() throws {
@@ -53,7 +38,6 @@ struct MBLogStoreTests {
         let returnedWhileTheStoreWasBusy = returned.wait(timeout: .now() + 2) == .success
         storeBusy.signal()
         #expect(returnedWhileTheStoreWasBusy)
-        #expect(try store.getFirstLog() == nil)
         #expect(try store.fetchPeriod(.distantPast, .distantFuture).isEmpty)
         #expect(isolated.directory.files().isEmpty)
     }
@@ -69,6 +53,29 @@ struct MBLogStoreTests {
         let started = IsolatedMBLogStore(legacyLocations: [legacy])
         started.queue.sync {}
         #expect(try FileManager.default.contentsOfDirectory(atPath: legacy.path) == [])
+    }
+
+    @Test(arguments: [(800_000, 3, false), (133, 2, true)])
+    func exportStartsWithTheCoveringLaunchLineKeepsTheLinesThatFitTheByteLimitAndSaysWhetherTheRestWasCut(byteLimit: Int, keptLines: Int, isTruncated: Bool) {
+        append("Test message 1", at: Self.base)
+        append("Test message 2", at: Self.base.addingTimeInterval(10))
+        append("Test message 3", at: Self.base.addingTimeInterval(20))
+        let export = store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(20), byteLimit: byteLimit)
+        #expect(export.lines == Array([
+            "2025-12-15T10:00:00.250Z | launch | sdk 2.18.0, app 1.0 (1), iOS 26.0.0, m",
+            "2025-12-15T10:00:10.250Z | debug | general | Test message 2",
+            "2025-12-15T10:00:20.250Z | debug | general | Test message 3"
+        ].prefix(keptLines)))
+        #expect(export.isTruncated == isTruncated)
+    }
+
+    @Test func exportOfAWindowWithoutRecordsHasNoLines() {
+        append("Test message 1", at: Self.base)
+        append("Test message 2", at: Self.base.addingTimeInterval(20))
+        let export = store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(10), byteLimit: 800_000)
+        #expect(export.lines.isEmpty)
+        #expect(export.firstLogTime == Self.base)
+        #expect(export.lastLogTime == Self.base.addingTimeInterval(20))
     }
 
     private func append(_ message: String, at date: Date) {
