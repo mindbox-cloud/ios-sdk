@@ -55,6 +55,14 @@ struct MBLogStoreTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: legacy.path) == [])
     }
 
+    @Test func fetchPeriodReturnsTheLevelAndCategoryOfEachLine() throws {
+        store.append(level: .error, category: .network, message: "Request failed", date: Self.base, consoleSubsystem: nil)
+        store.append(level: .info, category: .delivery, message: "Delivered", date: Self.base.addingTimeInterval(1), consoleSubsystem: nil)
+        let messages = try store.fetchPeriod(Self.base, Self.base.addingTimeInterval(1))
+        #expect(messages.map(\.level) == [.error, .info])
+        #expect(messages.map(\.category) == ["network", "delivery"])
+    }
+
     @Test(arguments: [(800_000, 3, false), (133, 2, true)])
     func exportStartsWithTheCoveringLaunchLineKeepsTheLinesThatFitTheByteLimitAndSaysWhetherTheRestWasCut(byteLimit: Int, keptLines: Int, isTruncated: Bool) {
         append("Test message 1", at: Self.base)
