@@ -92,7 +92,7 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         wait(for: [migrationExpectation], timeout: 5)
 
-        let lastLog = try logStore.getLastLog()
+        let lastLog = try newestLog()
         let expectedLogMessage = "[Migrations] Migrations have been successful\n"
         XCTAssertEqual(lastLog?.message, expectedLogMessage)
     }
@@ -141,7 +141,7 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         wait(for: [migrationExpectation], timeout: 5)
 
-        let lastLog = try logStore.getLastLog()
+        let lastLog = try newestLog()
         let expectedLogMessage = "[Migrations] Migrations have been skipped\n"
         XCTAssertEqual(lastLog?.message, expectedLogMessage)
     }
@@ -158,7 +158,7 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         wait(for: [migrationExpectation], timeout: 5)
 
-        let firstLog = try logStore.getLastLog()
+        let firstLog = try newestLog()
         let firstExpectedMessage = "[Migrations] Migrations have been successful\n"
         XCTAssertEqual(firstLog?.message, firstExpectedMessage)
 
@@ -171,8 +171,12 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         wait(for: [migrationExpectationTwo], timeout: 5)
         
-        let secondLog = try logStore.getLastLog()
+        let secondLog = try newestLog()
         let secondExpectedMessage = "[Migrations] Migrations have been skipped\n"
         XCTAssertEqual(secondLog?.message, secondExpectedMessage)
+    }
+
+    private func newestLog() throws -> LogMessage? {
+        try logStore.fetchPeriod(.distantPast, .distantFuture).last
     }
 } 
