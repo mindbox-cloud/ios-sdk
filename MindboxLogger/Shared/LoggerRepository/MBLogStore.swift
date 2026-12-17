@@ -56,14 +56,6 @@ public final class MBLogStore {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
-    public func getFirstLog() throws -> LogMessage? {
-        store.read { $0.first() }.map(Self.message)
-    }
-
-    public func getLastLog() throws -> LogMessage? {
-        store.read { $0.last() }.map(Self.message)
-    }
-
     public func fetchPeriod(_ from: Date, _ to: Date, ascending: Bool = true) throws -> [LogMessage] {
         let messages = readWindow(from: from, to: to).lines.compactMap(Self.message)
         return ascending ? messages : messages.reversed()
