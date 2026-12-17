@@ -60,6 +60,7 @@ final class CartService: CartServiceProtocol {
 
             guard self.hasConcluded else {
                 if let pending = self.pendingCalls[key], pending.number > callNumber { return }
+                guard Self.cartItems(from: body) != nil else { return }
                 self.pendingCalls[key] = PendingCall(name: name, body: body, number: callNumber)
                 return
             }

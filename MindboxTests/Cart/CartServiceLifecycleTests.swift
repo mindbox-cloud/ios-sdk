@@ -49,6 +49,23 @@ struct CartServiceLifecycleTests {
         #expect(countOf(bed.storedCart) == 2)
     }
 
+    @Test("A later call without a product list array before the config does not replace the waiting one", arguments: [
+        #"{"productList":{"count":2}}"#,
+        #"{"customer":{"email":"a@b.c"}}"#,
+        "not json"
+    ])
+    func callWithoutProductListDoesNotReplaceTheWaitingOne(laterBody: String) async {
+        let bed = CartTestBed(setCartName: nil)
+
+        bed.call("SetCart", CartTestBed.body(items))
+        bed.call("SetCart", laterBody)
+        bed.service.configDidConclude(setCartOperationName: "SetCart")
+        await bed.settle()
+
+        #expect(bed.storedCart == CartTestBed.json(items))
+        #expect(bed.broadcastCarts == [CartTestBed.json(items)])
+    }
+
     @Test("Operations before the config with a name the config does not use store nothing")
     func operationsBeforeConfigWithAnotherNameStoreNothing() async {
         let bed = CartTestBed(setCartName: nil)
