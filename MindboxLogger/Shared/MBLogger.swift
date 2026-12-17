@@ -7,7 +7,6 @@
 //
 
 import Foundation
-import os
 
 public class MBLogger {
 
@@ -26,44 +25,14 @@ public class MBLogger {
      */
     public var logLevel: LogLevel = .error
 
-    private enum ExecutionMethod {
-        case sync(lock: NSRecursiveLock)
-        case async(queue: DispatchQueue)
-    }
-
     private let store: MBLogStore
-    private let executionMethod: ExecutionMethod
 
     init(store: MBLogStore) {
         self.store = store
-        #if DEBUG
-            executionMethod = .sync(lock: NSRecursiveLock())
-        #else
-            executionMethod = .async(queue: DispatchQueue(label: "Mindbox.serial.log.queue", qos: .utility))
-        #endif
     }
 
     func log(level: LogLevel, message: String, date: Date, category: LogCategory, subsystem: String) {
-        store.append(level: level, category: category, message: message, date: date)
-
-        guard logLevel.rawValue <= level.rawValue else {
-            return
-        }
-        let categories: [LogCategory] = LogCategory.allCases
-        guard categories.contains(category) else {
-            return
-        }
-        let writer = makeWriter(subsystem: subsystem, category: category)
-
-        switch executionMethod {
-        case let .async(queue: queue):
-            queue.async {
-                writer.writeMessage(message, logLevel: level)
-            }
-        case let .sync(lock: lock):
-            lock.lock(); defer { lock.unlock() }
-            writer.writeMessage(message, logLevel: level)
-        }
+        store.append(level: level, category: category, message: message, date: date, consoleSubsystem: logLevel <= level ? subsystem : nil)
     }
 
     /**
@@ -99,11 +68,5 @@ public class MBLogger {
                       fileName: fileName,
                       line: line,
                       funcName: funcName)
-    }
-}
-
-private extension MBLogger {
-    private func makeWriter(subsystem: String, category: LogCategory) -> LogWriter {
-        return OSLogWriter(subsystem: subsystem, category: category.rawValue.capitalized)
     }
 }

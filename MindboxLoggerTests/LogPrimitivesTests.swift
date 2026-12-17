@@ -12,24 +12,9 @@ import Foundation
 @Suite("Log primitives: category, level, writer, message", .tags(.loggingAPI))
 struct LogPrimitivesTests {
 
-    @Test("Every LogCategory exposes a non-empty emoji")
-    func categoryEmoji() {
-        #expect(LogCategory.allCases.count == 14)
-        for category in LogCategory.allCases {
-            #expect(!category.emoji.isEmpty, "\(category) has no emoji")
-        }
-        #expect(LogCategory.general.emoji == "🤖")
-        #expect(LogCategory.network.emoji == "📡")
-    }
-
-    @Test("LogLevel emoji, raw values and ordering")
+    @Test("LogLevel raw values and ordering")
     func logLevel() {
         #expect(LogLevel.allCases.count == 6)
-        #expect(LogLevel.none.emoji.isEmpty)
-        for level in LogLevel.allCases where level != .none {
-            #expect(!level.emoji.isEmpty, "\(level) has no emoji")
-        }
-
         #expect(LogLevel.debug.rawValue == 0)
         #expect(LogLevel.none.rawValue == 5)
 

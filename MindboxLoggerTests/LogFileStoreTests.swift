@@ -13,6 +13,7 @@ final class LogFileStoreTests {
     private let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("LogFileStoreTests-\(UUID().uuidString)", isDirectory: true)
     private let queue = DispatchQueue(label: "LogFileStoreTests")
+    private let console = RecordingLogConsole()
 
     private var directory: LogFileDirectory {
         LogFileDirectory(url: root.appendingPathComponent("v1", isDirectory: true))
@@ -474,6 +475,7 @@ final class LogFileStoreTests {
             messageLimit: messageLimit,
             launch: launch,
             queue: queue,
+            console: console,
             now: now,
             openWriter: openWriter
         )

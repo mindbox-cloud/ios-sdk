@@ -17,6 +17,7 @@ final class LogFileStore {
 
     private struct PendingRecord {
         let record: LogRecord
+        let consoleSubsystem: String?
     }
 
     private struct Taken {
@@ -91,6 +92,7 @@ final class LogFileStore {
     private let launch: LaunchContext
     private let launchTime: Int64
     private let queue: DispatchQueue
+    private let console: LogConsole
     private let now: () -> Date
     private let openWriter: (URL) throws -> LogFileWriting
     private let pendingLimit: Int
@@ -115,6 +117,7 @@ final class LogFileStore {
         messageLimit: Int = 524_288,
         launch: LaunchContext,
         queue: DispatchQueue,
+        console: LogConsole,
         now: @escaping () -> Date = Date.init,
         openWriter: @escaping (URL) throws -> LogFileWriting = { try FileHandle(forWritingTo: $0) }
     ) {
@@ -124,15 +127,19 @@ final class LogFileStore {
         self.launch = launch
         launchTime = LogRecord.time(of: now())
         self.queue = queue
+        self.console = console
         self.now = now
         self.openWriter = openWriter
         self.pendingLimit = pendingLimit
         self.messageLimit = messageLimit
     }
 
-    func append(_ record: LogRecord) {
+    func append(_ record: LogRecord, consoleSubsystem: String? = nil) {
         let messageSize = record.message.utf8.count
-        let entry = PendingRecord(record: messageSize > messageLimit ? truncated(record, size: messageSize) : record)
+        let entry = PendingRecord(
+            record: messageSize > messageLimit ? truncated(record, size: messageSize) : record,
+            consoleSubsystem: consoleSubsystem
+        )
         let size = min(messageSize, messageLimit) + Self.pendingRecordOverhead
         scheduleDrain { $0.add(entry, size: size, limit: pendingLimit) }
     }
@@ -194,6 +201,11 @@ final class LogFileStore {
         let kept = taken.records.dropFirst(taken.deletedCount ?? 0)
         if !kept.isEmpty {
             write(kept)
+        }
+        for entry in taken.records {
+            if let subsystem = entry.consoleSubsystem {
+                console.write(entry.record, subsystem: subsystem)
+            }
         }
     }
 
