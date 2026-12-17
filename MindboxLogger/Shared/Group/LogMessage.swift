@@ -10,4 +10,6 @@ import Foundation
 public struct LogMessage {
     public let timestamp: Date
     public let message: String
+    public let level: LogLevel
+    public let category: String
 }
