@@ -101,7 +101,7 @@ public class Logger {
         let host = "\(components?.host ?? "")"
 
         var requestLog = ""
-        requestLog += "[Url]: \(urlString)"
+        requestLog += "[Url]: \(urlString)\n"
         requestLog += "[Method]: \(method) \(path)?\(query) HTTP/1.1\n"
         requestLog += "[Host]: \(host)\n"
 
