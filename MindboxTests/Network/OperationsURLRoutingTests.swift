@@ -573,6 +573,17 @@ struct OperationsURLRoutingTests {
         #expect(plain.loggableBody(from: plain.body) == plain.body)
     }
 
+    @Test("The SDK logs export logs its UTF-8 byte count in place of its body, so the log never copies itself; the request sends the whole body")
+    func sdkLogsLogBodyIsTheByteCount() throws {
+        let bodyJSON = #"{"requestId":"r","content":["строка"]}"#
+        let route = EventRoute(Self.makeEventWrapper(.sdkLogs, bodyJSON: bodyJSON))
+
+        let bodyData = try #require(route.body)
+        #expect(bodyData == Data(bodyJSON.utf8))
+        #expect(route.loggableBody(from: bodyData) == Data("<SDK logs body: 44 bytes, not logged>".utf8))
+        #expect(route.loggableBody(from: nil) == nil)
+    }
+
     // MARK: - Helpers
 
     private static func makeEventWrapper(
