@@ -26,6 +26,10 @@ public class Logger {
         )
     }
 
+    private static func bodyText(_ body: Data) -> String {
+        String(data: body, encoding: .utf8) ?? "Can't render body; not utf8 encoded"
+    }
+
     public static func error(_ error: LoggerErrorModel,
                              level: LogLevel = .error,
                              category: LogCategory = .network) {
@@ -112,8 +116,7 @@ public class Logger {
 
         if let body = request.httpBody {
             requestLog += "\n[Body]: \n"
-            let bodyString = NSString(data: body, encoding: String.Encoding.utf8.rawValue) ?? "Can't render body; not utf8 encoded"
-            requestLog += "\n\(bodyString)\n"
+            requestLog += "\n\(bodyText(body))\n"
         }
 
         let message = requestLog
@@ -142,11 +145,8 @@ public class Logger {
             responseLog += "[Host]: \(host)\n"
         }
 
-        if let body = data,
-           let object = try? JSONSerialization.jsonObject(with: body, options: []),
-           let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted]),
-           let prettyPrintedString = NSString(data: data, encoding: String.Encoding.utf8.rawValue) {
-            responseLog += "[Body]: \n\(prettyPrintedString)\n"
+        if let body = data, !body.isEmpty {
+            responseLog += "[Body]: \n\(bodyText(body))\n"
         }
 
         var level: LogLevel = .debug
