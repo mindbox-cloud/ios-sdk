@@ -310,7 +310,7 @@ struct CartBridgeTests {
         #expect(bed.storedCart == CartTestBed.json(items))
     }
 
-    @Test("An async operation whose queueing fails still changes the cart")
+    @Test("An async operation stores the cart without the network")
     func asyncOperationCartIsStoredWithoutTheNetwork() async {
         let bed = CartTestBed()
         let events = CartHeldEventRepository()

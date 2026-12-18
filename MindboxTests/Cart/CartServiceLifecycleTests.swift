@@ -166,19 +166,21 @@ struct CartServiceLifecycleTests {
         let bed = CartTestBed()
         let service = bed.service
 
-        await withTaskGroup(of: Void.self) { group in
-            for count in 1...40 {
+        let numbers = await withTaskGroup(of: Int.self) { group in
+            for _ in 1...40 {
                 group.addTask {
                     let number = service.nextCallNumber()
-                    service.handleOperation(name: "SetCart", body: CartTestBed.body(#"[{"count":\#(count)}]"#), callNumber: number)
+                    service.handleOperation(name: "SetCart", body: CartTestBed.body(#"[{"count":\#(number)}]"#), callNumber: number)
+                    return number
                 }
             }
+            return await group.reduce(into: [Int]()) { $0.append($1) }
         }
         await bed.settle()
 
-        let lastBroadcast = bed.broadcastCarts.last
-        #expect(countOf(bed.storedCart) != nil)
-        #expect(bed.storedCart == lastBroadcast)
+        #expect(numbers.count == 40)
+        #expect(countOf(bed.storedCart) == numbers.max())
+        #expect(bed.storedCart == bed.broadcastCarts.last)
     }
 
     // MARK: - Reset
@@ -276,5 +278,85 @@ struct CartServiceLifecycleTests {
         await bed.settle()
 
         #expect(bed.storedCart == nil)
+    }
+
+    @Test("A reset and a call made before it are logged")
+    func resetAndSkippedCallAreLogged() async {
+        let bed = CartTestBed()
+        let number = bed.service.nextCallNumber()
+
+        bed.service.reset()
+        bed.service.handleOperation(name: "SetCart", body: CartTestBed.body(items), callNumber: number)
+        await bed.settle()
+
+        #expect(bed.logs.contains { $0.hasPrefix("[Cart] Reset") })
+        #expect(bed.logs.contains { $0.contains("'SetCart' was called before the cart reset") })
+    }
+
+    // MARK: - Initialization in progress
+
+    @Test("A call made while an initialization is undecided waits and is applied when the cart is kept")
+    func callDuringInitializationIsAppliedWhenTheCartIsKept() async {
+        let bed = CartTestBed()
+        let mark = bed.service.beginInitialization()
+
+        bed.call(CartTestBed.body(items))
+        await bed.settle()
+        #expect(bed.storedCart == nil)
+
+        bed.service.finishInitialization(mark, resetsCart: false)
+        await bed.settle()
+
+        #expect(countOf(bed.storedCart) == 1)
+    }
+
+    @Test("A call made while an initialization is undecided survives the reset and is applied by the next config")
+    func callDuringInitializationSurvivesTheReset() async {
+        let bed = CartTestBed()
+        bed.call(CartTestBed.body(items))
+        let mark = bed.service.beginInitialization()
+
+        bed.call(CartTestBed.body(newerItems))
+        bed.service.finishInitialization(mark, resetsCart: true)
+        await bed.settle()
+        #expect(bed.storage.cart == nil)
+
+        bed.service.configDidConclude(setCartOperationName: "SetCart")
+        await bed.settle()
+
+        #expect(countOf(bed.storedCart) == 2)
+    }
+
+    @Test("A config that concludes while an initialization is undecided does not apply the waiting call early")
+    func configDuringInitializationDoesNotApplyEarly() async {
+        let bed = CartTestBed(setCartName: nil)
+        let mark = bed.service.beginInitialization()
+
+        bed.call(CartTestBed.body(items))
+        bed.service.configDidConclude(setCartOperationName: "SetCart")
+        await bed.settle()
+        #expect(bed.storedCart == nil)
+
+        bed.service.finishInitialization(mark, resetsCart: false)
+        await bed.settle()
+
+        #expect(countOf(bed.storedCart) == 1)
+    }
+
+    @Test("A config requested before the reset does not bring the operation name")
+    func configRequestedBeforeTheResetIsIgnored() async {
+        let bed = CartTestBed()
+        let staleRequest = bed.service.markConfigRequest()
+        bed.service.reset()
+
+        bed.call(CartTestBed.body(items))
+        bed.service.configDidConclude(setCartOperationName: "OldName", requestMark: staleRequest)
+        await bed.settle()
+        #expect(bed.storedCart == nil)
+
+        bed.service.configDidConclude(setCartOperationName: "SetCart")
+        await bed.settle()
+
+        #expect(countOf(bed.storedCart) == 1)
     }
 }

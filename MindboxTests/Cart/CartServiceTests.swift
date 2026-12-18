@@ -71,7 +71,7 @@ struct CartServiceTests {
         #expect(received.payload == .object(["cart": .array([.object(["count": .int(1)])])]))
     }
 
-    @Test("A product list that is not an array leaves the cart alone and stays silent", arguments: [
+    @Test("A product list that is not an array leaves the cart alone, broadcasts nothing and logs a warning", arguments: [
         #"{"customer":{"email":"a@b.c"}}"#,
         #"{"productList":null}"#,
         #"{"productList":{"items":[]}}"#,
@@ -92,6 +92,17 @@ struct CartServiceTests {
 
         #expect(bed.storedCart == before)
         #expect(bed.broadcastCarts.count == broadcastsBefore)
+        #expect(bed.logs.filter { $0.contains("has no productList array") }.count == 1)
+    }
+
+    @Test("Another operation name without a product list array logs nothing")
+    func otherOperationNameWithoutProductListLogsNothing() async {
+        let bed = CartTestBed()
+
+        bed.call("AddToWishlist", #"{"customer":{"email":"a@b.c"}}"#)
+        await bed.settle()
+
+        #expect(bed.logs.isEmpty)
     }
 
     @Test("Another operation name changes nothing even with a product list array")

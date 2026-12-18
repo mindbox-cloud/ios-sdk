@@ -15,10 +15,14 @@ final class CartTestBed {
     let registry = MindboxWebPageRegistry()
     let page = WebPageSpy()
     let service: CartService
+    private let logBook = LogBook()
+
+    var logs: [String] { logBook.messages }
 
     init(storage: MockPersistenceStorage = MockPersistenceStorage(), setCartName: String? = "SetCart") {
         self.storage = storage
-        service = CartService(persistenceStorage: storage, webPageRegistry: registry)
+        let logBook = logBook
+        service = CartService(persistenceStorage: storage, webPageRegistry: registry, log: { message, _ in logBook.add(message) })
         registry.register(page)
         if let setCartName {
             service.configDidConclude(setCartOperationName: setCartName)
@@ -57,6 +61,35 @@ final class CartTestBed {
 
     static func json(_ text: String) -> JSONValue {
         (try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))) ?? .null
+    }
+}
+
+private final class LogBook {
+
+    private let lock = NSLock()
+    private var stored: [String] = []
+
+    var messages: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored
+    }
+
+    func add(_ message: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        stored.append(message)
+    }
+}
+
+extension CartService {
+
+    func configDidConclude(setCartOperationName: String?) {
+        configDidConclude(setCartOperationName: setCartOperationName, requestMark: markConfigRequest())
+    }
+
+    func reset() {
+        finishInitialization(beginInitialization(), resetsCart: true)
     }
 }
 

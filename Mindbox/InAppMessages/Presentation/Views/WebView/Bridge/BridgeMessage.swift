@@ -602,7 +602,7 @@ public struct BridgeMessage: Codable {
         ///   ```
         case localStateChanged = "localState.changed"
 
-        /// Tells every open page that has sent ``ready`` that the app has written a new cart.
+        /// Tells every open page that has sent ``ready`` that the cart has changed.
         ///
         /// - Payload: the stored cart, an empty array for an empty cart.
         ///   ```json

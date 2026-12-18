@@ -33,8 +33,14 @@ struct CartConfigWiringTests {
         }
     }
 
-    private final class EmptyConfigRepository: InAppConfigurationRepository {
-        override func fetchConfigFromCache() -> Data? { nil }
+    private final class StubConfigRepository: InAppConfigurationRepository {
+        private let cache: Data?
+
+        init(cache: Data?) {
+            self.cache = cache
+        }
+
+        override func fetchConfigFromCache() -> Data? { cache }
         override func saveConfigToCache(_ data: Data) {}
         override func clean() {}
     }
@@ -57,7 +63,7 @@ struct CartConfigWiringTests {
 
     private let items = #"[{"count":1}]"#
 
-    private func conclude(_ result: InAppConfigurationAPIResult, whileCartIsCalled bed: CartTestBed) async throws {
+    private func conclude(_ result: InAppConfigurationAPIResult, cache: Data? = nil, whileCartIsCalled bed: CartTestBed) async throws {
         let api = HeldConfigAPI()
         let counter = ConclusionCounter()
         let storage = DI.injectOrFail(PersistenceStorage.self)
@@ -65,7 +71,7 @@ struct CartConfigWiringTests {
         let filter = DI.injectOrFail(InappFilterProtocol.self)
         let manager = InAppConfigurationManager(
             inAppConfigAPI: api,
-            inAppConfigRepository: EmptyConfigRepository(),
+            inAppConfigRepository: StubConfigRepository(cache: cache),
             inappMapper: DI.injectOrFail(InappMapperProtocol.self),
             persistenceStorage: storage,
             featureToggleManager: DI.injectOrFail(FeatureToggleManager.self),
@@ -147,6 +153,17 @@ struct CartConfigWiringTests {
             try await conclude(.error(MindboxError.connectionError), whileCartIsCalled: bed)
 
             #expect(bed.storedCart == nil)
+        }
+    }
+
+    @Test("A failed download with a cached config that names setCart applies the waiting cart operation")
+    func failedDownloadWithCachedConfigAppliesTheWaitingOperation() async throws {
+        let bed = CartTestBed(setCartName: nil)
+
+        try await withCartService(bed.service) {
+            try await conclude(.error(MindboxError.connectionError), cache: configData(setCart: "SetCart"), whileCartIsCalled: bed)
+
+            #expect(bed.storedCart == CartTestBed.json(items))
         }
     }
 }

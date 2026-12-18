@@ -12,8 +12,10 @@ import MindboxLogger
 protocol CartServiceProtocol: AnyObject {
     func nextCallNumber() -> Int
     func handleOperation(name: String, body: String, callNumber: Int)
-    func configDidConclude(setCartOperationName: String?)
-    func reset()
+    func markConfigRequest() -> Int
+    func configDidConclude(setCartOperationName: String?, requestMark: Int)
+    func beginInitialization() -> Int
+    func finishInitialization(_ mark: Int, resetsCart: Bool)
     func currentCartJSON() -> String
 }
 
@@ -29,36 +31,45 @@ final class CartService: CartServiceProtocol {
 
     private let persistenceStorage: PersistenceStorage
     private let webPageRegistry: MindboxWebPageRegistry
+    private let log: (String, LogLevel) -> Void
     private let queue = DispatchQueue(label: "com.Mindbox.cartService")
     private let counterLock = NSLock()
 
-    private var lastCallNumber = 0
+    private var lastMark = 0
     private var lastWrittenNumber = 0
     private var resetBoundary = 0
+    private var configBoundary = 0
+    private var undecidedInitializations = 0
     private var hasConcluded = false
     private var setCartOperationName: String?
     private var pendingCalls: [String: PendingCall] = [:]
 
     init(persistenceStorage: PersistenceStorage,
-         webPageRegistry: MindboxWebPageRegistry = .shared) {
+         webPageRegistry: MindboxWebPageRegistry = .shared,
+         log: @escaping (String, LogLevel) -> Void = { Logger.common(message: $0, level: $1, category: .inAppMessages) }) {
         self.persistenceStorage = persistenceStorage
         self.webPageRegistry = webPageRegistry
+        self.log = log
     }
 
     func nextCallNumber() -> Int {
-        counterLock.lock()
-        defer { counterLock.unlock() }
-        lastCallNumber += 1
-        return lastCallNumber
+        nextMark()
+    }
+
+    func markConfigRequest() -> Int {
+        nextMark()
     }
 
     func handleOperation(name: String, body: String, callNumber: Int) {
         queue.async {
-            guard callNumber > self.resetBoundary else { return }
+            guard callNumber > self.resetBoundary else {
+                self.log("[Cart] Operation '\(name)' was called before the cart reset, skipped", .debug)
+                return
+            }
 
             let key = name.lowercased()
 
-            guard self.hasConcluded else {
+            guard self.hasConcluded, self.undecidedInitializations == 0 else {
                 if let pending = self.pendingCalls[key], pending.number > callNumber { return }
                 guard Self.cartItems(from: body) != nil else { return }
                 self.pendingCalls[key] = PendingCall(name: name, body: body, number: callNumber)
@@ -70,31 +81,43 @@ final class CartService: CartServiceProtocol {
         }
     }
 
-    func configDidConclude(setCartOperationName: String?) {
+    func configDidConclude(setCartOperationName: String?, requestMark: Int) {
         queue.async {
+            guard requestMark > self.configBoundary else {
+                self.log("[Cart] Config requested before the cart reset is ignored", .debug)
+                return
+            }
+
             self.hasConcluded = true
             self.setCartOperationName = setCartOperationName?.lowercased()
-
-            let pending = self.pendingCalls
-            self.pendingCalls = [:]
-
-            guard let key = self.setCartOperationName, let call = pending[key] else { return }
-            self.apply(name: call.name, body: call.body, callNumber: call.number)
+            self.applyPendingCallIfReady()
         }
     }
 
-    func reset() {
-        counterLock.lock()
-        let boundary = lastCallNumber
-        counterLock.unlock()
+    func beginInitialization() -> Int {
+        let mark = nextMark()
+        queue.async { self.undecidedInitializations += 1 }
+        return mark
+    }
+
+    func finishInitialization(_ mark: Int, resetsCart: Bool) {
+        let configBoundary = nextMark()
 
         queue.async {
-            self.persistenceStorage.cart = nil
-            self.pendingCalls = [:]
-            self.setCartOperationName = nil
-            self.hasConcluded = false
-            self.resetBoundary = boundary
-            self.lastWrittenNumber = boundary
+            self.undecidedInitializations -= 1
+
+            if resetsCart {
+                self.persistenceStorage.cart = nil
+                self.pendingCalls = self.pendingCalls.filter { $0.value.number > mark }
+                self.setCartOperationName = nil
+                self.hasConcluded = false
+                self.resetBoundary = max(self.resetBoundary, mark)
+                self.lastWrittenNumber = max(self.lastWrittenNumber, mark)
+                self.configBoundary = max(self.configBoundary, configBoundary)
+                self.log("[Cart] Reset: another domain or endpoint", .info)
+            }
+
+            self.applyPendingCallIfReady()
         }
     }
 
@@ -105,13 +128,28 @@ final class CartService: CartServiceProtocol {
 
 private extension CartService {
 
+    func nextMark() -> Int {
+        counterLock.lock()
+        defer { counterLock.unlock() }
+        lastMark += 1
+        return lastMark
+    }
+
+    func applyPendingCallIfReady() {
+        guard hasConcluded, undecidedInitializations == 0 else { return }
+
+        let pending = pendingCalls
+        pendingCalls = [:]
+
+        guard let key = setCartOperationName, let call = pending[key] else { return }
+        apply(name: call.name, body: call.body, callNumber: call.number)
+    }
+
     func apply(name: String, body: String, callNumber: Int) {
         guard callNumber >= lastWrittenNumber else { return }
 
         guard let cart = Self.cartItems(from: body) else {
-            Logger.common(message: "[Cart] Operation '\(name)' has no productList array, the cart is unchanged",
-                          level: .error,
-                          category: .inAppMessages)
+            log("[Cart] Operation '\(name)' has no productList array, the cart is unchanged", .error)
             return
         }
 
@@ -123,7 +161,7 @@ private extension CartService {
         persistenceStorage.cart = json
         lastWrittenNumber = callNumber
 
-        Logger.common(message: "[Cart] Stored \(cart.count) item(s)", level: .info, category: .inAppMessages)
+        log("[Cart] Stored \(cart.count) item(s)", .info)
 
         broadcast(json)
     }

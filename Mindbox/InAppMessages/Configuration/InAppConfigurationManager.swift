@@ -296,6 +296,7 @@ class InAppConfigurationManager: InAppConfigurationManagerProtocol {
         newestDownload += 1
         let download = newestDownload
         let sessionEpoch = SessionTemporaryStorage.shared.ledger.sessionEpoch
+        let cartMark = DI.injectOrFail(CartServiceProtocol.self).markConfigRequest()
         inAppConfigAPI.fetchConfig(completionQueue: queue) { result in
             guard download == self.newestDownload else {
                 Logger.common(message: "[InAppConfigurationManager] A config download a later one superseded concluded — dropping what it brought",
@@ -303,11 +304,11 @@ class InAppConfigurationManager: InAppConfigurationManagerProtocol {
                 return
             }
 
-            self.completeDownloadTask(result, sessionEpoch: sessionEpoch)
+            self.completeDownloadTask(result, sessionEpoch: sessionEpoch, cartMark: cartMark)
         }
     }
 
-    private func completeDownloadTask(_ result: InAppConfigurationAPIResult, sessionEpoch: Int) {
+    private func completeDownloadTask(_ result: InAppConfigurationAPIResult, sessionEpoch: Int, cartMark: Int) {
         switch result {
         case let .data(data):
             do {
@@ -333,7 +334,8 @@ class InAppConfigurationManager: InAppConfigurationManagerProtocol {
         }
 
         DI.injectOrFail(CartServiceProtocol.self)
-            .configDidConclude(setCartOperationName: configResponse?.settings?.operations?.setCart?.systemName)
+            .configDidConclude(setCartOperationName: configResponse?.settings?.operations?.setCart?.systemName,
+                               requestMark: cartMark)
 
         let candidates = configResponse.map { inappFilterService.candidates(from: $0) }
         let entry = $configEntry.mutate { entry -> ConfigEntry in

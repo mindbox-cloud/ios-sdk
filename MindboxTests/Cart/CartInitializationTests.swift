@@ -103,6 +103,31 @@ struct CartInitializationTests {
         }
     }
 
+    @Test("A cart call made right after initialization with another endpoint is kept")
+    func callRightAfterInitializationWithAnotherEndpointIsKept() async throws {
+        let bed = CartTestBed()
+        try await withInitializedSdk(bed) { core, _ in
+            await initialize(core, with: try configuration(endpoint: "first-endpoint"))
+            await storeCart(in: bed)
+
+            core.controllerQueue.suspend()
+            core.initialization(configuration: try configuration(endpoint: "second-endpoint"))
+            bed.call(CartTestBed.body(newerItems))
+            await bed.settle()
+            core.controllerQueue.resume()
+            await withCheckedContinuation { continuation in
+                core.controllerQueue.async { continuation.resume() }
+            }
+            await bed.settle()
+            #expect(bed.storage.cart == nil, "the cart of the first endpoint is dropped")
+
+            bed.service.configDidConclude(setCartOperationName: "SetCart")
+            await bed.settle()
+
+            #expect(bed.storedCart == CartTestBed.json(newerItems))
+        }
+    }
+
     @Test("A call waiting for the config is dropped by the reset")
     func waitingCallIsDroppedByTheReset() async throws {
         let bed = CartTestBed(setCartName: nil)
