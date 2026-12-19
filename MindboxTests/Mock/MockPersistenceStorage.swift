@@ -120,6 +120,8 @@ class MockPersistenceStorage: PersistenceStorage {
 
     @Locked var webViewLocalStateVersion: Int?
 
+    @Locked var cart: String?
+
     @Locked var webViewLearnedHostsWriteCount = 0
     @Locked var webViewLearnedHosts: [String: [String]]? {
         didSet { webViewLearnedHostsWriteCount += 1 }

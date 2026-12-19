@@ -18,6 +18,10 @@ extension MBContainer {
             TimerManager()
         }
 
+        register(CartServiceProtocol.self) {
+            CartService(persistenceStorage: DI.injectOrFail(PersistenceStorage.self))
+        }
+
         register(TrackingIdsResolver.self) {
             TrackingIdsResolver()
         }

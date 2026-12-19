@@ -61,6 +61,8 @@ protocol PersistenceStorage: AnyObject {
 
     var webViewLearnedHosts: [String: [String]]? { get set }
 
+    var cart: String? { get set }
+
     var embeddedBlockPlaceRecords: [String: Data]? { get set }
 
     func softReset()
@@ -114,6 +116,7 @@ extension PersistenceStorage {
         applicationInfoUpdateVersion = nil
         trackingIdsRecord = nil
         webViewLearnedHosts = nil
+        cart = nil
         embeddedBlockPlaceRecords = nil
     }
 }

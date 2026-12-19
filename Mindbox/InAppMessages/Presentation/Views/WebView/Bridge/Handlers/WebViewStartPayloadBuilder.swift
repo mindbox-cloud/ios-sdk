@@ -27,6 +27,7 @@ private enum PayloadKey {
 
     static let permissions = "permissions"
     static let localStateVersion = "localStateVersion"
+    static let cart = "cart"
 
     enum Insets {
         static let key = "insets"
@@ -49,6 +50,8 @@ struct WebViewStartPayloadBuilder {
 
     let logError: WebViewLogError
 
+    var includesCart = false
+
     static func mergedParams(config: [String: JSONValue],
                              fromCaller: [String: JSONValue]?) -> [String: JSONValue] {
         guard let fromCaller else { return config }
@@ -65,6 +68,7 @@ struct WebViewStartPayloadBuilder {
             var params = self.baseParams(persistenceStorage: persistenceStorage)
             self.addSystemInfo(to: &params, systemInfoProvider: systemInfoProvider, permissions: permissions)
             self.mergeCustomParams(into: &params)
+            self.addCart(to: &params)
             self.addOperationParams(to: &params)
             self.addTrackVisitParams(to: &params)
 
@@ -121,6 +125,15 @@ private extension WebViewStartPayloadBuilder {
         for (key, value) in customParams {
             params[key] = value.anyValue ?? NSNull()
         }
+    }
+
+    func addCart(to params: inout [String: Any]) {
+        guard includesCart else { return }
+
+        let cartService = DI.injectOrFail(CartServiceProtocol.self)
+        let items = cartService.currentCartJSON().data(using: .utf8)
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [Any] }
+        params[PayloadKey.cart] = items ?? []
     }
 
     func addTrackVisitParams(to params: inout [String: Any]) {

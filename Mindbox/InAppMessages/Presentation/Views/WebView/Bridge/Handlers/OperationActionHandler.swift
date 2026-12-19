@@ -17,11 +17,13 @@ final class OperationActionHandler: WebBridgeActionHandler {
     private lazy var databaseRepository: DatabaseRepositoryProtocol = makeDatabaseRepository()
     private lazy var eventRepository: EventRepository = makeEventRepository()
     private lazy var inAppEventSender: InappMessageEventSender = makeInAppEventSender()
+    private lazy var cartService: CartServiceProtocol = makeCartService()
 
     private let makeFeatureToggleManager: () -> FeatureToggleManager
     private let makeDatabaseRepository: () -> DatabaseRepositoryProtocol
     private let makeEventRepository: () -> EventRepository
     private let makeInAppEventSender: () -> InappMessageEventSender
+    private let makeCartService: () -> CartServiceProtocol
     private let inappInCurrentConfig: (_ id: String) -> InApp?
 
     init(featureToggleManager: @escaping @autoclosure () -> FeatureToggleManager
@@ -32,11 +34,14 @@ final class OperationActionHandler: WebBridgeActionHandler {
          = DI.injectOrFail(EventRepository.self),
          inAppEventSender: @escaping @autoclosure () -> InappMessageEventSender
          = DI.injectOrFail(InappMessageEventSender.self),
+         cartService: @escaping @autoclosure () -> CartServiceProtocol
+         = DI.injectOrFail(CartServiceProtocol.self),
          inappInCurrentConfig: ((_ id: String) -> InApp?)? = nil) {
         self.makeFeatureToggleManager = featureToggleManager
         self.makeDatabaseRepository = databaseRepository
         self.makeEventRepository = eventRepository
         self.makeInAppEventSender = inAppEventSender
+        self.makeCartService = cartService
         self.inappInCurrentConfig = inappInCurrentConfig ?? { id in
             DI.injectOrFail(InAppConfigurationManagerProtocol.self).inappInCurrentConfig(withId: id)
         }
@@ -70,6 +75,7 @@ private extension OperationActionHandler {
     func queue(_ operation: (name: String, body: String), message: BridgeMessage, host: WebBridgeHost) {
         let customEvent = CustomEvent(name: operation.name, payload: operation.body)
         let event = Event(type: .customEvent, body: BodyEncoder(encodable: customEvent).body)
+        cartService.handleOperation(name: operation.name, body: operation.body, callNumber: cartService.nextCallNumber())
         inAppEventSender.sendEventIfEnabled(operation.name, jsonString: operation.body)
 
         do {
@@ -91,6 +97,7 @@ private extension OperationActionHandler {
     func send(_ operation: (name: String, body: String), message: BridgeMessage, host: WebBridgeHost) {
         let customEvent = CustomEvent(name: operation.name, payload: operation.body)
         let event = Event(type: .syncEvent, body: BodyEncoder(encodable: customEvent).body)
+        cartService.handleOperation(name: operation.name, body: operation.body, callNumber: cartService.nextCallNumber())
 
         Logger.common(message: "[WebView] syncOperation '\(operation.name)' sending",
                       level: .info,

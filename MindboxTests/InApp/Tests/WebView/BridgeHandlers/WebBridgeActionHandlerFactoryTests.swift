@@ -16,7 +16,8 @@ struct WebBridgeActionHandlerFactoryTests {
         .navigationIntercepted,
         .motionEvent,
         .initDataUpdated,
-        .localStateChanged
+        .localStateChanged,
+        .cartChanged
     ]
 
     @Test("Every action a page can send has an owner in the shipped set")

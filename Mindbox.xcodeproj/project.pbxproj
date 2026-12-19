@@ -15,6 +15,7 @@
 		1E28BAF922E64B9CB6E22A0B /* DateFormatMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF1A11C4A4B940898BA80035 /* DateFormatMigrationTests.swift */; };
 		1E316CC518D9111F0BD25590 /* InAppMessagesTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60DC2E1435521EBF0E2C5E4 /* InAppMessagesTrackerTests.swift */; };
 		1E3BD63AB3F1521C253CB818 /* MBNetworkFetcherResponseHandlingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97FEDDEB5F71A67F1C4C675F /* MBNetworkFetcherResponseHandlingTests.swift */; };
+		C4A7D0E1F2B3495A8C6D7E01 /* CartService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A7D0E1F2B3495A8C6D7E02 /* CartService.swift */; };
 		2323B59211CE4D74A1C0D4EF /* MindboxWebPageRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0757F730A24F0EAEBC6721 /* MindboxWebPageRegistry.swift */; };
 		23335221BB1D4F8C8D5C864D /* InAppWebViewPrewarmService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F423FA6C2E243F68A76E9C2 /* InAppWebViewPrewarmService.swift */; };
 		23E4A509BFE94104BD01B61A /* MindboxWebBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CC5ED4F76B046798978B4B9 /* MindboxWebBridgeTests.swift */; };
@@ -780,6 +781,14 @@
 		57A1B3A10000000000000122 /* PushDeliveryConfirmationSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A1B3A10000000000000102 /* PushDeliveryConfirmationSender.swift */; };
 		57A1B3A10000000000000113 /* PushDeliveryConfirmationAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A1B3A10000000000000103 /* PushDeliveryConfirmationAnswer.swift */; };
 		57A1B3A10000000000000123 /* PushDeliveryConfirmationAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A1B3A10000000000000103 /* PushDeliveryConfirmationAnswer.swift */; };
+		22B692291CA1E7D9C812E0A9 /* CartTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22A6CFBB013803F7A78C6389 /* CartTestSupport.swift */; };
+		1CBDD41F1911C24472037B7E /* CartServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 567C17888E6A4825F81F3819 /* CartServiceTests.swift */; };
+		FAE75C986C40FC68FE529E88 /* CartServiceLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDCEC6FB02D2809AED71AF2 /* CartServiceLifecycleTests.swift */; };
+		E1D3EFFB190985ABBDA4819C /* CartBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98EB296B95D66276BF845179 /* CartBridgeTests.swift */; };
+		AEF1EB2E4064BD025670F4BE /* CartConfigWiringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51424BA3F8324268388B7B1 /* CartConfigWiringTests.swift */; };
+		A8738140236BF5170E082404 /* CartInitializationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F556EB02B086F61F369F7A62 /* CartInitializationTests.swift */; };
+		9DEE452E1C659DD70C70BC7E /* CartPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2738FD44E3C9D3346AF22CE /* CartPersistenceTests.swift */; };
+		2B83573AFD25C8B150B25B17 /* CartOperationApiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 518E99576E3629C2FE661592 /* CartOperationApiTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -822,6 +831,7 @@
 		10CBD02CEBA456777876ACF8 /* OperationResponseTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OperationResponseTests.swift; sourceTree = "<group>"; };
 		11E54FE3B51649DCBD5ABE33 /* WebViewTimeoutErrorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebViewTimeoutErrorTests.swift; sourceTree = "<group>"; };
 		1B76146361C3402193A00F88 /* InAppWebViewLearnedHostsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppWebViewLearnedHostsStore.swift; sourceTree = "<group>"; };
+		C4A7D0E1F2B3495A8C6D7E02 /* CartService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CartService.swift; sourceTree = "<group>"; };
 		1D0757F730A24F0EAEBC6721 /* MindboxWebPageRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MindboxWebPageRegistry.swift; sourceTree = "<group>"; };
 		1F423FA6C2E243F68A76E9C2 /* InAppWebViewPrewarmService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppWebViewPrewarmService.swift; sourceTree = "<group>"; };
 		23E426DECA664254B2B3A29D /* MonitoringLogsBothFieldsFormat.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = MonitoringLogsBothFieldsFormat.json; sourceTree = "<group>"; };
@@ -1588,6 +1598,14 @@
 		57A1B3A10000000000000101 /* PushDeliveryConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeliveryConfirmation.swift; sourceTree = "<group>"; };
 		57A1B3A10000000000000102 /* PushDeliveryConfirmationSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeliveryConfirmationSender.swift; sourceTree = "<group>"; };
 		57A1B3A10000000000000103 /* PushDeliveryConfirmationAnswer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeliveryConfirmationAnswer.swift; sourceTree = "<group>"; };
+		22A6CFBB013803F7A78C6389 /* CartTestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartTestSupport.swift; sourceTree = "<group>"; };
+		567C17888E6A4825F81F3819 /* CartServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartServiceTests.swift; sourceTree = "<group>"; };
+		8DDCEC6FB02D2809AED71AF2 /* CartServiceLifecycleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartServiceLifecycleTests.swift; sourceTree = "<group>"; };
+		98EB296B95D66276BF845179 /* CartBridgeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartBridgeTests.swift; sourceTree = "<group>"; };
+		B51424BA3F8324268388B7B1 /* CartConfigWiringTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartConfigWiringTests.swift; sourceTree = "<group>"; };
+		F556EB02B086F61F369F7A62 /* CartInitializationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartInitializationTests.swift; sourceTree = "<group>"; };
+		E2738FD44E3C9D3346AF22CE /* CartPersistenceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartPersistenceTests.swift; sourceTree = "<group>"; };
+		518E99576E3629C2FE661592 /* CartOperationApiTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CartOperationApiTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -1753,6 +1771,7 @@
 				334F3A64264AA18500A6AC00 /* MindboxSceneDelegate.swift */,
 				9B24FAA828C74B4F00F10B5D /* InAppMessages */,
 				8400429F2614CDED00CA17C5 /* ClickNotificationManager */,
+				C4A7D0E1F2B3495A8C6D7E03 /* Cart */,
 				314B38FE25AEE95D00E947B9 /* CoreController */,
 				84DEE8A625CC02AF00C98CC7 /* Database */,
 				317054C025AEF81900AE624C /* DI */,
@@ -1779,6 +1798,7 @@
 			children = (
 				7E1E9D502F1866744D395EEA /* TrackingIdsResolverTests.swift */,
 				A11C2D3E4F5566778899AA03 /* InitializationTests */,
+				D09881D2E6101247882C22E8 /* Cart */,
 				473A98242C918C32005A3B94 /* ConfigParsing */,
 				D216DE4F2C07168D0020F58A /* Extensions */,
 				D2F7E2452BADB9EF00B24BB8 /* UserVisitManagerTests */,
@@ -1808,6 +1828,14 @@
 				64FD3F7576619DCF106D10B6 /* Network */,
 			);
 			path = MindboxTests;
+			sourceTree = "<group>";
+		};
+		C4A7D0E1F2B3495A8C6D7E03 /* Cart */ = {
+			isa = PBXGroup;
+			children = (
+				C4A7D0E1F2B3495A8C6D7E02 /* CartService.swift */,
+			);
+			path = Cart;
 			sourceTree = "<group>";
 		};
 		314B38FE25AEE95D00E947B9 /* CoreController */ = {
@@ -4064,6 +4092,21 @@
 			path = Injections;
 			sourceTree = "<group>";
 		};
+		D09881D2E6101247882C22E8 /* Cart */ = {
+			isa = PBXGroup;
+			children = (
+				22A6CFBB013803F7A78C6389 /* CartTestSupport.swift */,
+				567C17888E6A4825F81F3819 /* CartServiceTests.swift */,
+				8DDCEC6FB02D2809AED71AF2 /* CartServiceLifecycleTests.swift */,
+				98EB296B95D66276BF845179 /* CartBridgeTests.swift */,
+				B51424BA3F8324268388B7B1 /* CartConfigWiringTests.swift */,
+				F556EB02B086F61F369F7A62 /* CartInitializationTests.swift */,
+				E2738FD44E3C9D3346AF22CE /* CartPersistenceTests.swift */,
+				518E99576E3629C2FE661592 /* CartOperationApiTests.swift */,
+			);
+			path = Cart;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXHeadersBuildPhase section */
@@ -4634,6 +4677,7 @@
 				A17958782978AEC600609E91 /* SegmentTargetingChecker.swift in Sources */,
 				847F580B25C88CAF00147A9A /* Route.swift in Sources */,
 				F33802902F29F3AF00F83D2F /* BridgeMessageDispatcher.swift in Sources */,
+				C4A7D0E1F2B3495A8C6D7E01 /* CartService.swift in Sources */,
 				2323B59211CE4D74A1C0D4EF /* MindboxWebPageRegistry.swift in Sources */,
 				6FDD145D266F7CCE00A50C35 /* PossibleDiscountsResponse.swift in Sources */,
 				9B9C95322921116F00BB29DA /* PasteboardUUIDDebugService.swift in Sources */,
@@ -5080,6 +5124,14 @@
 				A11C2D3E4F5566778899AA01 /* FirstInitializationDateTimeRuntimeTests.swift in Sources */,
 				A11C2D3E4F5566778899AA11 /* DeviceUUIDInitializationTests.swift in Sources */,
 				ABCDBA5AE75E24C2C0F3C3F4 /* IntegrationFrameworkInitializationTests.swift in Sources */,
+				22B692291CA1E7D9C812E0A9 /* CartTestSupport.swift in Sources */,
+				1CBDD41F1911C24472037B7E /* CartServiceTests.swift in Sources */,
+				FAE75C986C40FC68FE529E88 /* CartServiceLifecycleTests.swift in Sources */,
+				E1D3EFFB190985ABBDA4819C /* CartBridgeTests.swift in Sources */,
+				AEF1EB2E4064BD025670F4BE /* CartConfigWiringTests.swift in Sources */,
+				A8738140236BF5170E082404 /* CartInitializationTests.swift in Sources */,
+				9DEE452E1C659DD70C70BC7E /* CartPersistenceTests.swift in Sources */,
+				2B83573AFD25C8B150B25B17 /* CartOperationApiTests.swift in Sources */,
 				9581B052407D1007519F1787 /* TrackingIdsInfoUpdateTests.swift in Sources */,
 				A11C2D3E4F5566778899AA12 /* MBPersistenceStorageDateTests.swift in Sources */,
 				A11C2D3E4F5566778899AA02 /* FirstInitializationDateTimeMigrationTests.swift in Sources */,

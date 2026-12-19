@@ -28,6 +28,8 @@ final class CoreController {
     var controllerQueue: DispatchQueue
 
     func initialization(configuration: MBConfiguration) {
+        let cartService = DI.injectOrFail(CartServiceProtocol.self)
+        let cartMark = cartService.beginInitialization()
         controllerQueue.async {
             var configuration = configuration
             configuration.integrationFramework = configuration.integrationFramework.map { IntegrationFrameworkHeader.normalize($0) }
@@ -37,8 +39,13 @@ final class CoreController {
 
             SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = self.persistenceStorage.isInstalled
 
-            self.configValidation.compare(configuration, self.persistenceStorage.configuration)
+            let storedConfiguration = self.persistenceStorage.configuration
+            self.configValidation.compare(configuration, storedConfiguration)
+            let resetsCart = storedConfiguration.map {
+                $0.domain != configuration.domain || $0.endpoint != configuration.endpoint
+            } ?? false
             self.persistenceStorage.configuration = configuration
+            cartService.finishInitialization(cartMark, resetsCart: resetsCart)
             self.trackingHostResolver.reportIfMainHostIsDeclaredAsTracking()
             if !self.persistenceStorage.isInstalled {
                 self.primaryInitialization(with: configuration)

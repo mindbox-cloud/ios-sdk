@@ -185,11 +185,16 @@ public final class MindboxWebViewFacade: InappWebViewFacadeProtocol {
     }
     
     public func makeStartPayload(_ completion: @escaping (JSONValue) -> Void) {
+        makeStartPayload(includingCart: true, completion)
+    }
+
+    private func makeStartPayload(includingCart: Bool, _ completion: @escaping (JSONValue) -> Void) {
         WebViewStartPayloadBuilder(contentId: inAppId,
                                    operation: operation,
                                    customParams: params,
                                    insetsSource: webView,
-                                   logError: logError).build(completion)
+                                   logError: logError,
+                                   includesCart: includingCart).build(completion)
     }
     
     public func sendInitDataUpdated(params: [String: JSONValue]) {
@@ -198,7 +203,7 @@ public final class MindboxWebViewFacade: InappWebViewFacadeProtocol {
 
             self.params = params
 
-            self.makeStartPayload { [weak self] payload in
+            self.makeStartPayload(includingCart: false) { [weak self] payload in
                 guard let self, !self.isClosed, self.params == params else { return }
 
                 self.bridge.send(BridgeMessage(type: .request,
