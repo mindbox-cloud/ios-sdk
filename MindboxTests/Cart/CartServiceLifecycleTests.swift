@@ -343,6 +343,35 @@ struct CartServiceLifecycleTests {
         #expect(countOf(bed.storedCart) == 1)
     }
 
+    @Test("A call without a product list array made while an initialization is undecided is logged when the cart is kept")
+    func invalidCallDuringInitializationIsLoggedWhenTheCartIsKept() async {
+        let bed = CartTestBed()
+        let mark = bed.service.beginInitialization()
+
+        bed.call("{}")
+        bed.call("AddToWishlist", "{}")
+        await bed.settle()
+        #expect(bed.logs.isEmpty)
+
+        bed.service.finishInitialization(mark, resetsCart: false)
+        await bed.settle()
+
+        #expect(bed.logs.filter { $0.contains("has no productList array") } == ["[Cart] Operation 'SetCart' has no productList array, the cart is unchanged"])
+    }
+
+    @Test("A call without a product list array made while an initialization is undecided is not logged after a reset")
+    func invalidCallDuringInitializationIsNotLoggedAfterAReset() async {
+        let bed = CartTestBed()
+        let mark = bed.service.beginInitialization()
+
+        bed.call("{}")
+        bed.service.finishInitialization(mark, resetsCart: true)
+        bed.service.configDidConclude(setCartOperationName: "SetCart")
+        await bed.settle()
+
+        #expect(!bed.logs.contains { $0.contains("has no productList array") })
+    }
+
     @Test("A config requested before the reset does not bring the operation name")
     func configRequestedBeforeTheResetIsIgnored() async {
         let bed = CartTestBed()

@@ -43,6 +43,7 @@ final class CartService: CartServiceProtocol {
     private var hasConcluded = false
     private var setCartOperationName: String?
     private var pendingCalls: [String: PendingCall] = [:]
+    private var invalidCallsDuringInitialization: [String] = []
 
     init(persistenceStorage: PersistenceStorage,
          webPageRegistry: MindboxWebPageRegistry = .shared,
@@ -63,7 +64,7 @@ final class CartService: CartServiceProtocol {
     func handleOperation(name: String, body: String, callNumber: Int) {
         queue.async {
             guard callNumber > self.resetBoundary else {
-                self.log("[Cart] Operation '\(name)' was called before the cart reset, skipped", .debug)
+                self.log("[Cart] Operation '\(name)' was called before the cart reset, the cart ignores it", .debug)
                 return
             }
 
@@ -71,7 +72,10 @@ final class CartService: CartServiceProtocol {
 
             guard self.hasConcluded, self.undecidedInitializations == 0 else {
                 if let pending = self.pendingCalls[key], pending.number > callNumber { return }
-                guard Self.cartItems(from: body) != nil else { return }
+                guard Self.cartItems(from: body) != nil else {
+                    if self.hasConcluded { self.invalidCallsDuringInitialization.append(name) }
+                    return
+                }
                 self.pendingCalls[key] = PendingCall(name: name, body: body, number: callNumber)
                 return
             }
@@ -109,6 +113,7 @@ final class CartService: CartServiceProtocol {
             if resetsCart {
                 self.persistenceStorage.cart = nil
                 self.pendingCalls = self.pendingCalls.filter { $0.value.number > mark }
+                self.invalidCallsDuringInitialization = []
                 self.setCartOperationName = nil
                 self.hasConcluded = false
                 self.resetBoundary = max(self.resetBoundary, mark)
@@ -138,6 +143,10 @@ private extension CartService {
     func applyPendingCallIfReady() {
         guard hasConcluded, undecidedInitializations == 0 else { return }
 
+        let invalidCalls = invalidCallsDuringInitialization
+        invalidCallsDuringInitialization = []
+        invalidCalls.filter { $0.lowercased() == setCartOperationName }.forEach(logMissingProductList)
+
         let pending = pendingCalls
         pendingCalls = [:]
 
@@ -149,7 +158,7 @@ private extension CartService {
         guard callNumber >= lastWrittenNumber else { return }
 
         guard let cart = Self.cartItems(from: body) else {
-            log("[Cart] Operation '\(name)' has no productList array, the cart is unchanged", .error)
+            logMissingProductList(name)
             return
         }
 
@@ -164,6 +173,10 @@ private extension CartService {
         log("[Cart] Stored \(cart.count) item(s)", .info)
 
         broadcast(json)
+    }
+
+    func logMissingProductList(_ name: String) {
+        log("[Cart] Operation '\(name)' has no productList array, the cart is unchanged", .error)
     }
 
     func broadcast(_ json: String) {
