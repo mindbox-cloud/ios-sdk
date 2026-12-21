@@ -13,7 +13,7 @@ protocol InappTargetingTrackProtocol: AnyObject {
 }
 
 protocol InAppMessagesTrackerProtocol: AnyObject {
-    func trackView(id: String, timeToDisplay: String?, tags: [String: String]?) throws
+    func trackView(id: String, timeToDisplay: String?, tags: [String: String]?, warnings: [InappShowWarning]) throws
     func trackClick(id: String, tags: [String: String]?) throws
 }
 
@@ -23,6 +23,7 @@ class InAppMessagesTracker: InAppMessagesTrackerProtocol, InappTargetingTrackPro
         let inappId: String
         let timeToDisplay: String?
         let tags: [String: String]?
+        let warnings: [InappShowWarning]?
     }
 
     struct InAppBody: Encodable {
@@ -38,8 +39,11 @@ class InAppMessagesTracker: InAppMessagesTrackerProtocol, InappTargetingTrackPro
         self.featureToggleManager = featureToggleManager
     }
 
-    func trackView(id: String, timeToDisplay: String?, tags: [String: String]?) throws {
-        let encodable = InAppShowBody(inappId: id, timeToDisplay: timeToDisplay, tags: featureToggleManager.gatedTags(tags))
+    func trackView(id: String, timeToDisplay: String?, tags: [String: String]?, warnings: [InappShowWarning]) throws {
+        let encodable = InAppShowBody(inappId: id,
+                                      timeToDisplay: timeToDisplay,
+                                      tags: featureToggleManager.gatedTags(tags),
+                                      warnings: warnings.isEmpty ? nil : warnings)
         let event = Event(type: .inAppViewEvent, body: BodyEncoder(encodable: encodable).body)
         try databaseRepository.create(event: event)
     }

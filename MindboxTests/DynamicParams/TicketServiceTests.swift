@@ -102,7 +102,37 @@ struct TicketServiceTests {
         let service = makeService()
         service.setProvider { $0.reject(NSError(domain: "test", code: 1)) }
 
-        #expect(await request(service) == .providerFailed)
+        #expect(await request(service) == .providerFailed(errorType: "NSError"))
+    }
+
+    @Test("A rejection carries the Swift error type without its description")
+    func rejectionCarriesSwiftErrorType() async {
+        let service = makeService()
+        service.setProvider { $0.reject(TicketTestError.tokenExpired(reason: "client secret")) }
+
+        #expect(await request(service) == .providerFailed(errorType: "TicketTestError"))
+    }
+
+    @Test("A rejection after the timeout leaves a single timedOut completion")
+    func lateRejectionIgnored() async {
+        let service = makeService()
+        service.setProvider { request in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { request.reject(TicketTestError.tokenExpired(reason: "late")) }
+        }
+        let calls = Counter()
+        let outcomes = OutcomeBox()
+
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            service.requestTicket(timeout: 0.05) { outcome in
+                calls.increment()
+                outcomes.append(outcome)
+                continuation.resume()
+            }
+        }
+        await sleep(0.3)
+
+        #expect(calls.count == 1)
+        #expect(outcomes.all == [.timedOut])
     }
 
     @Test("No provider gives noProvider")
@@ -441,4 +471,8 @@ private final class FlagBox {
         defer { lock.unlock() }
         return flag
     }
+}
+
+private enum TicketTestError: Error {
+    case tokenExpired(reason: String)
 }

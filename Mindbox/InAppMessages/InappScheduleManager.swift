@@ -168,11 +168,15 @@ internal extension InappScheduleManager {
         held.holdsSlot = holdsSlot
         var wait = PendingTicketWait(scheduled: held, presentationTime: presentationTime)
         let waitId = wait.id
-        wait.cancellation = ticketService.requestTicket(timeout: ticket.timeout) { _ in
+        wait.cancellation = ticketService.requestTicket(timeout: ticket.timeout) { outcome in
             DispatchQueue.main.async {
                 guard self.pendingWait?.id == waitId else { return }
 
-                self.presentAfterTicket(winner.inapp, stopwatch: stopwatch, processingDuration: winner.processingDuration, holdsSlot: holdsSlot)
+                self.presentAfterTicket(winner.inapp,
+                                        stopwatch: stopwatch,
+                                        processingDuration: winner.processingDuration,
+                                        holdsSlot: holdsSlot,
+                                        warnings: InappShowWarning.warnings(for: outcome))
             }
         }
         pendingWait = wait
@@ -201,7 +205,11 @@ internal extension InappScheduleManager {
     }
 
     // On main.
-    private func presentAfterTicket(_ inapp: InAppFormData, stopwatch: ForegroundStopwatch, processingDuration: TimeInterval, holdsSlot: Bool) {
+    private func presentAfterTicket(_ inapp: InAppFormData,
+                                    stopwatch: ForegroundStopwatch,
+                                    processingDuration: TimeInterval,
+                                    holdsSlot: Bool,
+                                    warnings: [InappShowWarning]) {
         pendingWait = nil
         guard !presentationManager.isPresenting else {
             Logger.common(message: "[InappScheduleManager] Another in-app is already being shown, skipping \(inapp.inAppId)",
@@ -212,7 +220,7 @@ internal extension InappScheduleManager {
             return
         }
 
-        presentInapp(inapp, stopwatch: stopwatch, processingDuration: processingDuration, holdsSlot: holdsSlot)
+        presentInapp(inapp, stopwatch: stopwatch, processingDuration: processingDuration, holdsSlot: holdsSlot, warnings: warnings)
     }
 
     // On main: isPresenting is read here, before the hop to queue.
@@ -257,11 +265,12 @@ internal extension InappScheduleManager {
         budget.reserve(.overlay(inapp.inAppId), inAppId: inapp.inAppId, isPriority: inapp.isPriority, frequency: inapp.frequency)
     }
 
-    private func trackShow(_ inapp: InAppFormData, timeToDisplay: TimeInterval) {
+    private func trackShow(_ inapp: InAppFormData, timeToDisplay: TimeInterval, warnings: [InappShowWarning]) {
         accountant.recordShow(InappShow(inAppId: inapp.inAppId,
                                         frequency: inapp.frequency,
                                         tags: inapp.tags,
-                                        timeToDisplay: timeToDisplay))
+                                        timeToDisplay: timeToDisplay,
+                                        warnings: warnings))
     }
 
     private func trackDismissal(_ inapp: InAppFormData) {
@@ -279,6 +288,7 @@ internal extension InappScheduleManager {
                       stopwatch: ForegroundStopwatch,
                       processingDuration: TimeInterval = 0,
                       holdsSlot: Bool = false,
+                      warnings: [InappShowWarning] = [],
                       outcome: ((Result<Void, InAppPresentationError>) -> Void)? = nil) {
         present(
             inapp,
@@ -289,7 +299,7 @@ internal extension InappScheduleManager {
                 let timeToDisplay = processingDuration + presentationTime
                 Logger.common(message: "[InAppMetric] inappId=\(inapp.inAppId) processingTime=\(processingDuration.toTimeSpan()) "
                     + "presentationTime=\(presentationTime.toTimeSpan()) timeToDisplay=\(timeToDisplay.toTimeSpan())")
-                self.trackShow(inapp, timeToDisplay: timeToDisplay)
+                self.trackShow(inapp, timeToDisplay: timeToDisplay, warnings: warnings)
                 outcome?(.success(()))
             },
             onDismissed: {

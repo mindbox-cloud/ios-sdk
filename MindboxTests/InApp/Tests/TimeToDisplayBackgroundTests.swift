@@ -119,7 +119,7 @@ final class InAppMessagesTrackerSpyMock: InAppMessagesTrackerProtocol {
     private(set) var lastTrackedId: String?
     private(set) var lastTargetedId: String?
 
-    func trackView(id: String, timeToDisplay: String?, tags: [String: String]?) throws {
+    func trackView(id: String, timeToDisplay: String?, tags: [String: String]?, warnings: [InappShowWarning]) throws {
         trackViewCallCount += 1
         lastTrackedId = id
         lastTimeToDisplay = timeToDisplay

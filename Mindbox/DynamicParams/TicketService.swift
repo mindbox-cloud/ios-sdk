@@ -15,7 +15,7 @@ enum TicketOutcome: Equatable {
     case noProvider
     case noTicket
     case timedOut
-    case providerFailed
+    case providerFailed(errorType: String)
 }
 
 final class TicketRequestCancellation {
@@ -47,7 +47,7 @@ final class TicketService: TicketServiceProtocol {
 
     private enum ProviderAnswer {
         case resolved(String?)
-        case rejected(String)
+        case rejected(errorType: String, description: String)
     }
 
     private final class Context {
@@ -171,9 +171,10 @@ final class TicketService: TicketServiceProtocol {
                 }
             },
             onReject: { [weak self] error in
-                let description = "\(type(of: error)): \(error.localizedDescription)"
+                let errorType = String(describing: type(of: error))
+                let description = "\(errorType): \(error.localizedDescription)"
                 self?.queue.async {
-                    self?.handleAnswer(.rejected(description), context: context)
+                    self?.handleAnswer(.rejected(errorType: errorType, description: description), context: context)
                 }
             }
         )
@@ -209,11 +210,11 @@ final class TicketService: TicketServiceProtocol {
             case .resolved:
                 Logger.common(message: "[TicketService] Ticket requested: provider returned no ticket", level: .info, category: .inAppMessages)
                 complete(context, .noTicket, finish: .answered)
-            case .rejected(let description):
+            case let .rejected(errorType, description):
                 Logger.common(message: "[TicketService] Ticket requested: provider failed with \(description)",
                               level: .error,
                               category: .inAppMessages)
-                complete(context, .providerFailed, finish: .answered)
+                complete(context, .providerFailed(errorType: errorType), finish: .answered)
             }
         }
     }

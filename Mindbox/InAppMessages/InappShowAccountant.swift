@@ -14,6 +14,7 @@ struct InappShow {
     let frequency: InappFrequency?
     let tags: [String: String]?
     let timeToDisplay: TimeInterval
+    var warnings: [InappShowWarning] = []
 }
 
 protocol InappShowAccounting: AnyObject {
@@ -71,7 +72,7 @@ final class InappShowAccountant: InappShowAccounting {
 
     private func track(_ show: InappShow) {
         do {
-            try tracker.trackView(id: show.inAppId, timeToDisplay: show.timeToDisplay.toTimeSpan(), tags: show.tags)
+            try tracker.trackView(id: show.inAppId, timeToDisplay: show.timeToDisplay.toTimeSpan(), tags: show.tags, warnings: show.warnings)
         } catch {
             Logger.common(message: "[InappShowAccountant] Inapp.Show for \(show.inAppId) was not queued: \(error)",
                           level: .error, category: .inAppMessages)
