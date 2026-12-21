@@ -54,23 +54,27 @@ class SDKLogsManager: SDKLogsManagerProtocol {
                 continue
             }
 
-            let body = getBody(from: from, to: to, requestID: log.requestId)
-            let event = Event(type: .sdkLogs, body: BodyEncoder(encodable: body).body)
-            Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId), period \(log.from) – \(log.to), status: \(body.status), lines: \(body.content.count)", level: .info, category: .general)
-            eventRepository.send(event: event) { result in
-                if case let .failure(error) = result {
-                    Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId) failed: \(error.localizedDescription)", level: .error, category: .general)
+            do {
+                let body = try getBody(from: from, to: to, requestID: log.requestId)
+                let event = Event(type: .sdkLogs, body: BodyEncoder(encodable: body).body)
+                Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId), period \(log.from) – \(log.to), status: \(body.status), lines: \(body.content.count)", level: .info, category: .general)
+                eventRepository.send(event: event) { result in
+                    if case let .failure(error) = result {
+                        Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId) failed: \(error.localizedDescription)", level: .error, category: .general)
+                    }
                 }
+            } catch {
+                Logger.common(message: "[SDKLogs] Failed to build logs body for request \(log.requestId): \(error.localizedDescription)", level: .error, category: .general)
             }
         }
 
         self.persistenceStorage.handledlogRequestIds = handledLogsRequestIds
     }
 
-    func getBody(from: Date, to: Date, requestID: String) -> SDKLogsRequest {
+    func getBody(from: Date, to: Date, requestID: String) throws -> SDKLogsRequest {
         let interval = signposter.beginInterval("log.export")
         defer { signposter.endInterval("log.export", interval) }
-        let export = MBLogStore.shared.export(from: from, to: to, byteLimit: Constants.logsSizeLimit)
+        let export = try MBLogStore.shared.export(from: from, to: to, byteLimit: Constants.logsSizeLimit)
         let status = getStatus(export, from: from, to: to)
 
         return SDKLogsRequest(status: status.value,

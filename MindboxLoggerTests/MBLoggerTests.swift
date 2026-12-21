@@ -36,12 +36,12 @@ struct MBLoggerTests {
     }
 
     @Test("A line below the console threshold is still stored")
-    func messageBelowTheConsoleThresholdIsStillStored() {
+    func messageBelowTheConsoleThresholdIsStillStored() throws {
         let isolated = IsolatedMBLogStore()
         let logger = MBLogger(store: isolated.store)
         logger.logLevel = .fault
         logger.log(level: .debug, message: "quiet", date: Self.date, category: .network, subsystem: "cloud.Mindbox")
-        #expect(isolated.store.readWindow(from: Self.date, to: Self.date).lines == [
+        #expect(try isolated.store.readWindow(from: Self.date, to: Self.date).lines == [
             .launch(time: 1_765_792_800_250, IsolatedMBLogStore.launch),
             .record(LogRecord(time: 1_765_792_800_250, level: .debug, category: "network", message: "quiet"))
         ])

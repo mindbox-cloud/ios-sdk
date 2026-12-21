@@ -106,7 +106,7 @@ final class LogFileStore {
     private var launchLineOwed = true
     private var separatorOwed = false
     private var droppedCount = 0
-    private var dropReason = ""
+    private var dropReasons: [String] = []
     private var nextOpenAttempt = Date.distantPast
 
     init(
@@ -155,12 +155,12 @@ final class LogFileStore {
         scheduleDrain { $0.deletedCount = $0.records.count }
     }
 
-    func read<T>(_ body: (LogFileReader) -> T) -> T {
-        queue.sync {
+    func read<T>(_ body: (LogFileReader) throws -> T) rethrows -> T {
+        try queue.sync {
             drain()
             let interval = signposter.beginInterval("log.read")
             defer { signposter.endInterval("log.read", interval) }
-            return body(LogFileReader(directory: directory))
+            return try body(LogFileReader(directory: directory))
         }
     }
 
@@ -196,7 +196,7 @@ final class LogFileStore {
         }
         if taken.overflowCount > 0 {
             droppedCount += taken.overflowCount
-            dropReason = Self.backlogReason
+            addDropReason(Self.backlogReason)
         }
         let kept = taken.records.dropFirst(taken.deletedCount ?? 0)
         if !kept.isEmpty {
@@ -261,7 +261,7 @@ final class LogFileStore {
                 time: LogRecord.time(of: now()),
                 level: .error,
                 category: LogCategory.loggerDatabase.rawValue,
-                message: "dropped \(droppedCount) lines: \(dropReason)"
+                message: "dropped \(droppedCount) lines: \(dropReasons.joined(separator: ", "))"
             )
             chunk.data.append(LogLine.record(report).encoded())
             chunk.reportEnd = chunk.data.count
@@ -277,13 +277,13 @@ final class LogFileStore {
             let landed = landedBytes(of: chunk, in: file)
             closeCurrent()
             dropUnlanded(chunk, records: records, landed: landed)
-            dropReason = Self.reason(error, stage: .write)
+            addDropReason(Self.reason(error, stage: .write))
             separatorOwed = true
             return
         }
         separatorOwed = false
         launchLineOwed = false
-        droppedCount = 0
+        clearDropped()
         current?.size += chunk.data.count
         if let full = current, isFull(full.size) {
             rotate(full)
@@ -302,7 +302,7 @@ final class LogFileStore {
             launchLineOwed = false
         }
         if let end = chunk.reportEnd, Self.isLanded(lineEnd: end, landed: landed) {
-            droppedCount = 0
+            clearDropped()
         }
         var end = chunk.recordsStart
         var unlanded = records.count
@@ -330,6 +330,7 @@ final class LogFileStore {
         defer { signposter.endInterval("log.startup", interval) }
         do {
             try start()
+            nextOpenAttempt = .distantPast
         } catch {
             openFailed(error)
         }
@@ -416,8 +417,19 @@ final class LogFileStore {
     }
 
     private func openFailed(_ error: Error) {
-        dropReason = Self.reason(error, stage: .open)
+        addDropReason(Self.reason(error, stage: .open))
         nextOpenAttempt = now().addingTimeInterval(Self.openRetryDelay)
+    }
+
+    private func addDropReason(_ reason: String) {
+        if !dropReasons.contains(reason) {
+            dropReasons.append(reason)
+        }
+    }
+
+    private func clearDropped() {
+        droppedCount = 0
+        dropReasons = []
     }
 
     private func isFull(_ size: Int) -> Bool {

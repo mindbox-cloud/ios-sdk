@@ -57,14 +57,14 @@ public final class MBLogStore {
     }
 
     public func fetchPeriod(_ from: Date, _ to: Date, ascending: Bool = true) throws -> [LogMessage] {
-        let messages = readWindow(from: from, to: to).lines.compactMap(Self.message)
+        let messages = try readWindow(from: from, to: to).lines.compactMap(Self.message)
         return ascending ? messages : messages.reversed()
     }
 
     @_spi(Internal)
-    public func export(from: Date, to: Date, byteLimit: Int) -> LogExport {
-        let window = store.read {
-            $0.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to), byteLimit: byteLimit)
+    public func export(from: Date, to: Date, byteLimit: Int) throws -> LogExport {
+        let window = try store.read {
+            try $0.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to), byteLimit: byteLimit)
         }
         return LogExport(
             firstLogTime: window.firstLogTime.map(Self.date),
@@ -82,8 +82,8 @@ public final class MBLogStore {
         store.append(Self.record(level: level, category: category, message: message, date: date), consoleSubsystem: consoleSubsystem)
     }
 
-    func readWindow(from: Date, to: Date) -> LogWindow {
-        store.read { $0.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to)) }
+    func readWindow(from: Date, to: Date) throws -> LogWindow {
+        try store.read { try $0.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to)) }
     }
 
     private static func record(level: LogLevel, category: LogCategory, message: String, date: Date) -> LogRecord {

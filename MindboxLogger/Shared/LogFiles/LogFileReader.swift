@@ -10,24 +10,24 @@ struct LogWindow {
 struct LogFileReader {
     let directory: LogFileDirectory
 
-    func window(from: Int64, to: Int64) -> LogWindow {
-        window(of: WindowScan(from: from, to: to, lines: AllLines()))
+    func window(from: Int64, to: Int64) throws -> LogWindow {
+        try window(of: WindowScan(from: from, to: to, lines: AllLines()))
     }
 
-    func window(from: Int64, to: Int64, byteLimit: Int) -> LogWindow {
-        window(of: WindowScan(from: from, to: to, lines: BudgetedLines(byteLimit: byteLimit)))
+    func window(from: Int64, to: Int64, byteLimit: Int) throws -> LogWindow {
+        try window(of: WindowScan(from: from, to: to, lines: BudgetedLines(byteLimit: byteLimit)))
     }
 
-    private func window<Lines>(of start: WindowScan<Lines>) -> LogWindow {
+    private func window<Lines>(of start: WindowScan<Lines>) throws -> LogWindow {
         var scan = start
-        forEachLine { scan.add($0) }
+        try forEachLine { scan.add($0) }
         return scan.window()
     }
 
-    private func forEachLine(_ visit: (ScannedLine) -> Void) {
+    private func forEachLine(_ visit: (ScannedLine) -> Void) throws {
         var index = 0
-        for file in directory.files() {
-            guard let content = try? Data(contentsOf: file.url) else {
+        for file in try directory.files() {
+            guard let content = try directory.contents(of: file) else {
                 continue
             }
             content.withUnsafeBytes { bytes in

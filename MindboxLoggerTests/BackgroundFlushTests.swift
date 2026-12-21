@@ -83,9 +83,9 @@ struct BackgroundFlushTests {
         )
         let records = (1...3).map { LogRecord(time: Self.recordTime, level: .info, category: "general", message: "r\($0)") }
         let scheduler = FakeScheduler()
-        var linesWhenTheTaskEnded: [LogLine] = []
+        var linesWhenTheTaskEnded: [LogLine]?
         scheduler.onEnd = {
-            linesWhenTheTaskEnded = LogFileReader(directory: directory).window(from: Self.recordTime, to: Self.recordTime).lines
+            linesWhenTheTaskEnded = try? LogFileReader(directory: directory).window(from: Self.recordTime, to: Self.recordTime).lines
         }
         let storeBusy = DispatchSemaphore(value: 0)
         queue.async { storeBusy.wait() }

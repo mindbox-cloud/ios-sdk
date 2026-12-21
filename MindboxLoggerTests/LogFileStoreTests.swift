@@ -29,7 +29,7 @@ final class LogFileStoreTests {
         let store = makeStore(launch: launch)
         store.append(record)
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.map(\.url.lastPathComponent) == ["app-1-1765792800000.jsonl"])
         #expect(try decodedLines(of: #require(files.first)) == [.launch(time: Self.launchTime, launch), .record(record)])
     }
@@ -52,7 +52,7 @@ final class LogFileStoreTests {
         queue.sync {}
         queue.sync { records.dropFirst().forEach { store.append($0) } }
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         let lines = try files.map { try decodedLines(of: $0) }
         let expectedRecords: [LogLine?] = records.map { .record($0) }
         #expect(files.map(\.sequence) == [1, 2, 3, 4, 5, 6])
@@ -67,7 +67,7 @@ final class LogFileStoreTests {
         let store = makeStore(fileLimit: 1024, launch: try Self.launch("first"))
         store.append(try Self.record(1))
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.map(\.sequence) == [1, 2])
         #expect(try Data(contentsOf: file.url).count == 1024)
     }
@@ -80,7 +80,7 @@ final class LogFileStoreTests {
         let store = makeStore(fileLimit: 1024, quota: 4096, launch: try Self.launch("first"))
         store.append(try Self.record(1))
         queue.sync {}
-        #expect(directory.files().map(\.sequence) == [2, 3, 4, 5, 6])
+        #expect(try directory.files().map(\.sequence) == [2, 3, 4, 5, 6])
     }
 
     @Test func recordLargerThanTheLimitIsWrittenWhole() throws {
@@ -106,7 +106,7 @@ final class LogFileStoreTests {
         queue.sync {}
         queue.sync { records.forEach { store.append($0) } }
         queue.sync {}
-        #expect(directory.files().map(\.sequence) == [2, 3])
+        #expect(try directory.files().map(\.sequence) == [2, 3])
     }
 
     @Test func quotaDeletesOldestSequenceAndKeepsCurrent() throws {
@@ -114,7 +114,7 @@ final class LogFileStoreTests {
         let records = try (1...202).map { try Self.record($0) }
         queue.sync { records.forEach { store.append($0) } }
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         let newest = try decodedLines(of: #require(files.last))
         #expect(files.map(\.sequence) == [22, 23, 24, 25, 26])
         #expect(Array(newest.suffix(2)) == [.record(records[200]), .record(records[201])])
@@ -128,7 +128,7 @@ final class LogFileStoreTests {
         queue.sync {}
         makeStore(launch: second).append(records[1])
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.count == 1)
         #expect(try decodedLines(of: #require(files.first)) == [
             .launch(time: Self.launchTime, first), .record(records[0]),
@@ -158,7 +158,7 @@ final class LogFileStoreTests {
         let stampedFirst = try Self.record(2, time: 1_765_792_800_099)
         store.append(arrivedFirst)
         store.append(stampedFirst)
-        #expect(store.read { $0.window(from: 1_765_792_800_099, to: .max).lines } == [
+        #expect(try store.read { try $0.window(from: 1_765_792_800_099, to: .max).lines } == [
             .launch(time: Self.launchTime, current), .record(stampedFirst), .record(arrivedFirst)
         ])
     }
@@ -172,7 +172,7 @@ final class LogFileStoreTests {
         let record = try Self.record(1)
         makeStore(fileLimit: 1024, launch: launch).append(record)
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.map(\.sequence) == [3, 7, 8])
         #expect(try decodedLines(of: #require(files.last)) == [.launch(time: Self.launchTime, launch), .record(record)])
     }
@@ -203,7 +203,7 @@ final class LogFileStoreTests {
         store.append(records[8])
         queue.sync {}
         #expect(disk.writeCount == 5)
-        let file = try #require(directory.files().first)
+        let file = try #require(try directory.files().first)
         #expect(try lines(of: file).map(\.isEmpty) == [false, false, true, false, false, false, false])
         #expect(try decodedLines(of: file) == [
             .launch(time: Self.launchTime, launch),
@@ -252,7 +252,7 @@ final class LogFileStoreTests {
             .record(LogRecord(time: 1_765_792_800_000, level: .error, category: "loggerDatabase", message: "dropped 2 lines: write TestDisk 28")),
             .record(records[4])
         ])
-        #expect(store.read { $0.window(from: Self.recordTime, to: Self.recordTime).lines } == [
+        #expect(try store.read { try $0.window(from: Self.recordTime, to: Self.recordTime).lines } == [
             .launch(time: Self.launchTime, launch), .record(records[0]), .record(records[1]), .record(records[4])
         ])
     }
@@ -357,7 +357,7 @@ final class LogFileStoreTests {
         store.append(records[2])
         queue.sync {}
 
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.map(\.sequence) == [1, 2])
         #expect(try decodedLines(of: #require(files.last)) == [.launch(time: Self.launchTime, launch), .record(records[2])])
     }
@@ -371,7 +371,7 @@ final class LogFileStoreTests {
         try FileManager.default.removeItem(at: root)
         queue.sync { records[1...2].forEach { store.append($0) } }
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.map(\.sequence) == [1])
         #expect(try decodedLines(of: #require(files.first)) == [
             .launch(time: Self.launchTime, launch), .record(records[1]), .record(records[2])
@@ -384,10 +384,10 @@ final class LogFileStoreTests {
         let records = try (1...21).map { try Self.record($0) }
         queue.sync { records.prefix(20).forEach { store.append($0) } }
         store.deleteAll()
-        #expect(store.read { $0.directory.files() } == [])
+        #expect(try store.read { try $0.directory.files() } == [])
         store.append(records[20])
         queue.sync {}
-        let files = directory.files()
+        let files = try directory.files()
         #expect(files.map(\.sequence) == [1])
         #expect(try decodedLines(of: #require(files.first)) == [.launch(time: Self.launchTime, launch), .record(records[20])])
     }
@@ -410,7 +410,7 @@ final class LogFileStoreTests {
         let record = try Self.record(1)
         let store = makeStore(launch: launch)
         queue.async { store.append(record) }
-        let lines = store.read { $0.window(from: Self.recordTime, to: Self.recordTime).lines }
+        let lines = try store.read { try $0.window(from: Self.recordTime, to: Self.recordTime).lines }
         #expect(lines == [.launch(time: Self.launchTime, launch), .record(record)])
     }
 
@@ -420,7 +420,7 @@ final class LogFileStoreTests {
         let records = try (1...5).map { try Self.record($0, size: 1_000) }
         queue.sync { records.forEach { store.append($0) } }
         queue.sync {}
-        let file = try #require(directory.files().first)
+        let file = try #require(try directory.files().first)
         #expect(try decodedLines(of: file) == [
             .launch(time: Self.launchTime, launch),
             .record(LogRecord(time: 1_765_792_800_000, level: .error, category: "loggerDatabase", message: "dropped 3 lines: backlog")),
@@ -454,7 +454,7 @@ final class LogFileStoreTests {
     func messageOverTheLimitIsCutBeforeACharacterThatCrossesIt(message: String, stored: String) throws {
         let store = makeStore(messageLimit: 4, launch: try Self.launch("first"))
         store.append(LogRecord(time: Self.recordTime, level: .info, category: "general", message: message))
-        let lines = store.read { $0.window(from: Self.recordTime, to: Self.recordTime).lines }
+        let lines = try store.read { try $0.window(from: Self.recordTime, to: Self.recordTime).lines }
         #expect(lines.last == .record(LogRecord(time: Self.recordTime, level: .info, category: "general", message: stored)))
     }
 
