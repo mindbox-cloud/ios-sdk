@@ -86,6 +86,32 @@ struct MBLogStoreTests {
         #expect(export.lastLogTime == Self.base.addingTimeInterval(20))
     }
 
+    @Test func exportSaysHowManyLinesCouldNotBeWrittenAndWhy() throws {
+        try setFolderPermissions(0o500)
+        defer { try? setFolderPermissions(0o700) }
+        append("Test message 1", at: Self.base)
+        append("Test message 2", at: Self.base)
+        let export = try store.export(from: Self.base, to: Self.base, byteLimit: 800_000)
+        #expect(export.lines.isEmpty)
+        #expect(export.dropReport == "2025-12-15T10:00:00.250Z | error | loggerDatabase | dropped 2 lines: open NSCocoaErrorDomain 513 / NSPOSIXErrorDomain 13")
+    }
+
+    @Test func exportThatCannotReadTheFolderAlsoSaysWhyLinesWereNotWritten() throws {
+        try setFolderPermissions(0o300)
+        defer { try? setFolderPermissions(0o700) }
+        append("Test message 1", at: Self.base)
+        let folderCodes = "NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13"
+        #expect(throws: LogReadFailure(errorDescription: "list \(folderCodes), dropped 1 lines: open \(folderCodes)")) {
+            try store.export(from: Self.base, to: Self.base, byteLimit: 800_000)
+        }
+    }
+
+    private func setFolderPermissions(_ permissions: Int) throws {
+        let folder = isolated.directory.url.path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: folder)
+    }
+
     private func append(_ message: String, at date: Date) {
         store.append(level: .debug, category: .general, message: message, date: date, consoleSubsystem: nil)
     }

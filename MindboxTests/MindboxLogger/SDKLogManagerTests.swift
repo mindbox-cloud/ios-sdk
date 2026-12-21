@@ -122,6 +122,15 @@ final class SDKLogManagerTests: XCTestCase {
         XCTAssertEqual(persistenceStorageMock.handledlogRequestIds, ["1"])
     }
 
+    func testBody_whenNewLinesCannotBeWritten_shouldEndWithTheDropReportUnderTheSameStatus() {
+        let export = LogExport(firstLogTime: nil, lastLogTime: nil, lines: [], isTruncated: false, dropReport: "dropped 2 lines")
+
+        let body = logsManager.getBody(export, from: Date(), to: Date(), requestID: "1")
+
+        XCTAssertEqual(body.status, "No data found")
+        XCTAssertEqual(body.content, ["dropped 2 lines"])
+    }
+
     func test_status_shouldReturnOk() throws {
         let dateFrom = Date().addingTimeInterval(-60)
         let dateTo = Date()
