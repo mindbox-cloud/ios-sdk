@@ -124,6 +124,28 @@ final class LogFileReaderTests {
         #expect(try reader.window(from: 0, to: .max).lines.isEmpty)
     }
 
+    @Test("A folder or a file that cannot be read is an error, not a shorter log", arguments: ["", "app-1-1.jsonl"])
+    func readFailureIsThrown(unreadable name: String) throws {
+        try writeFile(1, [.record(Self.record(at: 10))])
+        try writeFile(2, [.record(Self.record(at: 20))])
+        let path = root.appendingPathComponent(name).path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
+        #expect(throws: CocoaError.self) {
+            try reader.window(from: 0, to: 100)
+        }
+    }
+
+    @Test func fileThatIsGoneByTheTimeItIsReadIsSkipped() throws {
+        let record = LogLine.record(Self.record(at: 20))
+        try writeFile(2, [record])
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("app-1-1.jsonl"),
+            withDestinationURL: root.appendingPathComponent("gone")
+        )
+        #expect(try reader.window(from: 0, to: 100).lines == [record])
+    }
+
     @Test(arguments: [0, 2_000, 9_000, 1_000_000])
     func windowWithAByteLimitEqualsTheWholeWindowSortedThenCutToTheLimit(byteLimit: Int) throws {
         let files = Self.shuffledLog()

@@ -105,6 +105,18 @@ final class SDKLogManagerTests: XCTestCase {
         XCTAssertEqual(persistenceStorageMock.handledlogRequestIds, ["1", "2"], "Both entries must be marked handled and persisted")
     }
 
+    func testBody_whenTheLogsCannotBeRead_shouldSendNothingInsteadOfNoData() throws {
+        let folder = LogFileDirectory.caches().url.path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+
+        logsManager.sendLogs(logs: [makeLog(target: Stub.target)])
+
+        XCTAssertEqual(eventRepositoryMock.requests.count, 0)
+        XCTAssertEqual(persistenceStorageMock.handledlogRequestIds, ["1"])
+    }
+
     func test_status_shouldReturnOk() throws {
         let dateFrom = Date().addingTimeInterval(-60)
         let dateTo = Date()

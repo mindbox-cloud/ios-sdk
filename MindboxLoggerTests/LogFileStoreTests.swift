@@ -339,6 +339,26 @@ final class LogFileStoreTests {
         ])
     }
 
+    @Test func openFailureThatRecoveredDoesNotHoldBackLaterOpensWhenTheClockGoesBack() throws {
+        let disk = DiskSpy()
+        disk.openError = NSError(domain: "TestOpen", code: 13)
+        var currentTime = Self.clock
+        let launch = try Self.launch("first")
+        let store = makeStore(launch: launch, now: { currentTime }, openWriter: disk.open)
+        let records = try (1...3).map { try Self.record($0) }
+        store.append(records[0])
+        queue.sync {}
+        disk.openError = nil
+        currentTime = Self.clock.addingTimeInterval(1)
+        store.append(records[1])
+        queue.sync {}
+        currentTime = Self.clock
+        store.deleteAll()
+        store.append(records[2])
+        queue.sync {}
+        #expect(try decodedLines(of: #require(directory.files().first)) == [.launch(time: Self.launchTime, launch), .record(records[2])])
+    }
+
     @Test func fileCreatedByARotationWhoseOpenFailedStartsWithTheLaunchLineWhenReused() throws {
         let disk = DiskSpy()
         var currentTime = Self.clock
@@ -360,6 +380,23 @@ final class LogFileStoreTests {
         let files = try directory.files()
         #expect(files.map(\.sequence) == [1, 2])
         #expect(try decodedLines(of: #require(files.last)) == [.launch(time: Self.launchTime, launch), .record(records[2])])
+    }
+
+    @Test func folderThatCannotBeListedIsAnOpenFailureNotAnEmptyFolderToNumberFromOne() throws {
+        _ = try directory.create(sequence: 5, now: 1)
+        var currentTime = Self.clock
+        let store = makeStore(launch: try Self.launch("first"), now: { currentTime })
+        let records = try (1...2).map { try Self.record($0) }
+        try setFolderPermissions(0o300)
+        store.append(records[0])
+        queue.sync {}
+        try setFolderPermissions(0o700)
+        currentTime = Self.clock.addingTimeInterval(1)
+        store.append(records[1])
+        queue.sync {}
+        let files = try directory.files()
+        #expect(files.map(\.sequence) == [5])
+        #expect(try decodedLines(of: #require(files.first)).last == .record(records[1]))
     }
 
     @Test func directoryRemovedWhileRunningIsRecreatedAtTheNextWrite() throws {
@@ -426,6 +463,33 @@ final class LogFileStoreTests {
             .record(LogRecord(time: 1_765_792_800_000, level: .error, category: "loggerDatabase", message: "dropped 3 lines: backlog")),
             .record(records[0]),
             .record(records[1])
+        ])
+    }
+
+    @Test func reportNamesBothTheDiskErrorAndTheBacklogAndTheNextOneOnlyItsOwnReason() throws {
+        let disk = DiskSpy()
+        disk.openError = NSError(domain: "TestOpen", code: 24)
+        var currentTime = Self.clock
+        let launch = try Self.launch("first")
+        let store = makeStore(pendingLimit: 2_500, launch: launch, now: { currentTime }, openWriter: disk.open)
+        let records = try (1...10).map { try Self.record($0, size: 1_000) }
+        store.append(records[0])
+        queue.sync {}
+        queue.sync { records[1...4].forEach { store.append($0) } }
+        queue.sync {}
+        disk.openError = nil
+        currentTime = Self.clock.addingTimeInterval(1)
+        store.append(records[5])
+        queue.sync {}
+        queue.sync { records[6...9].forEach { store.append($0) } }
+        queue.sync {}
+        #expect(try decodedLines(of: #require(directory.files().first)) == [
+            .launch(time: Self.launchTime, launch),
+            .record(LogRecord(time: 1_765_792_801_000, level: .error, category: "loggerDatabase", message: "dropped 5 lines: open TestOpen 24, backlog")),
+            .record(records[5]),
+            .record(LogRecord(time: 1_765_792_801_000, level: .error, category: "loggerDatabase", message: "dropped 2 lines: backlog")),
+            .record(records[6]),
+            .record(records[7])
         ])
     }
 
@@ -522,6 +586,10 @@ final class LogFileStoreTests {
             now: now,
             openWriter: openWriter
         )
+    }
+
+    private func setFolderPermissions(_ permissions: Int) throws {
+        try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: directory.url.path)
     }
 
     private func lines(of file: LogFile) throws -> [String] {
