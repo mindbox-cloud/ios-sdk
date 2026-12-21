@@ -93,7 +93,7 @@ final class SDKLogManagerTests: XCTestCase {
         XCTAssertEqual(eventRepositoryMock.requests.count, 0)
     }
 
-    func testBody_withMalformedDatesEntry_shouldStillProcessSubsequentEntries() {
+    func testBody_withMalformedDatesEntry_shouldSendTheReasonAndStillProcessSubsequentEntries() {
         let logs = [
             Monitoring.Logs(requestId: "1", target: Stub.target, from: "not-a-date", to: "not-a-date"),
             makeLog(requestId: "2", target: Stub.target)
@@ -101,11 +101,12 @@ final class SDKLogManagerTests: XCTestCase {
 
         logsManager.sendLogs(logs: logs)
 
-        XCTAssertEqual(eventRepositoryMock.requests.count, 1, "The valid entry after the malformed one must still be sent")
+        XCTAssertEqual(eventRepositoryMock.requests.map(\.requestId), ["1", "2"], "The valid entry after the malformed one must still be sent")
+        XCTAssertEqual(eventRepositoryMock.requests.first?.status, "Failed to read logs: malformed dates from: \"not-a-date\", to: \"not-a-date\"")
         XCTAssertEqual(persistenceStorageMock.handledlogRequestIds, ["1", "2"], "Both entries must be marked handled and persisted")
     }
 
-    func testBody_whenTheLogsCannotBeRead_shouldSendNothingInsteadOfNoData() throws {
+    func testBody_whenTheLogsCannotBeRead_shouldSendTheReasonInsteadOfNoData() throws {
         let folder = LogFileDirectory.caches().url.path
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: folder)
@@ -113,7 +114,11 @@ final class SDKLogManagerTests: XCTestCase {
 
         logsManager.sendLogs(logs: [makeLog(target: Stub.target)])
 
-        XCTAssertEqual(eventRepositoryMock.requests.count, 0)
+        XCTAssertEqual(eventRepositoryMock.requests.count, 1)
+        let body = try XCTUnwrap(eventRepositoryMock.lastBody)
+        let reason = "Failed to read logs: list NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13"
+        XCTAssertTrue(body.status.hasPrefix(reason), body.status)
+        XCTAssertEqual(body.content, [])
         XCTAssertEqual(persistenceStorageMock.handledlogRequestIds, ["1"])
     }
 

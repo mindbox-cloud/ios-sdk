@@ -12,6 +12,8 @@ public struct LogExport {
     public let lines: [String]
 
     public let isTruncated: Bool
+
+    public internal(set) var dropReport: String?
 }
 
 public final class MBLogStore {
@@ -63,14 +65,16 @@ public final class MBLogStore {
 
     @_spi(Internal)
     public func export(from: Date, to: Date, byteLimit: Int) throws -> LogExport {
-        let window = try store.read {
-            try $0.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to), byteLimit: byteLimit)
+        let (window, dropReport) = try store.read { reader in
+            let window = try reader.window(from: LogRecord.time(of: from), to: LogRecord.time(of: to), byteLimit: byteLimit)
+            return (window, reader.dropReport)
         }
         return LogExport(
             firstLogTime: window.firstLogTime.map(Self.date),
             lastLogTime: window.lastLogTime.map(Self.date),
             lines: window.lines.map(\.exportLine),
-            isTruncated: window.isTruncated
+            isTruncated: window.isTruncated,
+            dropReport: dropReport.map { LogLine.record($0).exportLine }
         )
     }
 

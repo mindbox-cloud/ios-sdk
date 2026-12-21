@@ -48,38 +48,49 @@ class SDKLogsManager: SDKLogsManagerProtocol {
                 continue
             }
             handledLogsRequestIds.append(log.requestId)
-            guard let from = log.from.toDate(withFormat: .utc),
-                  let to = log.to.toDate(withFormat: .utc) else {
-                Logger.common(message: "[SDKLogs] Skip request \(log.requestId): malformed dates from: \"\(log.from)\", to: \"\(log.to)\"", level: .error, category: .general)
-                continue
-            }
-
-            do {
-                let body = try getBody(from: from, to: to, requestID: log.requestId)
-                let event = Event(type: .sdkLogs, body: BodyEncoder(encodable: body).body)
-                Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId), period \(log.from) – \(log.to), status: \(body.status), lines: \(body.content.count)", level: .info, category: .general)
-                eventRepository.send(event: event) { result in
-                    if case let .failure(error) = result {
-                        Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId) failed: \(error.localizedDescription)", level: .error, category: .general)
-                    }
+            let body = getBody(for: log)
+            let event = Event(type: .sdkLogs, body: BodyEncoder(encodable: body).body)
+            Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId), period \(log.from) – \(log.to), status: \(body.status), lines: \(body.content.count)", level: .info, category: .general)
+            eventRepository.send(event: event) { result in
+                if case let .failure(error) = result {
+                    Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId) failed: \(error.localizedDescription)", level: .error, category: .general)
                 }
-            } catch {
-                Logger.common(message: "[SDKLogs] Failed to build logs body for request \(log.requestId): \(error.localizedDescription)", level: .error, category: .general)
             }
         }
 
         self.persistenceStorage.handledlogRequestIds = handledLogsRequestIds
     }
 
-    func getBody(from: Date, to: Date, requestID: String) throws -> SDKLogsRequest {
+    private func getBody(for log: Monitoring.Logs) -> SDKLogsRequest {
+        guard let from = log.from.toDate(withFormat: .utc),
+              let to = log.to.toDate(withFormat: .utc) else {
+            return getFailureBody("malformed dates from: \"\(log.from)\", to: \"\(log.to)\"", requestID: log.requestId)
+        }
+        do {
+            return try getBody(from: from, to: to, requestID: log.requestId)
+        } catch {
+            return getFailureBody(error.localizedDescription, requestID: log.requestId)
+        }
+    }
+
+    private func getFailureBody(_ reason: String, requestID: String) -> SDKLogsRequest {
+        Logger.common(message: "[SDKLogs] Failed to build logs body for request \(requestID): \(reason)", level: .error, category: .general)
+        return SDKLogsRequest(status: SDKLogsStatus.failed(reason: reason).value, requestId: requestID, content: [])
+    }
+
+    private func getBody(from: Date, to: Date, requestID: String) throws -> SDKLogsRequest {
         let interval = signposter.beginInterval("log.export")
         defer { signposter.endInterval("log.export", interval) }
         let export = try MBLogStore.shared.export(from: from, to: to, byteLimit: Constants.logsSizeLimit)
-        let status = getStatus(export, from: from, to: to)
+        return getBody(export, from: from, to: to, requestID: requestID)
+    }
 
-        return SDKLogsRequest(status: status.value,
-                              requestId: requestID,
-                              content: export.lines)
+    func getBody(_ export: LogExport, from: Date, to: Date, requestID: String) -> SDKLogsRequest {
+        SDKLogsRequest(
+            status: getStatus(export, from: from, to: to).value,
+            requestId: requestID,
+            content: export.lines + [export.dropReport].compactMap { $0 }
+        )
     }
 
     func getStatus(_ export: LogExport, from: Date, to: Date) -> SDKLogsStatus {

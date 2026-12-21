@@ -124,14 +124,17 @@ final class LogFileReaderTests {
         #expect(try reader.window(from: 0, to: .max).lines.isEmpty)
     }
 
-    @Test("A folder or a file that cannot be read is an error, not a shorter log", arguments: ["", "app-1-1.jsonl"])
-    func readFailureIsThrown(unreadable name: String) throws {
+    @Test("A folder or a file that cannot be read is an error that names it, not a shorter log", arguments: [
+        ("", "list NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13"),
+        ("app-1-1.jsonl", "read app-1-1.jsonl NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13")
+    ])
+    func readFailureIsThrown(unreadable name: String, reason: String) throws {
         try writeFile(1, [.record(Self.record(at: 10))])
         try writeFile(2, [.record(Self.record(at: 20))])
         let path = root.appendingPathComponent(name).path
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
-        #expect(throws: CocoaError.self) {
+        #expect(throws: LogReadFailure(errorDescription: reason)) {
             try reader.window(from: 0, to: 100)
         }
     }

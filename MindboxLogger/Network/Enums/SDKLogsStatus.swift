@@ -13,6 +13,7 @@ public enum SDKLogsStatus: Equatable {
     case elderLog(date: String)
     case latestLog(date: String)
     case largeSize
+    case failed(reason: String)
 
     public var value: String {
         switch self {
@@ -26,6 +27,8 @@ public enum SDKLogsStatus: Equatable {
             return "No data found. The latest log has date: \(date)"
         case .largeSize:
             return "The requested log size is too large"
+        case .failed(let reason):
+            return "Failed to read logs: \(reason)"
         }
     }
 }
