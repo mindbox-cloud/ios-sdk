@@ -46,7 +46,7 @@ final class RequestedInappBuilder {
             return nil
         }
 
-        guard variant.dynamicParamsLoadingStrategy == nil else {
+        guard variant.dynamicParamsLoadingStrategy?.ticket == nil else {
             Logger.common(message: "[RequestedInappBuilder] In-app \(id) loads dynamic params, which is not supported yet.",
                           level: .error, category: .inAppMessages)
             return nil

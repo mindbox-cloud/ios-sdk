@@ -34,6 +34,7 @@ final class TransparentView: UIView {
     private let noCacheRetryPolicy: WebViewNoCacheRetryPolicy
     lazy var webPageRegistry = MindboxWebPageRegistry.shared
     private var isRegisteredForBroadcasts = false
+    var logsReadyPayloadLengthOnly = false
 
     init(frame: CGRect,
          params: [String: JSONValue],
@@ -210,7 +211,8 @@ extension TransparentView: WebBridgeHost {
                           category: .webViewInAppMessages)
             return
         }
-        facade?.sendToJS(message)
+        let isReadyResponse = message.type == .response && message.parsedAction == .ready
+        facade?.sendToJS(isReadyResponse && logsReadyPayloadLengthOnly ? message.loggingPayloadLengthOnly() : message)
     }
 
     func makeStartPayload(_ completion: @escaping (JSONValue) -> Void) {

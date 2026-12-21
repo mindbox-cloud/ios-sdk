@@ -352,7 +352,7 @@ class InappMapper: InappMapperProtocol {
     }
 
     private func skipsDynamicParams(_ inapp: InAppTransitionData) -> Bool {
-        guard inapp.content.dynamicParamsLoadingStrategy != nil else { return false }
+        guard inapp.content.dynamicParamsLoadingStrategy?.ticket != nil else { return false }
 
         Logger.common(message: "[InappMapper] In-app \(inapp.inAppId) loads dynamic params, which is not supported yet",
                       level: .info, category: .inAppMessages)

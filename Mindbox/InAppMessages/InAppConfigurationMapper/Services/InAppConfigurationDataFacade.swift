@@ -24,6 +24,10 @@ protocol InAppConfigurationDataFacadeProtocol {
                        tags: [String: String]?,
                        failureReport: ImageFailureReport,
                        completion: @escaping (Result<UIImage, MindboxError>) -> Void)
+    func reportDynamicParamsFailure(inappId: String,
+                                    details: String,
+                                    tags: [String: String]?,
+                                    failureReport: ImageFailureReport)
     func trackTargeting(id: String?, tags: [String: String]?)
 
     func sendCollectedFailures()
@@ -127,6 +131,18 @@ class InAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
                 }
             }
             completion(result)
+        }
+    }
+
+    func reportDynamicParamsFailure(inappId: String,
+                                    details: String,
+                                    tags: [String: String]?,
+                                    failureReport: ImageFailureReport) {
+        switch failureReport {
+        case .bufferedForThePass:
+            failureManager.addFailure(inappId: inappId, reason: .dynamicParamsLoadingFailed, details: details, tags: tags)
+        case .atOnce:
+            failureManager.sendBlockFailure(inappId: inappId, reason: .dynamicParamsLoadingFailed, details: details, tags: tags)
         }
     }
 

@@ -39,4 +39,11 @@ enum InAppWebViewHTMLFetcher {
         }
         return (cachingSession, URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData))
     }
+
+    static func dynamicParamsSession() -> URLSession {
+        guard #available(iOS 13.0, *), InAppWebViewDataStore.isCacheFeatureEnabled else {
+            return ephemeralSession
+        }
+        return cachingSession
+    }
 }

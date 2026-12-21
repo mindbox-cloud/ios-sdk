@@ -80,6 +80,19 @@ public final class MindboxWebBridge: NSObject {
         }
     }
 
+    private static func makeSendLogMessage(for message: BridgeMessage) -> String {
+        #if DEBUG
+        let payloadDescription = message.prettyPayloadDescription()
+        return "[WebView] Bridge -> JS: sending \(message.type.rawValue) id \(message.id). " +
+            "message: version=\(message.version) action=\(message.action) timestamp=\(message.timestamp)\n" +
+            "payload:\n\(payloadDescription)"
+        #else
+        return "[WebView] Bridge -> JS: sending \(message.type.rawValue) id \(message.id). " +
+            "message: version=\(message.version) action=\(message.action) " +
+            "payload=\(String(describing: message.payloadAny)) timestamp=\(message.timestamp)"
+        #endif
+    }
+
     func send(_ message: BridgeMessage) {
         guard let json = message.jsonString() else {
             Logger.common(
@@ -89,16 +102,14 @@ public final class MindboxWebBridge: NSObject {
             return
         }
 
-        #if DEBUG
-        let payloadDescription = message.prettyPayloadDescription()
-        let sendLogMessage = "[WebView] Bridge -> JS: sending \(message.type.rawValue) id \(message.id). " +
-            "message: version=\(message.version) action=\(message.action) timestamp=\(message.timestamp)\n" +
-            "payload:\n\(payloadDescription)"
-        #else
-        let sendLogMessage = "[WebView] Bridge -> JS: sending \(message.type.rawValue) id \(message.id). " +
-            "message: version=\(message.version) action=\(message.action) " +
-            "payload=\(String(describing: message.payloadAny)) timestamp=\(message.timestamp)"
-        #endif
+        let sendLogMessage: String
+        if message.logsPayloadLengthOnly {
+            sendLogMessage = "[WebView] Bridge -> JS: sending \(message.type.rawValue) id \(message.id). " +
+                "message: version=\(message.version) action=\(message.action) " +
+                "payload length=\(message.payloadString.count) timestamp=\(message.timestamp)"
+        } else {
+            sendLogMessage = Self.makeSendLogMessage(for: message)
+        }
         Logger.common(
             message: sendLogMessage,
             category: .webViewInAppMessages

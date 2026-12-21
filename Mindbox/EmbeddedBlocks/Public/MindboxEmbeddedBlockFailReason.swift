@@ -37,6 +37,7 @@ extension MindboxEmbeddedBlockFailReason {
             self = .networkError
         case .presentationFailed,
              .webviewPresentationFailed,
+             .dynamicParamsLoadingFailed,
              .unknownError,
              .customerSegmentRequestFailed,
              .geoRequestFailed,

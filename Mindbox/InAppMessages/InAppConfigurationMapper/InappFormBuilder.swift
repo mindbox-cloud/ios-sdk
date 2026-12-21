@@ -13,13 +13,17 @@ struct InappFormBuilder {
 
     private let dataFacade: InAppConfigurationDataFacadeProtocol
     private let imageFailures: ImageFailureReport
+    private let dynamicParamsPreloader: DynamicParamsPreloader
 
-    init(dataFacade: InAppConfigurationDataFacadeProtocol, imageFailures: ImageFailureReport) {
+    init(dataFacade: InAppConfigurationDataFacadeProtocol,
+         imageFailures: ImageFailureReport,
+         dynamicParamsPreloader: DynamicParamsPreloader = DynamicParamsPreloader()) {
         self.dataFacade = dataFacade
         self.imageFailures = imageFailures
+        self.dynamicParamsPreloader = dynamicParamsPreloader
     }
 
-    // Blocks on image downloads: never call it on main or on a selection queue.
+    // Blocks on image downloads and dynamic params loading: never call it on main or on a selection queue.
     func makeFormData(_ inapp: InAppTransitionData,
                       extraParams: [String: JSONValue]?,
                       operation: (name: String, body: String)?) -> InAppFormData? {
@@ -27,16 +31,21 @@ struct InappFormBuilder {
 
         if case .modal(let modal) = inapp.content,
            modal.content.background.layers.contains(where: { $0.layerType == .webview }) {
-            return InAppFormData(inAppId: inapp.inAppId,
-                                 isPriority: inapp.isPriority,
-                                 delayTime: inapp.delayTime,
-                                 imagesDict: [:],
-                                 firstImageValue: "",
-                                 content: inapp.content,
-                                 frequency: inapp.frequency,
-                                 tags: inapp.tags,
-                                 operation: operation,
-                                 extraParams: extraParams)
+            guard let strategy = inapp.content.dynamicParamsLoadingStrategy?.byUrl else {
+                return makeWebViewFormData(inapp, extraParams: extraParams, operation: operation)
+            }
+
+            switch dynamicParamsPreloader.load(strategy) {
+            case .success(let loaded):
+                let merged = (extraParams ?? [:]).merging(loaded) { _, file in file }
+                return makeWebViewFormData(inapp, extraParams: merged, operation: operation)
+            case .failure(let failure):
+                dataFacade.reportDynamicParamsFailure(inappId: inapp.inAppId,
+                                                      details: failure.details,
+                                                      tags: inapp.tags,
+                                                      failureReport: imageFailures)
+                return nil
+            }
         }
 
         let urlExtractorService = DI.injectOrFail(VariantImageUrlExtractorServiceProtocol.self)
@@ -84,5 +93,20 @@ struct InappFormBuilder {
                                  operation: operation,
                                  extraParams: extraParams)
         }
+    }
+
+    private func makeWebViewFormData(_ inapp: InAppTransitionData,
+                                     extraParams: [String: JSONValue]?,
+                                     operation: (name: String, body: String)?) -> InAppFormData {
+        InAppFormData(inAppId: inapp.inAppId,
+                      isPriority: inapp.isPriority,
+                      delayTime: inapp.delayTime,
+                      imagesDict: [:],
+                      firstImageValue: "",
+                      content: inapp.content,
+                      frequency: inapp.frequency,
+                      tags: inapp.tags,
+                      operation: operation,
+                      extraParams: extraParams)
     }
 }

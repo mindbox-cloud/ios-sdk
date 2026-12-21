@@ -653,6 +653,13 @@ public struct BridgeMessage: Codable {
     public let payload: JSONValue?
     public let id: UUID
     public let timestamp: Int64
+    private(set) var logsPayloadLengthOnly = false
+
+    func loggingPayloadLengthOnly() -> BridgeMessage {
+        var copy = self
+        copy.logsPayloadLengthOnly = true
+        return copy
+    }
 
     var parsedAction: Action? { Action(rawValue: action) }
 

@@ -16,6 +16,7 @@ enum InAppShowFailureReason: String, Codable {
     case presentationFailed = "presentation_failed"
     case webviewLoadFailed = "webview_load_failed"
     case webviewPresentationFailed = "webview_presentation_failed"
+    case dynamicParamsLoadingFailed = "dynamic_params_loading_failed"
     case waitBudgetExceeded = "wait_budget_exceeded"
     case unknownError = "unknown_error"
 }
