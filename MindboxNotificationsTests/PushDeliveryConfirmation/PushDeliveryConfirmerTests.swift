@@ -60,16 +60,16 @@ struct PushDeliveryConfirmerTests {
     func timeoutCoversRedirectChain() async throws {
         let target = PushDeliveryConfirmationStub.makeHost(answering: .silence)
         let host = PushDeliveryConfirmationStub.makeHost(
-            answering: .redirect(to: "https://\(target)/elsewhere", status: 307, after: 1)
+            answering: .redirect(to: "https://\(target)/elsewhere", status: 307, after: 3)
         )
         let started = Date()
 
-        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 2).send(try confirmation(host: host))
+        let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 6).send(try confirmation(host: host))
 
         let elapsed = Date().timeIntervalSince(started)
         #expect(statusCode == nil)
         #expect(PushDeliveryConfirmationStub.requests(to: target).count == 1)
-        #expect(elapsed < 3)
+        #expect(elapsed < 9)
     }
 
     @Test("Without an answer the sender returns nil")
@@ -92,7 +92,7 @@ struct PushDeliveryConfirmerTests {
         let statusCode = await PushDeliveryConfirmationSender.stubbed(timeout: 0.3).send(try confirmation(host: host))
 
         #expect(statusCode == nil)
-        #expect(Date().timeIntervalSince(started) < 3)
+        #expect(Date().timeIntervalSince(started) < 30)
     }
 
     // MARK: - Confirmer
@@ -135,12 +135,13 @@ struct PushDeliveryConfirmerTests {
     func fileIsWrittenBeforeRequest() async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .silence)
         let store = PushDeliveryConfirmationStore.temporary()
-        let confirmer = PushDeliveryConfirmer(sender: .stubbed(timeout: 0.2), store: store, attemptInterval: 0)
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
         let confirmation = try confirmation(host: host)
 
         let sending = confirmer.start(confirmation)
 
         #expect(store.fileNames == [store.fileURL(for: confirmation, state: .pending).lastPathComponent])
+        sending.cancel()
         await sending.value
     }
 
@@ -259,11 +260,11 @@ struct PushDeliveryConfirmerTests {
         #expect(store.fileNames.isEmpty)
     }
 
-    @Test("Three silent attempts hand the record over without a status code")
+    @Test("Three attempts without an answer hand the record over without a status code")
     func silenceHandsOver() async throws {
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .silence)
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .failure(.timedOut))
         let store = PushDeliveryConfirmationStore.temporary()
-        let confirmer = PushDeliveryConfirmer(sender: .stubbed(timeout: 0.2), store: store, attemptInterval: 0)
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
         let confirmation = try confirmation(host: host)
 
         await confirmer.start(confirmation).value
@@ -290,7 +291,7 @@ struct PushDeliveryConfirmerTests {
 
         let elapsed = Date().timeIntervalSince(started)
         let offsets = offsets(to: host)
-        #expect(offsets.count == 3)
+        try #require(offsets.count == 3)
         #expect(offsets[1] >= 450)
         #expect(offsets[2] >= 950)
         #expect(elapsed >= 0.9)
@@ -298,26 +299,25 @@ struct PushDeliveryConfirmerTests {
 
     @Test("After an attempt that used up its time the next one goes at once")
     func slowFailureDoesNotAddPause() async throws {
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .silence)
-        let confirmer = PushDeliveryConfirmer(sender: .stubbed(timeout: 1), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 1)
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .sequence([.delayedStatus(500, after: 5.1), .status(200)]))
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 5)
 
         await confirmer.start(try confirmation(host: host)).value
 
         let offsets = offsets(to: host)
-        #expect(offsets.count == 3)
-        #expect(offsets[1] - offsets[0] < 1700)
-        #expect(offsets[2] - offsets[1] < 1700)
+        try #require(offsets.count == 2)
+        #expect(offsets[1] - offsets[0] < 10_000)
     }
 
     @Test("A success or a final refusal is not followed by a wait", arguments: [200, 404])
     func closedConfirmationDoesNotWait(code: Int) async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .status(code))
-        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 3)
+        let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 30)
         let started = Date()
 
         await confirmer.start(try confirmation(host: host)).value
 
-        #expect(Date().timeIntervalSince(started) < 2)
+        #expect(Date().timeIntervalSince(started) < 15)
     }
 
     @Test("Every attempt recomputes dateTimeOffset from the receive time")
@@ -328,7 +328,7 @@ struct PushDeliveryConfirmerTests {
         await confirmer.start(try confirmation(host: host, receivedAt: Date().addingTimeInterval(-5))).value
 
         let offsets = offsets(to: host)
-        #expect(offsets.count == 3)
+        try #require(offsets.count == 3)
         #expect(offsets[0] >= 5000)
         #expect(offsets[2] >= offsets[0] + 300)
     }

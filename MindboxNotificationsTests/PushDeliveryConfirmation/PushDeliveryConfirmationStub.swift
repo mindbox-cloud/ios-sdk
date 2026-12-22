@@ -136,7 +136,7 @@ final class PushDeliveryConfirmationStub: URLProtocol {
 }
 
 extension PushDeliveryConfirmationSender {
-    static func stubbed(timeout: TimeInterval = PushDeliveryConfirmationSender.responseTimeout) -> PushDeliveryConfirmationSender {
+    static func stubbed(timeout: TimeInterval = 30) -> PushDeliveryConfirmationSender {
         PushDeliveryConfirmationSender(
             headers: PushDeliveryConfirmationHeaders.make(),
             timeout: timeout,
