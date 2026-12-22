@@ -74,6 +74,47 @@ struct InappShowFailureSessionDedupTests {
         #expect(try await settledEventsCount(reaching: 1) == 1)
     }
 
+    @Test("A dynamic params loading failure is reported once per session, later passes stay silent")
+    func dynamicParamsLoadingFailureIsReportedOnce() async throws {
+        manager.addFailure(inappId: "inapp-1", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.sendFailures()
+        #expect(try await settledEventsCount(reaching: 1) == 1)
+
+        manager.addFailure(inappId: "inapp-1", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.sendFailures()
+
+        #expect(try await settledEventsCount(reaching: 2) == 1)
+    }
+
+    @Test("A dynamic params loading failure is reported again in a new session")
+    func dynamicParamsLoadingFailureIsReportedAgainInNewSession() async throws {
+        manager.addFailure(inappId: "inapp-1", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.sendFailures()
+        #expect(try await settledEventsCount(reaching: 1) == 1)
+
+        SessionTemporaryStorage.shared.erase()
+
+        manager.addFailure(inappId: "inapp-1", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.sendFailures()
+        #expect(try await settledEventsCount(reaching: 2) == 2)
+    }
+
+    @Test("A dynamic params loading failure of another in-app is still reported in a later pass")
+    func dynamicParamsLoadingFailureOfAnotherInappIsReported() async throws {
+        manager.addFailure(inappId: "inapp-1", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.sendFailures()
+        #expect(try await settledEventsCount(reaching: 1) == 1)
+
+        manager.addFailure(inappId: "inapp-1", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.addFailure(inappId: "inapp-2", reason: .dynamicParamsLoadingFailed, details: nil, tags: nil)
+        manager.sendFailures()
+
+        #expect(try await settledEventsCount(reaching: 2) == 2)
+        let last = try #require(repository.createdEvents.last)
+        #expect(last.body.contains("inapp-2"))
+        #expect(!last.body.contains("inapp-1"))
+    }
+
     @Test("A buffered presentation failure, the overlay's path, repeats freely")
     func bufferedPresentationFailureRepeats() async throws {
         manager.addFailure(inappId: "inapp-1", reason: .presentationFailed, details: nil, tags: nil)
