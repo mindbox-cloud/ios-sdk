@@ -16,6 +16,9 @@ public struct LoggerDBConfig {
     public let batchSize: Int
     public let writesPerTrimCheck: Int
     public let trimCooldownSec: TimeInterval
+    /// Background buffer cap; oldest messages are dropped first.
+    /// The effective limit is at least `batchSize`.
+    public let backgroundBufferLimit: Int
 
     public static let `default` = LoggerDBConfig(
         dbSizeLimitKB: 10_240,
@@ -24,6 +27,7 @@ public struct LoggerDBConfig {
         maxDeleteFraction: 0.50,
         batchSize: 15,
         writesPerTrimCheck: 5,
-        trimCooldownSec: 10
+        trimCooldownSec: 10,
+        backgroundBufferLimit: 100
     )
 }

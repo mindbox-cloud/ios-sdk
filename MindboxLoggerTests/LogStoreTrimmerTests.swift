@@ -36,7 +36,8 @@ struct LogStoreTrimmerTests {
             maxDeleteFraction: max,
             batchSize: 15,
             writesPerTrimCheck: 5,
-            trimCooldownSec: cooldown
+            trimCooldownSec: cooldown,
+            backgroundBufferLimit: 100
         )
     }
 
