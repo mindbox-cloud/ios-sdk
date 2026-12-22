@@ -72,6 +72,6 @@ struct MBLogStoreTests {
     }
 
     private func append(_ message: String, at date: Date) {
-        store.append(level: .debug, category: .general, message: message, date: date)
+        store.append(level: .debug, category: .general, message: message, date: date, consoleSubsystem: nil)
     }
 }

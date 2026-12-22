@@ -28,23 +28,6 @@ public enum LogLevel: Int, CaseIterable, Comparable, Equatable {
     case fault = 4
     case none = 5
 
-    var emoji: String {
-        switch self {
-        case .none:
-            return ""
-        case .debug:
-            return "[🪲]"
-        case .info:
-            return "[ℹ️]"
-        case .`default`:
-            return "[💡]"
-        case .error:
-            return "[‼️]"
-        case .fault:
-            return "[⚠️]"
-        }
-    }
-
     public static func < (lhs: LogLevel, rhs: LogLevel) -> Bool {
         lhs.rawValue < rhs.rawValue
     }

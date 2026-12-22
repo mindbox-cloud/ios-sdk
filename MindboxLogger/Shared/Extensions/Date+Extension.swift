@@ -9,20 +9,9 @@
 import Foundation
 
 public extension Date {
-    func toString() -> String {
-        return Date.dateFormatter.string(from: self as Date)
-    }
-
     func toFullString() -> String {
         return Date.fullFormatter.string(from: self as Date)
     }
-
-    static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "HH:mm:ss.SSSS"
-        return formatter
-    }()
 
     private static let fullFormatter: DateFormatter = {
         let formatter = DateFormatter()
