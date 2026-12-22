@@ -26,20 +26,15 @@ struct MBLogStoreTests {
     }
 
     @Test func deleteAllEmptiesTheStoreAndCompletesWithoutBlocking() throws {
-        let store = self.store
         append("Test message", at: Self.base)
         let storeBusy = DispatchSemaphore(value: 0)
-        isolated.queue.async { storeBusy.wait() }
-        let returned = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            try? store.deleteAll()
-            returned.signal()
-        }
-        let returnedWhileTheStoreWasBusy = returned.wait(timeout: .now() + 2) == .success
+        let deleteAllBlocked = Locked(wrappedValue: false)
+        isolated.queue.async { deleteAllBlocked.wrappedValue = storeBusy.wait(timeout: .now() + 30) == .timedOut }
+        try store.deleteAll()
         storeBusy.signal()
-        #expect(returnedWhileTheStoreWasBusy)
         #expect(try store.fetchPeriod(.distantPast, .distantFuture).isEmpty)
-        #expect(isolated.directory.files().isEmpty)
+        #expect(!deleteAllBlocked.wrappedValue)
+        #expect(try isolated.directory.files().isEmpty)
     }
 
     @Test func startupRemovesTheLegacyCoreDataLogFiles() throws {
@@ -64,11 +59,11 @@ struct MBLogStoreTests {
     }
 
     @Test(arguments: [(800_000, 3, false), (133, 2, true)])
-    func exportStartsWithTheCoveringLaunchLineKeepsTheLinesThatFitTheByteLimitAndSaysWhetherTheRestWasCut(byteLimit: Int, keptLines: Int, isTruncated: Bool) {
+    func exportStartsWithTheCoveringLaunchLineKeepsTheLinesThatFitTheByteLimitAndSaysWhetherTheRestWasCut(byteLimit: Int, keptLines: Int, isTruncated: Bool) throws {
         append("Test message 1", at: Self.base)
         append("Test message 2", at: Self.base.addingTimeInterval(10))
         append("Test message 3", at: Self.base.addingTimeInterval(20))
-        let export = store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(20), byteLimit: byteLimit)
+        let export = try store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(20), byteLimit: byteLimit)
         #expect(export.lines == Array([
             "2025-12-15T10:00:00.250Z | launch | sdk 2.18.0, app 1.0 (1), iOS 26.0.0, m",
             "2025-12-15T10:00:10.250Z | debug | general | Test message 2",
@@ -77,13 +72,39 @@ struct MBLogStoreTests {
         #expect(export.isTruncated == isTruncated)
     }
 
-    @Test func exportOfAWindowWithoutRecordsHasNoLines() {
+    @Test func exportOfAWindowWithoutRecordsHasNoLines() throws {
         append("Test message 1", at: Self.base)
         append("Test message 2", at: Self.base.addingTimeInterval(20))
-        let export = store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(10), byteLimit: 800_000)
+        let export = try store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(10), byteLimit: 800_000)
         #expect(export.lines.isEmpty)
         #expect(export.firstLogTime == Self.base)
         #expect(export.lastLogTime == Self.base.addingTimeInterval(20))
+    }
+
+    @Test func exportSaysHowManyLinesCouldNotBeWrittenAndWhy() throws {
+        try setFolderPermissions(0o500)
+        defer { try? setFolderPermissions(0o700) }
+        append("Test message 1", at: Self.base)
+        append("Test message 2", at: Self.base)
+        let export = try store.export(from: Self.base, to: Self.base, byteLimit: 800_000)
+        #expect(export.lines.isEmpty)
+        #expect(export.dropReport == "2025-12-15T10:00:00.250Z | error | loggerDatabase | dropped 2 lines: open NSCocoaErrorDomain 513 / NSPOSIXErrorDomain 13")
+    }
+
+    @Test func exportThatCannotReadTheFolderAlsoSaysWhyLinesWereNotWritten() throws {
+        try setFolderPermissions(0o300)
+        defer { try? setFolderPermissions(0o700) }
+        append("Test message 1", at: Self.base)
+        let folderCodes = "NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13"
+        #expect(throws: LogReadFailure(errorDescription: "list \(folderCodes), dropped 1 lines: open \(folderCodes)")) {
+            try store.export(from: Self.base, to: Self.base, byteLimit: 800_000)
+        }
+    }
+
+    private func setFolderPermissions(_ permissions: Int) throws {
+        let folder = isolated.directory.url.path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: folder)
     }
 
     private func append(_ message: String, at date: Date) {

@@ -7,27 +7,32 @@ struct LogWindow {
     let isTruncated: Bool
 }
 
+struct LogReadFailure: LocalizedError, Equatable {
+    let errorDescription: String?
+}
+
 struct LogFileReader {
     let directory: LogFileDirectory
+    var dropReport: LogRecord?
 
-    func window(from: Int64, to: Int64) -> LogWindow {
-        window(of: WindowScan(from: from, to: to, lines: AllLines()))
+    func window(from: Int64, to: Int64) throws -> LogWindow {
+        try window(of: WindowScan(from: from, to: to, lines: AllLines()))
     }
 
-    func window(from: Int64, to: Int64, byteLimit: Int) -> LogWindow {
-        window(of: WindowScan(from: from, to: to, lines: BudgetedLines(byteLimit: byteLimit)))
+    func window(from: Int64, to: Int64, byteLimit: Int) throws -> LogWindow {
+        try window(of: WindowScan(from: from, to: to, lines: BudgetedLines(byteLimit: byteLimit)))
     }
 
-    private func window<Lines>(of start: WindowScan<Lines>) -> LogWindow {
+    private func window<Lines>(of start: WindowScan<Lines>) throws -> LogWindow {
         var scan = start
-        forEachLine { scan.add($0) }
+        try forEachLine { scan.add($0) }
         return scan.window()
     }
 
-    private func forEachLine(_ visit: (ScannedLine) -> Void) {
+    private func forEachLine(_ visit: (ScannedLine) -> Void) throws {
         var index = 0
-        for file in directory.files() {
-            guard let content = try? Data(contentsOf: file.url) else {
+        for file in try attempt("list", directory.files) {
+            guard let content = try attempt("read \(file.url.lastPathComponent)", { try directory.contents(of: file) }) else {
                 continue
             }
             content.withUnsafeBytes { bytes in
@@ -41,6 +46,15 @@ struct LogFileReader {
                     start = end + 1
                 }
             }
+        }
+    }
+
+    private func attempt<Result>(_ step: String, _ work: () throws -> Result) throws -> Result {
+        do {
+            return try work()
+        } catch {
+            let reasons = ["\(step) \(error.codes)", dropReport?.message]
+            throw LogReadFailure(errorDescription: reasons.compactMap { $0 }.joined(separator: ", "))
         }
     }
 

@@ -26,11 +26,6 @@ final class LogFileStore {
         let overflowCount: Int
     }
 
-    private enum DropStage: String {
-        case open
-        case write
-    }
-
     private struct Pending {
         var records: [PendingRecord] = []
         var size = 0
@@ -106,7 +101,7 @@ final class LogFileStore {
     private var launchLineOwed = true
     private var separatorOwed = false
     private var droppedCount = 0
-    private var dropReason = ""
+    private var dropReasons: [String] = []
     private var nextOpenAttempt = Date.distantPast
 
     init(
@@ -155,12 +150,12 @@ final class LogFileStore {
         scheduleDrain { $0.deletedCount = $0.records.count }
     }
 
-    func read<T>(_ body: (LogFileReader) -> T) -> T {
-        queue.sync {
+    func read<T>(_ body: (LogFileReader) throws -> T) rethrows -> T {
+        try queue.sync {
             drain()
             let interval = signposter.beginInterval("log.read")
             defer { signposter.endInterval("log.read", interval) }
-            return body(LogFileReader(directory: directory))
+            return try body(LogFileReader(directory: directory, dropReport: dropReport()))
         }
     }
 
@@ -196,7 +191,7 @@ final class LogFileStore {
         }
         if taken.overflowCount > 0 {
             droppedCount += taken.overflowCount
-            dropReason = Self.backlogReason
+            addDropReason(Self.backlogReason)
         }
         let kept = taken.records.dropFirst(taken.deletedCount ?? 0)
         if !kept.isEmpty {
@@ -256,18 +251,24 @@ final class LogFileStore {
             chunk.data.append(LogLine.launch(time: launchTime, launch).encoded())
             chunk.launchLineEnd = chunk.data.count
         }
-        if droppedCount > 0 {
-            let report = LogRecord(
-                time: LogRecord.time(of: now()),
-                level: .error,
-                category: LogCategory.loggerDatabase.rawValue,
-                message: "dropped \(droppedCount) lines: \(dropReason)"
-            )
+        if let report = dropReport() {
             chunk.data.append(LogLine.record(report).encoded())
             chunk.reportEnd = chunk.data.count
         }
         chunk.recordsStart = chunk.data.count
         return chunk
+    }
+
+    private func dropReport() -> LogRecord? {
+        guard droppedCount > 0 else {
+            return nil
+        }
+        return LogRecord(
+            time: LogRecord.time(of: now()),
+            level: .error,
+            category: LogCategory.loggerDatabase.rawValue,
+            message: "dropped \(droppedCount) lines: \(dropReasons.joined(separator: ", "))"
+        )
     }
 
     private func commit(_ chunk: Chunk, records: ArraySlice<Data>, to file: OpenFile) {
@@ -277,13 +278,13 @@ final class LogFileStore {
             let landed = landedBytes(of: chunk, in: file)
             closeCurrent()
             dropUnlanded(chunk, records: records, landed: landed)
-            dropReason = Self.reason(error, stage: .write)
+            addDropReason("write \(error.codes)")
             separatorOwed = true
             return
         }
         separatorOwed = false
         launchLineOwed = false
-        droppedCount = 0
+        clearDropped()
         current?.size += chunk.data.count
         if let full = current, isFull(full.size) {
             rotate(full)
@@ -302,7 +303,7 @@ final class LogFileStore {
             launchLineOwed = false
         }
         if let end = chunk.reportEnd, Self.isLanded(lineEnd: end, landed: landed) {
-            droppedCount = 0
+            clearDropped()
         }
         var end = chunk.recordsStart
         var unlanded = records.count
@@ -330,6 +331,7 @@ final class LogFileStore {
         defer { signposter.endInterval("log.startup", interval) }
         do {
             try start()
+            nextOpenAttempt = .distantPast
         } catch {
             openFailed(error)
         }
@@ -416,8 +418,19 @@ final class LogFileStore {
     }
 
     private func openFailed(_ error: Error) {
-        dropReason = Self.reason(error, stage: .open)
+        addDropReason("open \(error.codes)")
         nextOpenAttempt = now().addingTimeInterval(Self.openRetryDelay)
+    }
+
+    private func addDropReason(_ reason: String) {
+        if !dropReasons.contains(reason) {
+            dropReasons.append(reason)
+        }
+    }
+
+    private func clearDropped() {
+        droppedCount = 0
+        dropReasons = []
     }
 
     private func isFull(_ size: Int) -> Bool {
@@ -428,13 +441,15 @@ final class LogFileStore {
         let contentEnd = lineEnd - 1
         return contentEnd <= landed
     }
+}
 
-    private static func reason(_ error: Error, stage: DropStage) -> String {
-        let error = error as NSError
-        var reason = "\(stage.rawValue) \(error.domain) \(error.code)"
+extension Error {
+    var codes: String {
+        let error = self as NSError
+        var codes = "\(error.domain) \(error.code)"
         if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
-            reason += " / \(underlying.domain) \(underlying.code)"
+            codes += " / \(underlying.domain) \(underlying.code)"
         }
-        return reason
+        return codes
     }
 }

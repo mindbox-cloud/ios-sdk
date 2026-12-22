@@ -15,9 +15,13 @@ struct LogFileDirectory {
         LogFileDirectory(url: FileManager.default.cachesURL.appendingPathComponent("Mindbox/Logs/v1", isDirectory: true))
     }
 
-    func files() -> [LogFile] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+    func files() throws -> [LogFile] {
+        let names = try ifExists { try FileManager.default.contentsOfDirectory(atPath: url.path) } ?? []
         return names.compactMap(file(named:)).sorted { $0.sequence < $1.sequence }
+    }
+
+    func contents(of file: LogFile) throws -> Data? {
+        try ifExists { try Data(contentsOf: file.url) }
     }
 
     func create(sequence: Int, now: Int64) throws -> LogFile {
@@ -50,6 +54,14 @@ struct LogFileDirectory {
             }
             try handle.seek(toOffset: end - 1)
             return try handle.read(upToCount: 1)?.first
+        }
+    }
+
+    private func ifExists<Result>(_ read: () throws -> Result) throws -> Result? {
+        do {
+            return try read()
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
         }
     }
 

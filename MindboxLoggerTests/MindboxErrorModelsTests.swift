@@ -104,6 +104,7 @@ struct MindboxErrorModelsTests {
         #expect(SDKLogsStatus.elderLog(date: "2025").value == "No data found. The elder log has date: 2025")
         #expect(SDKLogsStatus.latestLog(date: "2026").value == "No data found. The latest log has date: 2026")
         #expect(SDKLogsStatus.largeSize.value == "The requested log size is too large")
+        #expect(SDKLogsStatus.failed(reason: "list NSCocoaErrorDomain 257").value == "Failed to read logs: list NSCocoaErrorDomain 257")
     }
 
     @Test("SDKLogsStatus is Equatable on its associated values")
