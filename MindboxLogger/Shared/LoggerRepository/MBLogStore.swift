@@ -98,7 +98,7 @@ public final class MBLogStore {
     }
 
     private static func message(_ record: LogRecord) -> LogMessage {
-        LogMessage(timestamp: date(record.time), message: record.message)
+        LogMessage(timestamp: date(record.time), message: record.message, level: record.level, category: record.category)
     }
 
     private static func date(_ time: Int64) -> Date {
