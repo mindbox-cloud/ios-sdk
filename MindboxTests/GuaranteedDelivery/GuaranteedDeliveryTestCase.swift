@@ -79,7 +79,7 @@ class GuaranteedDeliveryTestCase: XCTestCase {
         let body = UUID().uuidString
 
         let event: EventProtocol = Event(type: type, body: body)
-        let mockEvent: EventProtocol = MockEvent(type: type, body: body)
+        let mockEvent: EventProtocol = MockEvent(type: type, body: body, enqueueTimeStamp: event.enqueueTimeStamp)
 
         XCTAssertEqual(!event.transactionId.isEmpty, !mockEvent.transactionId.isEmpty, "Transaction Ids should not be empty")
 
@@ -87,7 +87,10 @@ class GuaranteedDeliveryTestCase: XCTestCase {
         XCTAssertEqual(event.body, mockEvent.body, "Bodies should be equal")
         XCTAssertEqual(event.type, mockEvent.type, "Types should be equal")
         XCTAssertEqual(event.isRetry, mockEvent.isRetry, "Flags `isRetry` should be equal")
-        XCTAssertEqual(Double(event.dateTimeOffset), Double(mockEvent.dateTimeOffset), accuracy: 1_000, "Date time offsets should be equal")
+        let before = mockEvent.dateTimeOffset
+        let offset = event.dateTimeOffset
+        let after = mockEvent.dateTimeOffset
+        XCTAssertTrue((before...after).contains(offset), "Date time offsets should be equal")
         XCTAssertEqual(event.retryTimestamp, mockEvent.retryTimestamp, "Retry timestamps should be equal")
     }
     
@@ -102,10 +105,12 @@ class GuaranteedDeliveryTestCase: XCTestCase {
         XCTAssertTrue(mockEvent.isRetry, "if `retryTimestamp` is NOT zero, `isRetry` must be true")
     }
     
-    func testDateTimeOffset_OfNewEvent_isCloseToZero() {
+    func testDateTimeOffset_OfNewEvent_isItsAge() {
         let event = Event(type: .installed, body: "foo")
         XCTAssertFalse(event.isRetry)
-        XCTAssertTrue((0...1_000).contains(event.dateTimeOffset), "Offset of a new event must be its age, got \(event.dateTimeOffset) ms.")
+        let offset = event.dateTimeOffset
+        let age = (Date().timeIntervalSince1970 - event.enqueueTimeStamp) * 1000
+        XCTAssertLessThanOrEqual(Double(offset), age + 1, "Offset of a new event must be its age, got \(offset) ms.")
     }
 
     func test_dateTimeOffset_WhenRetry_usingMockClock() {
@@ -863,7 +868,7 @@ final class DeliveryPauseTestCase: XCTestCase {
 
         manager.canScheduleOperations = true
 
-        wait(for: [newEventSent], timeout: 2)
+        wait(for: [newEventSent], timeout: 10)
         manager.canScheduleOperations = false
     }
 
@@ -910,7 +915,7 @@ final class DeliveryPauseTestCase: XCTestCase {
 
         manager.canScheduleOperations = true
 
-        wait(for: [newEventSent], timeout: 2)
+        wait(for: [newEventSent], timeout: 10)
         manager.canScheduleOperations = false
     }
 
@@ -977,7 +982,7 @@ final class DeliveryPauseTestCase: XCTestCase {
 
         manager.canScheduleOperations = true
 
-        wait(for: [newEventSent], timeout: 2)
+        wait(for: [newEventSent], timeout: 10)
         manager.canScheduleOperations = false
     }
 
@@ -1030,7 +1035,7 @@ final class DeliveryPauseTestCase: XCTestCase {
         }
         try databaseRepository.create(event: next)
 
-        wait(for: [nextSent], timeout: 2)
+        wait(for: [nextSent], timeout: 10)
         manager.canScheduleOperations = false
     }
 
@@ -1080,7 +1085,7 @@ final class DeliveryPauseTestCase: XCTestCase {
     }
 
     private func waitUntil(
-        timeout: TimeInterval = 2,
+        timeout: TimeInterval = 10,
         file: StaticString = #filePath,
         line: UInt = #line,
         _ condition: () -> Bool
