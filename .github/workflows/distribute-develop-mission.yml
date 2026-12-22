@@ -1,22 +1,23 @@
-name: Distribute PushOk (Develop / Mission PR Merge)
+name: Distribute PushOk (Develop / Mission push)
 
+# A merged stack lands as one push but closes every PR in it, so a pull_request
+# trigger would build the same branch tip once per PR.
 on:
-  pull_request:
+  push:
     branches:
       - develop
       - mission/*
-    types:
-      - closed
 
 permissions:
   contents: read
 
 jobs:
   call-reusable:
-    if: ${{ github.event.pull_request.merged == true }}
+    # Creating a mission branch is a push too, with nothing new to distribute.
+    if: ${{ !github.event.created }}
     uses: ./.github/workflows/distribute-reusable.yml
     with:
-      branch: ${{ github.base_ref }}
+      branch: ${{ github.ref_name }}
     secrets:
       GITLAB_TRIGGER_TOKEN: ${{ secrets.GITLAB_TRIGGER_TOKEN }}
       GITLAB_HOST: ${{ secrets.GITLAB_HOST }}
