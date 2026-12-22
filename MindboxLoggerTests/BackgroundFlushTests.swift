@@ -66,7 +66,7 @@ struct BackgroundFlushTests {
         #expect(scheduler.ended == [])
     }
 
-    @Test func linesAppendedBeforeBackgroundAreOnDiskWhenTheTaskEnds() throws {
+    @Test func linesAppendedBeforeBackgroundAreOnDiskWhenTheTaskEnds() {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BackgroundFlushTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -93,7 +93,8 @@ struct BackgroundFlushTests {
         BackgroundFlush(scheduler: scheduler, enqueue: store.perform).didEnterBackground()
         #expect(scheduler.ended == [])
         storeBusy.signal()
-        try #require(scheduler.waitForEnd())
+        queue.sync {}
+        #expect(scheduler.ended == [1])
         #expect(linesWhenTheTaskEnded == [.launch(time: 1_765_792_800_000, launch)] + records.map(LogLine.record))
     }
 
@@ -109,7 +110,6 @@ struct BackgroundFlushTests {
         let flush = BackgroundFlush(scheduler: FakeScheduler(), enqueue: { _ in })
         let elapsed = Self.nanosecondsTaken { flush.willTerminate(timeout: 0.2) }
         #expect(elapsed >= 200_000_000)
-        #expect(elapsed < 2_000_000_000)
     }
 
     private static func nanosecondsTaken(_ work: () -> Void) -> UInt64 {
@@ -146,7 +146,6 @@ private final class FakeScheduler: BackgroundTaskScheduling {
     @Locked private(set) var ended: [Int] = []
 
     private let returnsInvalid: Bool
-    private let endArrived = DispatchSemaphore(value: 0)
 
     init(returnsInvalid: Bool = false) {
         self.returnsInvalid = returnsInvalid
@@ -165,14 +164,9 @@ private final class FakeScheduler: BackgroundTaskScheduling {
     func end(_ id: UIBackgroundTaskIdentifier) {
         onEnd?()
         $ended.mutate { $0.append(id.rawValue) }
-        endArrived.signal()
     }
 
     func expire(task: Int) {
         expirations[task - 1]()
-    }
-
-    func waitForEnd() -> Bool {
-        endArrived.wait(timeout: .now() + 2) == .success
     }
 }

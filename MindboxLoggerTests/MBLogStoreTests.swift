@@ -26,19 +26,14 @@ struct MBLogStoreTests {
     }
 
     @Test func deleteAllEmptiesTheStoreAndCompletesWithoutBlocking() throws {
-        let store = self.store
         append("Test message", at: Self.base)
         let storeBusy = DispatchSemaphore(value: 0)
-        isolated.queue.async { storeBusy.wait() }
-        let returned = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            try? store.deleteAll()
-            returned.signal()
-        }
-        let returnedWhileTheStoreWasBusy = returned.wait(timeout: .now() + 2) == .success
+        let deleteAllBlocked = Locked(wrappedValue: false)
+        isolated.queue.async { deleteAllBlocked.wrappedValue = storeBusy.wait(timeout: .now() + 30) == .timedOut }
+        try store.deleteAll()
         storeBusy.signal()
-        #expect(returnedWhileTheStoreWasBusy)
         #expect(try store.fetchPeriod(.distantPast, .distantFuture).isEmpty)
+        #expect(!deleteAllBlocked.wrappedValue)
         #expect(try isolated.directory.files().isEmpty)
     }
 
