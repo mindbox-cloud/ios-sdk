@@ -13,7 +13,5 @@ extension Tag {
     @Tag static var loggingAPI: Self
     @Tag static var errorHandling: Self
     @Tag static var storage: Self
-    @Tag static var storageState: Self
-    @Tag static var trimming: Self
     @Tag static var concurrency: Self
 }
