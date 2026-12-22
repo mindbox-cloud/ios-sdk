@@ -19,7 +19,7 @@ struct PushDeliveryConfirmationRedirectTests {
     @Test("A redirect to http is not followed, the 3xx is the answer and the http host gets no request")
     func httpTargetIsNotFollowed() async throws {
         let target = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "http://\(target)/delivered?id=42"))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .refusedRedirect(to: "http://\(target)/delivered?id=42"))
 
         let statusCode = await PushDeliveryConfirmationSender.stubbed().send(try confirmation(host: host))
 
@@ -31,7 +31,7 @@ struct PushDeliveryConfirmationRedirectTests {
     @Test("A redirect to http through the confirmer deletes the record after one attempt")
     func httpTargetDeletesRecord() async throws {
         let target = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "http://\(target)/delivered?id=42"))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .refusedRedirect(to: "http://\(target)/delivered?id=42"))
         let store = PushDeliveryConfirmationStore.temporary()
         let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: store, attemptInterval: 0)
 
@@ -47,7 +47,7 @@ struct PushDeliveryConfirmationRedirectTests {
     ])
     func unsuitableTargetIsNotFollowed(location: String) async throws {
         let target = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: location.replacingOccurrences(of: "%@", with: target), status: 301))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .refusedRedirect(to: location.replacingOccurrences(of: "%@", with: target), status: 301))
 
         let statusCode = await PushDeliveryConfirmationSender.stubbed().send(try confirmation(host: host))
 
@@ -58,7 +58,7 @@ struct PushDeliveryConfirmationRedirectTests {
     @Test("A chain https, https, http follows the first hop and answers with the second hop")
     func chainEndingInHttp() async throws {
         let insecure = PushDeliveryConfirmationStub.makeHost(answering: .status(200))
-        let second = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "http://\(insecure)/delivered", status: 303))
+        let second = PushDeliveryConfirmationStub.makeHost(answering: .refusedRedirect(to: "http://\(insecure)/delivered", status: 303))
         let host = PushDeliveryConfirmationStub.makeHost(answering: .redirect(to: "https://\(second)/delivered"))
 
         let statusCode = await PushDeliveryConfirmationSender.stubbed().send(try confirmation(host: host))

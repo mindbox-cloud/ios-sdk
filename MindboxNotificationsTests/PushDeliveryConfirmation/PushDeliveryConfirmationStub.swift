@@ -14,6 +14,7 @@ final class PushDeliveryConfirmationStub: URLProtocol {
         case status(Int)
         case delayedStatus(Int, after: TimeInterval)
         case redirect(to: String, status: Int = 302, after: TimeInterval = 0)
+        case refusedRedirect(to: String, status: Int = 302)
         case failure(URLError.Code)
         case silence
         case sequence([Answer])
@@ -83,6 +84,9 @@ final class PushDeliveryConfirmationStub: URLProtocol {
             onLoadingThread(after: delay) { [weak self] in
                 self?.redirect(original, to: location, status: status)
             }
+        case .refusedRedirect(let location, let status):
+            redirect(request, to: location, status: status)
+            respond(url: url, code: status, headers: ["Location": location])
         case .failure(let code):
             client?.urlProtocol(self, didFailWithError: URLError(code))
         case .silence, .sequence, .none:
@@ -120,8 +124,6 @@ final class PushDeliveryConfirmationStub: URLProtocol {
             redirected.httpBody = Self.body(of: original)
         }
         client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocolDidFinishLoading(self)
     }
 
     private func respond(url: URL, code: Int, headers: [String: String]?) {
