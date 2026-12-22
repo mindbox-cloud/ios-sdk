@@ -30,6 +30,7 @@ class InappMapper: InappMapperProtocol {
     private let inappFilterService: InappFilterProtocol
     private let dataFacade: InAppConfigurationDataFacadeProtocol
     private let formBuilder: InappFormBuilder
+    private let dynamicParamsPreloader: DynamicParamsPreloader
 
     @Locked private var shownInappIDWithHashValue: [String: Int] = [:]
 
@@ -38,11 +39,15 @@ class InappMapper: InappMapperProtocol {
 
     init(targetingChecker: InAppTargetingCheckerProtocol,
          inappFilterService: InappFilterProtocol,
-         dataFacade: InAppConfigurationDataFacadeProtocol) {
+         dataFacade: InAppConfigurationDataFacadeProtocol,
+         dynamicParamsPreloader: DynamicParamsPreloader = DynamicParamsPreloader()) {
         self.targetingChecker = targetingChecker
         self.inappFilterService = inappFilterService
         self.dataFacade = dataFacade
-        self.formBuilder = InappFormBuilder(dataFacade: dataFacade, imageFailures: .bufferedForThePass)
+        self.dynamicParamsPreloader = dynamicParamsPreloader
+        self.formBuilder = InappFormBuilder(dataFacade: dataFacade,
+                                            imageFailures: .bufferedForThePass,
+                                            dynamicParamsPreloader: dynamicParamsPreloader)
     }
 
     // MARK: - Entry points
@@ -77,18 +82,14 @@ class InappMapper: InappMapperProtocol {
             self.withTargeting(trigger) { release in
                 self.evaluate(self.placeQuery(place, candidates), event: trigger) { verdict, cutByFetchFailure in
                     self.evaluate(self.placeTargetingQuery(place, candidates), event: trigger) { targeted in
-                        let winner = self.firstWithoutDynamicParams(in: verdict, at: place)
-                        self.vouch(targeted, winner: winner, at: place)
                         release()
 
-                        guard let winner else {
-                            finish(false)
-                            completion(cutByFetchFailure ? .targetingUnavailable : .decided(nil))
-                            return
+                        DispatchQueue.global().async {
+                            let outcome = self.pickForPlace(from: verdict, at: place)
+                            self.vouch(targeted, winner: outcome.winner, at: place)
+                            finish(outcome.winner != nil)
+                            completion(self.selection(for: outcome, cutByFetchFailure: cutByFetchFailure))
                         }
-
-                        finish(true)
-                        completion(.decided(winner))
                     }
                 }
             }
@@ -359,14 +360,54 @@ class InappMapper: InappMapperProtocol {
         return true
     }
 
-    private func firstWithoutDynamicParams(in verdict: [InAppTransitionData], at place: String) -> InAppTransitionData? {
-        for inapp in verdict {
-            guard inapp.content.dynamicParamsLoadingStrategy != nil else { return inapp }
+    private struct PlacePick {
+        var winner: InAppTransitionData?
+        var loaded: [String: JSONValue] = [:]
+        var firstFailure: EmbeddedPlaceSelection?
+    }
 
-            Logger.common(message: "[InappMapper] Place '\(place)': in-app \(inapp.inAppId) loads dynamic params, which is not supported yet, skipping it",
-                          level: .info, category: .inAppMessages)
+    private func pickForPlace(from verdict: [InAppTransitionData], at place: String) -> PlacePick {
+        var pick = PlacePick()
+
+        for inapp in verdict {
+            guard let strategy = inapp.content.dynamicParamsLoadingStrategy else {
+                pick.winner = inapp
+                break
+            }
+            guard let byUrl = strategy.byUrl else {
+                Logger.common(message: "[InappMapper] Place '\(place)': in-app \(inapp.inAppId) loads dynamic params, which is not supported yet, skipping it",
+                              level: .info, category: .inAppMessages)
+                continue
+            }
+
+            switch dynamicParamsPreloader.load(byUrl) {
+            case .success(let loaded):
+                Logger.common(message: "[InappMapper] Place '\(place)': in-app \(inapp.inAppId) won with \(loaded.count) dynamic param(s)",
+                              level: .debug, category: .inAppMessages)
+                pick.winner = inapp
+                pick.loaded = loaded
+            case .failure(let failure):
+                Logger.common(message: "[InappMapper] Place '\(place)': dynamic params of in-app \(inapp.inAppId) failed, taking the next candidate. \(failure.details)",
+                              level: .info, category: .inAppMessages)
+                if pick.firstFailure == nil {
+                    pick.firstFailure = .dynamicParamsFailed(inAppId: inapp.inAppId, tags: inapp.tags, details: failure.details)
+                }
+                continue
+            }
+            break
         }
-        return nil
+
+        return pick
+    }
+
+    private func selection(for pick: PlacePick, cutByFetchFailure: Bool) -> EmbeddedPlaceSelection {
+        if let winner = pick.winner {
+            return .decided(winner, loaded: pick.loaded)
+        }
+        if cutByFetchFailure {
+            return .targetingUnavailable
+        }
+        return pick.firstFailure ?? .decided(nil)
     }
 
     private func vouchCatchUp(_ suitable: [InAppTransitionData], event: ApplicationEvent?) {

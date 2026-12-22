@@ -568,6 +568,7 @@ final class TransparentViewJSBridgeTests {
 // MARK: - Spies
 
 private final class WebViewFacadeSpy: InappWebViewFacadeProtocol {
+    var logsParamsLengthOnly = false
     private(set) var sentMessages: [BridgeMessage] = []
     private(set) var evaluateJavaScriptCalls = 0
     private(set) var cacheBypassRetries = 0

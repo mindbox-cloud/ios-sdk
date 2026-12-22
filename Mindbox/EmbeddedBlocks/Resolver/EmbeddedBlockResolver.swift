@@ -89,8 +89,15 @@ final class EmbeddedBlockResolver: EmbeddedBlockResolving {
 
     static func resolution(from selection: EmbeddedPlaceSelection, place: String) -> EmbeddedBlockResolution {
         switch selection {
-        case .decided(let inapp):
-            return resolution(from: inapp, place: place)
+        case .decided(let inapp, let loaded):
+            return resolution(from: inapp, loaded: loaded, place: place)
+        case .dynamicParamsFailed(let inAppId, let tags, let details):
+            Logger.common(message: "[EmbeddedBlock] Place '\(place)': dynamic params failed, failing the block",
+                          level: .error, category: .embeddedBlocks)
+            return .failure(EmbeddedBlockResolutionFailure(inAppId: inAppId,
+                                                           tags: tags,
+                                                           reason: .dynamicParamsLoadingFailed,
+                                                           details: details))
         case .configUnavailable:
             return .configUnavailable
         case .targetingUnavailable:
@@ -100,7 +107,9 @@ final class EmbeddedBlockResolver: EmbeddedBlockResolving {
         }
     }
 
-    static func resolution(from inapp: InAppTransitionData?, place: String) -> EmbeddedBlockResolution {
+    static func resolution(from inapp: InAppTransitionData?,
+                           loaded: [String: JSONValue] = [:],
+                           place: String) -> EmbeddedBlockResolution {
         guard let inapp = inapp else {
             Logger.common(message: "[EmbeddedBlock] Nothing to show at place '\(place)'", category: .embeddedBlocks)
             return .empty
@@ -123,8 +132,9 @@ final class EmbeddedBlockResolver: EmbeddedBlockResolving {
                                                 frequency: inapp.frequency,
                                                 isPriority: inapp.isPriority,
                                                 tags: inapp.tags,
-                                                params: layer.params,
-                                                delayTime: inapp.delayTime))
+                                                params: layer.params.merging(loaded) { _, file in file },
+                                                delayTime: inapp.delayTime,
+                                                logsParamsLengthOnly: inapp.content.dynamicParamsLoadingStrategy?.byUrl != nil))
     }
 
     private static func broken(_ inapp: InAppTransitionData, _ details: String) -> EmbeddedBlockResolution {

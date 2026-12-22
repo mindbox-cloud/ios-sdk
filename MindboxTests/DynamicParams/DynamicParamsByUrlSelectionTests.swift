@@ -96,15 +96,4 @@ struct DynamicParamsByUrlSelectionTests {
 
         #expect(ids == [Id.byUrl])
     }
-
-    @Test("A place skips an embedded block with a by-url strategy")
-    func embeddedBlockSkipsByUrl() async throws {
-        let config = try candidates([Self.inapp(id: Id.byUrl, strategy: Self.byUrlStrategy, embeddedAt: Id.place)])
-
-        let result: EmbeddedPlaceSelection = await withCheckedContinuation { continuation in
-            mapper.selectInappForPlace(Id.place, trigger: nil, config) { continuation.resume(returning: $0) }
-        }
-
-        #expect(result == .decided(nil))
-    }
 }

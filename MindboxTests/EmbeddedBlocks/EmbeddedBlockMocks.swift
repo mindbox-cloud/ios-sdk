@@ -309,6 +309,7 @@ private final class EmbeddedBlockPageMockHost: WebBridgeHost, WebBridgeContentHo
 }
 
 final class SharedWebLayerMock: InappWebViewFacadeProtocol {
+    var logsParamsLengthOnly = false
 
     let webView = WKWebView()
 

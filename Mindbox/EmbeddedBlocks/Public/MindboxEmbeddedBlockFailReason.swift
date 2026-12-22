@@ -33,11 +33,10 @@ extension MindboxEmbeddedBlockFailReason {
 
     init(_ reason: InAppShowFailureReason) {
         switch reason {
-        case .waitBudgetExceeded, .webviewLoadFailed:
+        case .waitBudgetExceeded, .webviewLoadFailed, .dynamicParamsLoadingFailed:
             self = .networkError
         case .presentationFailed,
              .webviewPresentationFailed,
-             .dynamicParamsLoadingFailed,
              .unknownError,
              .customerSegmentRequestFailed,
              .geoRequestFailed,

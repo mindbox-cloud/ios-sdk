@@ -651,6 +651,24 @@ struct EmbeddedBlockWebViewProviderTests {
         #expect(bed.pageFactory.pages.first?.cancelCount == 1)
     }
 
+    @Test("Failed dynamic params fail the block as networkError and the failure is reported exactly once")
+    func failedDynamicParamsReportOnce() {
+        let failure = EmbeddedBlockResolutionFailure(inAppId: "by-url-inapp", tags: ["k": "v"],
+                                                     reason: .dynamicParamsLoadingFailed, details: "file is not a JSON object")
+        let bed = EmbeddedBlockTestBed(resolution: .failure(failure))
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+
+        bed.provider.start()
+
+        #expect(states == [.loading, .failed(.networkError)])
+        #expect(bed.pageFactory.pages.isEmpty)
+        #expect(bed.failureReporter.reasons == [.dynamicParamsLoadingFailed])
+        #expect(bed.failureReporter.reported.first?.inAppId == "by-url-inapp")
+        #expect(bed.failureReporter.reported.first?.tags == ["k": "v"])
+        #expect(bed.failureReporter.unansweredWaits.isEmpty)
+    }
+
     @Test("An unavailable config fails the block as networkError and reports the unanswered wait")
     func unavailableConfigFailsAsNetworkError() {
         let bed = EmbeddedBlockTestBed(resolution: .configUnavailable)
@@ -740,6 +758,48 @@ struct EmbeddedBlockWebViewProviderTests {
 
         #expect(bed.page?.initDataPushes == [fresh.params])
         #expect(bed.pageFactory.pages.count == 1)
+    }
+
+    @Test("A by-url block that gets new file values is told the new params and its page is not rebuilt")
+    func newFileValuesAreSentToTheSamePage() {
+        func content(_ params: [String: JSONValue]) -> EmbeddedBlockWebContent {
+            EmbeddedBlockWebContent(inAppId: EmbeddedBlockWebContent.stub.inAppId,
+                                    baseUrl: EmbeddedBlockWebContent.stub.baseUrl,
+                                    contentUrl: EmbeddedBlockWebContent.stub.contentUrl,
+                                    frequency: EmbeddedBlockWebContent.stub.frequency,
+                                    tags: EmbeddedBlockWebContent.stub.tags,
+                                    params: params,
+                                    logsParamsLengthOnly: true)
+        }
+        let first = content(["html": .string("<b>old</b>")])
+        let second = content(["html": .string("<b>new</b>")])
+        let bed = EmbeddedBlockTestBed(resolution: .content(first))
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        bed.resolver.resolution = .content(second)
+        bed.announceNewConfig()
+
+        #expect(bed.page?.initDataPushes == [second.params])
+        #expect(bed.pageFactory.pages.count == 1)
+    }
+
+    @Test("A config that flips only the length-only log flag builds a new page")
+    func logFlagChangeRebuildsThePage() {
+        let bed = EmbeddedBlockTestBed()
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        bed.resolver.resolution = .content(EmbeddedBlockWebContent(inAppId: EmbeddedBlockWebContent.stub.inAppId,
+                                                                   baseUrl: EmbeddedBlockWebContent.stub.baseUrl,
+                                                                   contentUrl: EmbeddedBlockWebContent.stub.contentUrl,
+                                                                   frequency: EmbeddedBlockWebContent.stub.frequency,
+                                                                   tags: EmbeddedBlockWebContent.stub.tags,
+                                                                   params: EmbeddedBlockWebContent.stub.params,
+                                                                   logsParamsLengthOnly: true))
+        bed.announceNewConfig()
+
+        #expect(bed.pageFactory.pages.count == 2)
     }
 
     @Test("A config that changed only the frequency or tags leaves the page alone")

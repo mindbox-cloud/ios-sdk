@@ -31,7 +31,7 @@ final class DynamicParamsReadyLogTests {
                                    actionRegistry: WebBridgeActionRegistry(handlers: []),
                                    noCacheRetryPolicy: WebViewNoCacheRetryPolicy { true })
         view.facade = facade
-        view.logsReadyPayloadLengthOnly = logsLengthOnly
+        view.logsParamsLengthOnly = logsLengthOnly
         retained = view
         return view
     }
@@ -65,7 +65,8 @@ final class DynamicParamsReadyLogTests {
     }
 }
 
-private final class ReadyLogFacadeSpy: InappWebViewFacadeProtocol {
+final class ReadyLogFacadeSpy: InappWebViewFacadeProtocol {
+    var logsParamsLengthOnly = false
     private(set) var sent: [BridgeMessage] = []
 
     func makeView() -> UIView { UIView() }

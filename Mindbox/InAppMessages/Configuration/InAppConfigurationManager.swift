@@ -16,14 +16,16 @@ protocol InAppConfigurationDelegate: AnyObject {
 
 enum EmbeddedPlaceSelection: Equatable {
 
-    case decided(InAppTransitionData?)
+    case decided(InAppTransitionData?, loaded: [String: JSONValue] = [:])
+
+    case dynamicParamsFailed(inAppId: String, tags: [String: String]?, details: String)
 
     case configUnavailable
 
     case targetingUnavailable
 
     var inapp: InAppTransitionData? {
-        if case .decided(let inapp) = self { return inapp }
+        if case .decided(let inapp, _) = self { return inapp }
         return nil
     }
 }
