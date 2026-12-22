@@ -51,6 +51,7 @@ let package = Package(
         ),
         .target(
             name: "MindboxLogger",
+            dependencies: ["SDKVersionProvider"],
             path: "MindboxLogger"
         )
     ]
