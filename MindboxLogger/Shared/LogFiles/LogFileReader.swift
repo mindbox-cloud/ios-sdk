@@ -18,24 +18,10 @@ struct LogFileReader {
         window(of: WindowScan(from: from, to: to, lines: BudgetedLines(byteLimit: byteLimit)))
     }
 
-    func first() -> LogRecord? {
-        recordBounds().first?.record()
-    }
-
-    func last() -> LogRecord? {
-        recordBounds().last?.record()
-    }
-
     private func window<Lines>(of start: WindowScan<Lines>) -> LogWindow {
         var scan = start
         forEachLine { scan.add($0) }
         return scan.window()
-    }
-
-    private func recordBounds() -> RecordBounds {
-        var bounds = RecordBounds()
-        forEachLine { bounds.add($0) }
-        return bounds
     }
 
     private func forEachLine(_ visit: (ScannedLine) -> Void) {
@@ -105,32 +91,8 @@ private struct ScannedLine {
         source.withUnsafeBytes { LogLine.decode(UnsafeRawBufferPointer(rebasing: $0[range])) }
     }
 
-    func record() -> LogRecord? {
-        guard case let .record(record)? = decoded() else {
-            return nil
-        }
-        return record
-    }
-
     var key: LineKey {
         LineKey(time: time, index: index)
-    }
-}
-
-private struct RecordBounds {
-    private(set) var first: ScannedLine?
-    private(set) var last: ScannedLine?
-
-    mutating func add(_ line: ScannedLine) {
-        guard line.kind == .record else {
-            return
-        }
-        if first.map({ line.key < $0.key }) ?? true {
-            first = line
-        }
-        if last.map({ line.key > $0.key }) ?? true {
-            last = line
-        }
     }
 }
 

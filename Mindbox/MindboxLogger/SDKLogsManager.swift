@@ -6,6 +6,8 @@
 //
 
 import Foundation
+import os
+@_spi(Internal)
 import MindboxLogger
 
 protocol SDKLogsManagerProtocol {
@@ -20,6 +22,7 @@ class SDKLogsManager: SDKLogsManagerProtocol {
 
     private let persistenceStorage: PersistenceStorage
     private let eventRepository: EventRepository
+    private let signposter = OSSignposter(logHandle: OSLog(subsystem: "cloud.Mindbox", category: .dynamicTracing))
 
     init(persistenceStorage: PersistenceStorage,
          eventRepository: EventRepository) {
@@ -51,74 +54,41 @@ class SDKLogsManager: SDKLogsManagerProtocol {
                 continue
             }
 
-            do {
-                let body = try getBody(from: from, to: to, requestID: log.requestId)
-                let event = Event(type: .sdkLogs, body: BodyEncoder(encodable: body).body)
-                Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId), period \(log.from) – \(log.to), status: \(body.status), lines: \(body.content.count)", level: .info, category: .general)
-                eventRepository.send(event: event) { result in
-                    if case let .failure(error) = result {
-                        Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId) failed: \(error.localizedDescription)", level: .error, category: .general)
-                    }
+            let body = getBody(from: from, to: to, requestID: log.requestId)
+            let event = Event(type: .sdkLogs, body: BodyEncoder(encodable: body).body)
+            Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId), period \(log.from) – \(log.to), status: \(body.status), lines: \(body.content.count)", level: .info, category: .general)
+            eventRepository.send(event: event) { result in
+                if case let .failure(error) = result {
+                    Logger.common(message: "[SDKLogs] Sending logs for request \(log.requestId) failed: \(error.localizedDescription)", level: .error, category: .general)
                 }
-            } catch {
-                Logger.common(message: "[SDKLogs] Failed to build logs body for request \(log.requestId): \(error.localizedDescription)", level: .error, category: .general)
             }
         }
 
         self.persistenceStorage.handledlogRequestIds = handledLogsRequestIds
     }
 
-    func getBody(from: Date, to: Date, requestID: String) throws -> SDKLogsRequest {
-        let firstLog = try MBLogStore.shared.getFirstLog()
-        let lastLog = try MBLogStore.shared.getLastLog()
-        let fetchedLogs = try MBLogStore.shared.fetchPeriod(from, to)
-        let status = getStatus(firstLog: firstLog,
-                               lastLog: lastLog,
-                               logs: fetchedLogs,
-                               from: from,
-                               to: to)
-        let actualLogs = actualLogs(allLogs: fetchedLogs)
+    func getBody(from: Date, to: Date, requestID: String) -> SDKLogsRequest {
+        let interval = signposter.beginInterval("log.export")
+        defer { signposter.endInterval("log.export", interval) }
+        let export = MBLogStore.shared.export(from: from, to: to, byteLimit: Constants.logsSizeLimit)
+        let status = getStatus(export, from: from, to: to)
 
         return SDKLogsRequest(status: status.value,
-                                  requestId: requestID,
-                                  content: actualLogs)
+                              requestId: requestID,
+                              content: export.lines)
     }
 
-    func getStatus(firstLog: LogMessage?, lastLog: LogMessage?, logs: [LogMessage], from: Date, to: Date) -> SDKLogsStatus {
-        if let firstLog = firstLog, firstLog.timestamp > to {
-            return .elderLog(date: firstLog.timestamp.toString(withFormat: .utc))
-        } else if let lastLog = lastLog, lastLog.timestamp < from {
-            return .latestLog(date: lastLog.timestamp.toString(withFormat: .utc))
-        } else if getLogsSize(logs) > Constants.logsSizeLimit {
+    func getStatus(_ export: LogExport, from: Date, to: Date) -> SDKLogsStatus {
+        if let first = export.firstLogTime, first > to {
+            return .elderLog(date: first.toString(withFormat: .utc))
+        } else if let last = export.lastLogTime, last < from {
+            return .latestLog(date: last.toString(withFormat: .utc))
+        } else if export.isTruncated {
             return .largeSize
-        } else if logs.isEmpty {
+        } else if export.lines.isEmpty {
             return .noData
         }
 
         return .ok
-    }
-
-    private func getLogsSize(_ logs: [LogMessage]) -> Int {
-        return logs.reduce(0) { $0 + $1.description.utf8.count }
-    }
-
-    func actualLogs(allLogs: [LogMessage]) -> [String] {
-        var logs = allLogs
-        var totalSize = getLogsSize(logs)
-
-        while totalSize > Constants.logsSizeLimit {
-            for index in (0..<logs.count).reversed() {
-                let logMessage = logs[index]
-                let size = logMessage.description.utf8.count
-                logs.remove(at: index)
-                totalSize -= size
-                if totalSize <= Constants.logsSizeLimit {
-                    break
-                }
-            }
-        }
-
-        let logsDescriptionArray = logs.map({ $0.description })
-        return logsDescriptionArray
     }
 }
