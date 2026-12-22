@@ -57,11 +57,6 @@ final class AppDelegate: MindboxAppDelegate {
     ) {
         // https://developers.mindbox.ru/docs/ios-sdk-methods
         print("Is mindbox notification: \(Mindbox.shared.isMindboxPush(userInfo: response.notification.request.content.userInfo))")
-        if Mindbox.shared.isMindboxPush(userInfo: response.notification.request.content.userInfo),
-           let mindboxPushNotification = Mindbox.shared.getMindboxPushData(userInfo: response.notification.request.content.userInfo),
-           let uniqueKey = mindboxPushNotification.uniqueKey {
-            Mindbox.shared.pushClicked(uniqueKey: uniqueKey)
-        }
         
         super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
     }

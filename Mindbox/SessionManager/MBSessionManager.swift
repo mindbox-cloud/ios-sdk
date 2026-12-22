@@ -15,9 +15,11 @@ final class MBSessionManager {
     var isActiveNow: Bool { return isActive }
 
     private let trackVisitManager: TrackVisitSpecificTrackProtocol
+    private let notificationCenter: NotificationCenter
 
-    init(trackVisitManager: TrackVisitSpecificTrackProtocol) {
+    init(trackVisitManager: TrackVisitSpecificTrackProtocol, notificationCenter: NotificationCenter = .default) {
         self.trackVisitManager = trackVisitManager
+        self.notificationCenter = notificationCenter
         subscribe()
     }
 
@@ -29,7 +31,7 @@ final class MBSessionManager {
     }
 
     private func subscribe() {
-        NotificationCenter.default.addObserver(
+        notificationCenter.addObserver(
             forName: UIApplication.didBecomeActiveNotification,
             object: nil,
             queue: nil
@@ -38,16 +40,17 @@ final class MBSessionManager {
             self?.isActive = true
         }
 
-        NotificationCenter.default.addObserver(
+        notificationCenter.addObserver(
             forName: UIApplication.didEnterBackgroundNotification,
             object: nil,
             queue: nil
         ) { [weak self] _ in
             Logger.common(message: "········ [Background] app did enter background ········", level: .info, category: .general)
             self?.isActive = false
+            self?.trackVisitManager.appDidEnterBackground()
         }
 
-        NotificationCenter.default.addObserver(
+        notificationCenter.addObserver(
             forName: .initializationCompleted,
             object: nil,
             queue: nil
