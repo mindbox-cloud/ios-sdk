@@ -603,9 +603,9 @@ final class LogFileStoreTests {
         try lines(of: file).map { Data($0.utf8).withUnsafeBytes { LogLine.decode($0) } }
     }
 
-    private static func launch(_ id: String, lineSize: Int = 224) throws -> LaunchContext {
+    private static func launch(_ id: String) throws -> LaunchContext {
         let bare = LaunchContext(id: id, sdk: "2.18.0", bundle: "b", app: "1.0 (1)", os: "26.0.0", model: "")
-        let padding = lineSize - LogLine.launch(time: recordTime, bare).encoded().count
+        let padding = 224 - LogLine.launch(time: recordTime, bare).encoded().count
         try #require(padding >= 0)
         return LaunchContext(id: id, sdk: bare.sdk, bundle: bare.bundle, app: bare.app, os: bare.os, model: String(repeating: "m", count: padding))
     }
