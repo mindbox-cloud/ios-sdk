@@ -43,4 +43,15 @@ struct MBLoggerTests {
             .init(record: LogRecord(time: 1_765_792_800_250, level: .error, category: "network", message: "at the level"), subsystem: "com.host.app")
         ])
     }
+
+    @Test("A storage error reaches the console only while logLevel lets errors through", arguments: [(LogLevel.debug, 1), (.error, 1), (.fault, 0), (.none, 0)])
+    func storageErrorReachesTheConsoleOnlyWhileLogLevelLetsErrorsThrough(level: LogLevel, errorLines: Int) throws {
+        let isolated = IsolatedMBLogStore()
+        try Data().write(to: isolated.directory.url.deletingLastPathComponent())
+        let logger = MBLogger(store: isolated.store)
+        logger.logLevel = level
+        logger.log(level: .debug, message: "lost", date: Self.date, category: .network, subsystem: "com.host.app")
+        isolated.queue.sync {}
+        #expect(isolated.console.lines.filter { $0.record.message.hasPrefix("Log store error: open ") }.count == errorLines)
+    }
 }
