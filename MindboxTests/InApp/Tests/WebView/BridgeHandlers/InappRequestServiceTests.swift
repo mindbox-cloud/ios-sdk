@@ -65,7 +65,7 @@ struct InappRequestServiceTests {
         let service = InappRequestService(
             fetchInappToShow: { id, params, completion in
                 fetched.append((id, params))
-                completion(Self.formData(id: id))
+                completion(.success(Self.formData(id: id)))
             },
             showNow: { formData, _, _, _ in shown.append(formData.inAppId) }
         )
@@ -82,7 +82,7 @@ struct InappRequestServiceTests {
         var ticks: [TimeInterval] = [10, 10.25]
         var durations: [TimeInterval] = []
         let service = InappRequestService(
-            fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) },
+            fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) },
             showNow: { _, processingDuration, _, _ in durations.append(processingDuration) },
             now: { ticks.removeFirst() }
         )
@@ -97,7 +97,7 @@ struct InappRequestServiceTests {
         var shownCount = 0
         var outcomes: [Result<Void, BridgeErrorCode>] = []
         let service = InappRequestService(
-            fetchInappToShow: { _, _, completion in completion(nil) },
+            fetchInappToShow: { _, _, completion in completion(.failure(.notFound)) },
             showNow: { _, _, _, _ in shownCount += 1 }
         )
 
@@ -108,11 +108,27 @@ struct InappRequestServiceTests {
         #expect(outcomes.first?.refusal == .unknownInapp)
     }
 
+    @Test("A tap whose dynamic params did not load schedules nothing and answers show_failed")
+    func tapWithoutDynamicParamsAnswersShowFailed() {
+        var shownCount = 0
+        var outcomes: [Result<Void, BridgeErrorCode>] = []
+        let service = InappRequestService(
+            fetchInappToShow: { _, _, completion in completion(.failure(.dynamicParamsNotLoaded)) },
+            showNow: { _, _, _, _ in shownCount += 1 }
+        )
+
+        service.showInapp(id: "story-1", params: [:], proceedIf: { true }) { outcomes.append($0) }
+
+        #expect(shownCount == 0)
+        #expect(outcomes.map(\.isSuccess) == [false])
+        #expect(outcomes.first?.refusal == .showFailed)
+    }
+
     @Test("A show that opened answers success")
     func openedShowAnswersSuccess() {
         var outcomes: [Result<Void, BridgeErrorCode>] = []
         let service = InappRequestService(
-            fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) },
+            fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) },
             showNow: { _, _, _, completion in completion(.success(())) }
         )
 
@@ -125,7 +141,7 @@ struct InappRequestServiceTests {
     func failedShowAnswersShowFailed() {
         var outcomes: [Result<Void, BridgeErrorCode>] = []
         let service = InappRequestService(
-            fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) },
+            fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) },
             showNow: { _, _, _, completion in completion(.failure(.presentationFailed(.failedToLoadWindow))) }
         )
 
@@ -138,7 +154,7 @@ struct InappRequestServiceTests {
     func showRefusedInTheBackgroundAnswersShowFailed() {
         var outcomes: [Result<Void, BridgeErrorCode>] = []
         let service = InappRequestService(
-            fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) },
+            fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) },
             showNow: { _, _, _, completion in completion(.failure(.appInBackground)) }
         )
 
@@ -151,7 +167,7 @@ struct InappRequestServiceTests {
     func showWithTheRequesterGoneAnswersNotVisible() {
         var outcomes: [Result<Void, BridgeErrorCode>] = []
         let service = InappRequestService(
-            fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) },
+            fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) },
             showNow: { _, _, _, completion in completion(.failure(.requesterGone)) }
         )
 
@@ -164,7 +180,7 @@ struct InappRequestServiceTests {
     func requesterCheckReachesTheScheduler() {
         var handedChecks: [() -> Bool] = []
         let service = InappRequestService(
-            fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) },
+            fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) },
             showNow: { _, _, requesterIsActive, _ in handedChecks.append(requesterIsActive) }
         )
         var isRequesterActive = true
@@ -180,7 +196,7 @@ struct InappRequestServiceTests {
     func containerSchedulerGetsTheRequestersCheck() throws {
         let scheduler = SchedulerSpy()
         try withScheduler(scheduler) {
-            let service = InappRequestService(fetchInappToShow: { id, _, completion in completion(Self.formData(id: id)) })
+            let service = InappRequestService(fetchInappToShow: { id, _, completion in completion(.success(Self.formData(id: id))) })
             var isRequesterActive = true
 
             service.showInapp(id: "story-1", params: [:], proceedIf: { isRequesterActive }) { _ in }
@@ -238,7 +254,7 @@ struct InappRequestServiceTests {
     @Test("A tap answered from a background thread reaches the page on the main thread")
     func backgroundTapAnswerIsDeliveredOnTheMainThread() async {
         let service = InappRequestService(fetchInappToShow: { _, _, completion in
-            DispatchQueue.global().async { completion(nil) }
+            DispatchQueue.global().async { completion(.failure(.notFound)) }
         })
 
         let deliveredOnMainThread: Bool = await withCheckedContinuation { continuation in

@@ -139,6 +139,48 @@ struct DynamicParamsFormBuilderTests {
         #expect(failures(of: id).count == 1)
     }
 
+    @Test("A file the loader failed on is resolved as dynamic params not loaded")
+    func failedLoadIsResolvedAsNotLoaded() {
+        let loader = StubDynamicParamsLoader(result: .failure(DynamicParamsLoadFailure(kind: .network, details: "failed")))
+        let sut = builder(report: .atOnce) { _ in loader }
+
+        let result = sut.resolveFormData(Self.transition(id: UUID().uuidString, strategy: Self.byUrl()), extraParams: nil, operation: nil)
+
+        #expect(result.failure == .dynamicParamsNotLoaded)
+    }
+
+    @Test("A file not loaded in time is resolved as dynamic params not loaded")
+    func timeoutIsResolvedAsNotLoaded() {
+        let loader = StubDynamicParamsLoader(result: nil)
+        let sut = builder(report: .atOnce, timeout: 0.2) { _ in loader }
+
+        let result = sut.resolveFormData(Self.transition(id: UUID().uuidString, strategy: Self.byUrl()), extraParams: nil, operation: nil)
+
+        #expect(result.failure == .dynamicParamsNotLoaded)
+    }
+
+    @Test("A loaded file resolves to the form")
+    func loadedFileIsResolvedAsForm() throws {
+        let id = UUID().uuidString
+        let loader = StubDynamicParamsLoader(result: .success(["html": .string("x")]))
+        let sut = builder(report: .atOnce) { _ in loader }
+
+        let formData = try sut.resolveFormData(Self.transition(id: id, strategy: Self.byUrl()), extraParams: nil, operation: nil).get()
+
+        #expect(formData.inAppId == id)
+        #expect(formData.extraParams == ["html": .string("x")])
+    }
+
+    @Test("A web view in-app without a strategy resolves to the form")
+    func noStrategyIsResolvedAsForm() throws {
+        let id = UUID().uuidString
+        let sut = builder(report: .atOnce) { _ in StubDynamicParamsLoader(result: nil) }
+
+        let formData = try sut.resolveFormData(Self.transition(id: id, strategy: nil), extraParams: nil, operation: nil).get()
+
+        #expect(formData.inAppId == id)
+    }
+
     @Test("A web view in-app without a strategy is built as before and nothing is requested")
     func noStrategyMeansNoRequest() {
         let id = UUID().uuidString
@@ -195,5 +237,13 @@ final class StubDynamicParamsLoader: DynamicParamsLoader {
 
     func cancel() {
         $cancels.mutate { $0 += 1 }
+    }
+}
+
+extension Result where Success == InAppFormData, Failure == RequestedInappFailure {
+
+    var failure: RequestedInappFailure? {
+        if case .failure(let failure) = self { return failure }
+        return nil
     }
 }

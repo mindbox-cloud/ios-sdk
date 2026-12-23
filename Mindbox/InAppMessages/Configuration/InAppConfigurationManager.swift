@@ -41,7 +41,7 @@ protocol InAppConfigurationManagerProtocol: AnyObject {
                              trigger: ApplicationEvent?,
                              _ completion: @escaping (EmbeddedPlaceSelection, _ processingDuration: TimeInterval, _ sessionEpoch: Int, _ configVersion: ConfigVersion?) -> Void)
     func getShowableInappIds(_ ids: [String], askedBy requesterInappId: String, _ completion: @escaping ([String]) -> Void)
-    func getInAppToShowById(_ id: String, params: [String: JSONValue], _ completion: @escaping (InAppFormData?) -> Void)
+    func getInAppToShowById(_ id: String, params: [String: JSONValue], _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void)
     func getEmbeddedPlaces(_ completion: @escaping ([String: Set<String>]?) -> Void)
     func resetInappManager()
     func inappInCurrentConfig(withId id: String) -> InApp?
@@ -185,10 +185,10 @@ class InAppConfigurationManager: InAppConfigurationManagerProtocol {
         }
     }
 
-    func getInAppToShowById(_ id: String, params: [String: JSONValue], _ completion: @escaping (InAppFormData?) -> Void) {
+    func getInAppToShowById(_ id: String, params: [String: JSONValue], _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void) {
         awaitConfig("showing in-app \(id)", givingUpAfter: configWaitBudget) { [weak self] candidates, _, _ in
             guard let self = self, let candidates = candidates else {
-                completion(nil)
+                completion(.failure(.notFound))
                 return
             }
 

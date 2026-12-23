@@ -70,6 +70,12 @@ struct DynamicParamsSelectionFallbackTests {
         facade.dynamicParamsFailures.filter { $0.inappId == id }
     }
 
+    private func resolve(_ id: String, _ candidates: ConfigCandidates) async -> Result<InAppFormData, RequestedInappFailure> {
+        await withCheckedContinuation { continuation in
+            builder.build(id, params: ["a": .int(1)], from: candidates) { continuation.resume(returning: $0) }
+        }
+    }
+
     @Test("The trigger moves on to the next suitable in-app when the file of the first fails")
     func triggerFallsThrough() async throws {
         let failing = UUID().uuidString
@@ -95,16 +101,21 @@ struct DynamicParamsSelectionFallbackTests {
         #expect(failures(of: failing).count == 1)
     }
 
+    @Test("Show by id of an id the config does not have answers not found")
+    func showByIdOfAnUnknownId() async throws {
+        let config = try candidates([Self.inapp(id: UUID().uuidString, strategy: nil)])
+
+        #expect(await resolve(UUID().uuidString, config).failure == .notFound)
+    }
+
     @Test("Show by id builds nothing for a failing file and reports it at once")
     func showByIdReportsAtOnce() async throws {
         let failing = UUID().uuidString
         let config = try candidates([Self.inapp(id: failing, strategy: Self.unreachable)])
 
-        let formData = await withCheckedContinuation { continuation in
-            builder.build(failing, params: ["a": .int(1)], from: config) { continuation.resume(returning: $0) }
-        }
+        let result = await resolve(failing, config)
 
-        #expect(formData == nil)
+        #expect(result.failure == .dynamicParamsNotLoaded)
         #expect(failures(of: failing).map(\.report) == [.atOnce])
     }
 
@@ -114,7 +125,7 @@ struct DynamicParamsSelectionFallbackTests {
         let config = try candidates([Self.inapp(id: plain, strategy: nil)])
 
         let formData = await withCheckedContinuation { continuation in
-            builder.build(plain, params: ["a": .int(1)], from: config) { continuation.resume(returning: $0) }
+            builder.build(plain, params: ["a": .int(1)], from: config) { continuation.resume(returning: try? $0.get()) }
         }
 
         #expect(formData?.extraParams == ["a": .int(1)])

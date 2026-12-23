@@ -916,7 +916,7 @@ struct InAppConfigurationManagerTests {
         let (facade, passAnswers) = try await heldTriggerPass(event: nil)
 
         let shown = Answers<String?>()
-        manager.getInAppToShowById(Constants.liveStoryId, params: [:]) { shown.append($0?.inAppId) }
+        manager.getInAppToShowById(Constants.liveStoryId, params: [:]) { shown.append((try? $0.get())?.inAppId) }
 
         try await waitUntil(!shown.isEmpty)
         #expect(shown.all == [Constants.liveStoryId])
@@ -933,7 +933,7 @@ struct InAppConfigurationManagerTests {
         let checker = DI.injectOrFail(InAppTargetingCheckerProtocol.self)
 
         let shown = Answers<String?>()
-        manager.getInAppToShowById(Constants.liveStoryId, params: [:]) { shown.append($0?.inAppId) }
+        manager.getInAppToShowById(Constants.liveStoryId, params: [:]) { shown.append((try? $0.get())?.inAppId) }
 
         try await waitUntil(!shown.isEmpty)
         #expect(checker.event?.name == event.name)

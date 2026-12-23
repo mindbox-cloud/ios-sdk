@@ -540,8 +540,8 @@ final class InAppConfigurationManagerStub: InAppConfigurationManagerProtocol {
     func getShowableInappIds(_ ids: [String], askedBy requesterInappId: String, _ completion: @escaping ([String]) -> Void) {
         completion([])
     }
-    func getInAppToShowById(_ id: String, params: [String: JSONValue], _ completion: @escaping (InAppFormData?) -> Void) {
-        completion(nil)
+    func getInAppToShowById(_ id: String, params: [String: JSONValue], _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void) {
+        completion(.failure(.notFound))
     }
     func getEmbeddedPlaces(_ completion: @escaping ([String: Set<String>]?) -> Void) {
         completion(nil)

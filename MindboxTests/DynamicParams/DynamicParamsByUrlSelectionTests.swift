@@ -72,7 +72,7 @@ struct DynamicParamsByUrlSelectionTests {
 
     private func build(_ id: String, _ config: ConfigCandidates) async -> InAppFormData? {
         await withCheckedContinuation { continuation in
-            builder.build(id, params: [:], from: config) { continuation.resume(returning: $0) }
+            builder.build(id, params: [:], from: config) { continuation.resume(returning: try? $0.get()) }
         }
     }
 

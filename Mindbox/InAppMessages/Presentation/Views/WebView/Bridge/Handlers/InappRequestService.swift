@@ -30,7 +30,7 @@ final class InappRequestService: InappRequestServing {
                          _ completion: @escaping (Result<Void, InappShowNowError>) -> Void) -> Void
 
     private let ask: (_ ids: [String], _ requesterInappId: String, _ completion: @escaping ([String]) -> Void) -> Void
-    private let fetchInappToShow: (_ id: String, _ params: [String: JSONValue], _ completion: @escaping (InAppFormData?) -> Void) -> Void
+    private let fetchInappToShow: (_ id: String, _ params: [String: JSONValue], _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void) -> Void
     private let showNow: ShowNow
     private let configIsKnown: () -> Bool
     private let now: () -> TimeInterval
@@ -38,7 +38,7 @@ final class InappRequestService: InappRequestServing {
     var hasConfig: Bool { configIsKnown() }
 
     init(ask: ((_ ids: [String], _ requesterInappId: String, _ completion: @escaping ([String]) -> Void) -> Void)? = nil,
-         fetchInappToShow: ((_ id: String, _ params: [String: JSONValue], _ completion: @escaping (InAppFormData?) -> Void) -> Void)? = nil,
+         fetchInappToShow: ((_ id: String, _ params: [String: JSONValue], _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void) -> Void)? = nil,
          showNow: ShowNow? = nil,
          hasConfig: (() -> Bool)? = nil,
          now: @escaping () -> TimeInterval = { CACurrentMediaTime() }) {
@@ -66,18 +66,22 @@ final class InappRequestService: InappRequestServing {
                    completion: @escaping (Result<Void, BridgeErrorCode>) -> Void) {
         let tappedAt = now()
         let answer = Self.onTheMainThread(completion)
-        fetchInappToShow(id, params) { [showNow, now] formData in
+        fetchInappToShow(id, params) { [showNow, now] result in
             let processingDuration = now() - tappedAt
 
-            guard let formData = formData else {
+            switch result {
+            case .success(let formData):
+                showNow(formData, processingDuration, requesterIsActive) { outcome in
+                    answer(outcome.mapError(\.bridgeErrorCode))
+                }
+            case .failure(.notFound):
                 Logger.common(message: "[InappRequestService] Nothing to show for in-app \(id)",
                               level: .error, category: .inAppMessages)
                 answer(.failure(.unknownInapp))
-                return
-            }
-
-            showNow(formData, processingDuration, requesterIsActive) { outcome in
-                answer(outcome.mapError(\.bridgeErrorCode))
+            case .failure(.dynamicParamsNotLoaded):
+                Logger.common(message: "[InappRequestService] Dynamic params for in-app \(id) did not load",
+                              level: .error, category: .inAppMessages)
+                answer(.failure(.showFailed))
             }
         }
     }
