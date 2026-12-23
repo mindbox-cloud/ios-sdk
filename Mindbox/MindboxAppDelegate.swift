@@ -24,7 +24,7 @@ open class MindboxAppDelegate: NSObject, UNUserNotificationCenterDelegate, UIApp
         }
         UIApplication.shared.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum)
 
-        Mindbox.shared.track(.launch(launchOptions))
+        Mindbox.shared.track(.launch(launchOptions), calledFrom: #fileID)
 
         return true
     }
@@ -41,7 +41,7 @@ open class MindboxAppDelegate: NSObject, UNUserNotificationCenterDelegate, UIApp
         continue userActivity: NSUserActivity,
         restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
     ) -> Bool {
-        Mindbox.shared.track(.universalLink(userActivity))
+        Mindbox.shared.track(.universalLink(userActivity), calledFrom: #fileID)
         return true
     }
 
@@ -49,7 +49,7 @@ open class MindboxAppDelegate: NSObject, UNUserNotificationCenterDelegate, UIApp
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
-        Mindbox.shared.apnsTokenUpdate(deviceToken: deviceToken)
+        Mindbox.shared.apnsTokenUpdate(deviceToken: deviceToken, calledFrom: #fileID)
     }
     
     open func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
@@ -62,8 +62,8 @@ open class MindboxAppDelegate: NSObject, UNUserNotificationCenterDelegate, UIApp
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        Mindbox.shared.pushClicked(response: response)
-        Mindbox.shared.track(.push(response))
+        Mindbox.shared.pushClicked(response: response, calledFrom: #fileID)
+        Mindbox.shared.track(.push(response), calledFrom: #fileID)
         completionHandler()
     }
 
