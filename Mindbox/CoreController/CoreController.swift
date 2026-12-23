@@ -27,6 +27,9 @@ final class CoreController {
 
     var controllerQueue: DispatchQueue
 
+    private let heldQueueLock = NSLock()
+    private var heldQueue: DispatchQueue?
+
     func initialization(configuration: MBConfiguration) {
         controllerQueue.async {
             var configuration = configuration
@@ -273,7 +276,8 @@ final class CoreController {
         trackingHostResolver: TrackingHostResolver,
         pushDeliveryConfirmationQueue: PushDeliveryConfirmationQueue,
         controllerQueue: DispatchQueue = DispatchQueue(label: "com.Mindbox.controllerQueue"),
-        userVisitManager: UserVisitManagerProtocol
+        userVisitManager: UserVisitManagerProtocol,
+        hasBeenUnlockedSinceBoot: () -> Bool = { FirstUnlockProbe.hasBeenUnlockedSinceBoot() }
     ) {
         Logger.common(message: "════════════════ [Cold start] SDK initialization ════════════════", level: .info, category: .general)
         self.persistenceStorage = persistenceStorage
@@ -294,6 +298,8 @@ final class CoreController {
         
         registerPushTokenKeepaliveObserver()
         registerDidBecomeActiveObserver()
+        registerProtectedDataObserver()
+        holdQueueUntilFirstUnlock(hasBeenUnlockedSinceBoot: hasBeenUnlockedSinceBoot)
 
         sessionManager.sessionHandler = { [weak self] isActive in
             if isActive && SessionTemporaryStorage.shared.isInitializationCalled {
@@ -316,7 +322,7 @@ final class CoreController {
     }
 }
 
-// MARK: - Delivery confirmation queue
+// MARK: - App activation
 
 private extension CoreController {
 
@@ -331,7 +337,50 @@ private extension CoreController {
 
     @objc
     func handleDidBecomeActive(_ notification: Notification) {
+        resumeHeldQueue(requiresInstallation: false)
         pushDeliveryConfirmationQueue.wake()
+    }
+}
+
+// MARK: - Launch before the first unlock
+
+private extension CoreController {
+
+    func registerProtectedDataObserver() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleProtectedDataDidBecomeAvailable),
+            name: UIApplication.protectedDataDidBecomeAvailableNotification,
+            object: nil
+        )
+    }
+
+    @objc
+    func handleProtectedDataDidBecomeAvailable(_ notification: Notification) {
+        resumeHeldQueue(requiresInstallation: true)
+    }
+
+    func holdQueueUntilFirstUnlock(hasBeenUnlockedSinceBoot: () -> Bool) {
+        heldQueueLock.lock()
+        defer { heldQueueLock.unlock() }
+        guard !persistenceStorage.isInstalled, !hasBeenUnlockedSinceBoot() else { return }
+        controllerQueue.suspend()
+        heldQueue = controllerQueue
+        Logger.common(message: "[Core] The phone has not been unlocked since the reboot and the storage is unreadable. The SDK start waits for the unlock", level: .info, category: .general)
+    }
+
+    func resumeHeldQueue(requiresInstallation: Bool) {
+        heldQueueLock.lock()
+        defer { heldQueueLock.unlock() }
+        guard let queue = heldQueue else { return }
+        let isInstalled = persistenceStorage.isInstalled
+        guard isInstalled || !requiresInstallation else {
+            Logger.common(message: "[Core] The phone is unlocked, but the storage has no installation. The SDK start waits for the app to become active", level: .info, category: .general)
+            return
+        }
+        Logger.common(message: "[Core] The SDK start continues after the unlock, installed: \(isInstalled)", level: .info, category: .general)
+        heldQueue = nil
+        queue.resume()
     }
 }
 
