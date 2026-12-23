@@ -23,10 +23,7 @@ public class MBLogger {
      
      - Note: `.error` by default; `.none` for disable logging
      */
-    public var logLevel: LogLevel {
-        get { store.consoleLevel }
-        set { store.consoleLevel = newValue }
-    }
+    public var logLevel: LogLevel = .error
 
     private let store: MBLogStore
 

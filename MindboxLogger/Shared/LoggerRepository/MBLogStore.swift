@@ -31,11 +31,6 @@ public final class MBLogStore {
         }
     )
 
-    var consoleLevel: LogLevel {
-        get { store.errorConsole.level }
-        set { store.errorConsole.level = newValue }
-    }
-
     private let store: LogFileStore
     private let observers: [NSObjectProtocol]
 
