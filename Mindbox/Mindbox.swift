@@ -384,15 +384,19 @@ public class Mindbox: NSObject {
 
     // MARK: - Operations pipeline
 
-    private func enqueueClickTracking(calledFrom caller: String, _ track: @escaping (ClickNotificationManager) throws -> Void) {
+    private func enqueueClickTracking(calledFrom caller: String, _ track: @escaping (ClickNotificationManager) throws -> TrackClick?) {
         guard let tracker = DI.inject(ClickNotificationManager.self) else {
             Logger.common(message: "Track Click dropped: ClickNotificationManager is nil", level: .error, category: .notification)
             return
         }
         eventQueue.async {
             do {
-                try track(tracker)
-                Logger.common(message: "Track Click, called from \(caller)", level: .info, category: .notification)
+                guard let click = try track(tracker) else {
+                    Logger.common(message: "Track Click skipped: the push was dismissed, called from \(caller)", level: .info, category: .notification)
+                    return
+                }
+                let button = click.buttonUniqueKey.map { ", buttonUniqueKey: \($0)" } ?? ""
+                Logger.common(message: "Track Click, called from \(caller), uniqueKey: \(click.messageUniqueKey)\(button)", level: .info, category: .notification)
             } catch {
                 Logger.common(message: "Track UNNotificationResponse failed with error: \(error)", level: .error, category: .notification)
             }
