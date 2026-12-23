@@ -20,8 +20,9 @@ public struct MindboxEmbeddedBlockFailReason: RawRepresentable, Hashable, Sendab
     /// The SDK could not get the content, typically because of the network or the block's `timeout`.
     public static let networkError = MindboxEmbeddedBlockFailReason(rawValue: "networkError")
 
-    /// The campaign at the place is not a valid embedded block, or its page did not report its content
-    /// in time or in a form the SDK can read.
+    /// The campaign at the place is not a valid embedded block, its page did not report its content
+    /// in time or in a form the SDK can read, or the block's data file was downloaded but is not a JSON object
+    /// or lacks a value the campaign needs.
     public static let internalError = MindboxEmbeddedBlockFailReason(rawValue: "internalError")
 
     public var description: String { rawValue }

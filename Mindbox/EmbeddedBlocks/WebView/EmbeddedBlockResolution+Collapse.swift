@@ -10,6 +10,11 @@ import Foundation
 
 extension EmbeddedBlockResolution {
 
+    var isDynamicParamsFailure: Bool {
+        if case .failure(let failure) = self { return failure.reason == .dynamicParamsLoadingFailed }
+        return false
+    }
+
     var collapse: (state: EmbeddedBlockState, reason: String)? {
         switch self {
         case .content:

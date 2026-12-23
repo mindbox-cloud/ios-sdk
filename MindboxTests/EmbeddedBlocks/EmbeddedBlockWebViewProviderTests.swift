@@ -651,22 +651,45 @@ struct EmbeddedBlockWebViewProviderTests {
         #expect(bed.pageFactory.pages.first?.cancelCount == 1)
     }
 
-    @Test("Failed dynamic params fail the block as networkError and the failure is reported exactly once")
-    func failedDynamicParamsReportOnce() {
-        let failure = EmbeddedBlockResolutionFailure(inAppId: "by-url-inapp", tags: ["k": "v"],
-                                                     reason: .dynamicParamsLoadingFailed, details: "file is not a JSON object")
-        let bed = EmbeddedBlockTestBed(resolution: .failure(failure))
+    @Test("An empty answer by an operation drops the shown page")
+    func operationEmptyAnswerDropsTheShownPage() {
+        let bed = EmbeddedBlockTestBed()
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        bed.resolver.resolution = .empty
+        bed.announceOperation()
+
+        #expect(states == [.loading, .ready, .empty])
+        #expect(bed.provider.contentView == nil)
+        #expect(bed.pageFactory.pages.first?.cancelCount == 1)
+    }
+
+    @Test("A data file failure by an operation keeps the shown page until the user leaves, then fails the block without a report of its own",
+          arguments: [MindboxEmbeddedBlockFailReason.internalError, .networkError])
+    func operationDynamicParamsFailureKeepsTheShownPage(hostReason: MindboxEmbeddedBlockFailReason) {
+        let bed = EmbeddedBlockTestBed()
+        bed.provider.start()
+        bed.page?.reportRendered(1)
         var states: [EmbeddedBlockState] = []
         bed.provider.onStateChange = { states.append($0) }
 
-        bed.provider.start()
+        bed.resolver.resolution = .failure(.reportedByPass(hostReason: hostReason))
+        bed.announceOperation()
 
-        #expect(states == [.loading, .failed(.networkError)])
-        #expect(bed.pageFactory.pages.isEmpty)
-        #expect(bed.failureReporter.reasons == [.dynamicParamsLoadingFailed])
-        #expect(bed.failureReporter.reported.first?.inAppId == "by-url-inapp")
-        #expect(bed.failureReporter.reported.first?.tags == ["k": "v"])
-        #expect(bed.failureReporter.unansweredWaits.isEmpty)
+        #expect(states.isEmpty)
+        #expect(bed.provider.contentView === bed.page?.view)
+        #expect(bed.page?.cancelCount == 0)
+        #expect(bed.failureReporter.reported.isEmpty)
+
+        bed.provider.stop()
+
+        #expect(states == [.failed(hostReason)])
+        #expect(bed.page?.isClosed == true)
+        #expect(bed.provider.contentView == nil)
+        #expect(bed.failureReporter.reported.isEmpty)
     }
 
     @Test("A failure the pass already reported fails the block without a second report",

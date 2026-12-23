@@ -35,7 +35,7 @@ struct DynamicParamsPreloader {
             loader.cancel()
             return .failure(DynamicParamsLoadFailure(
                 kind: .network,
-                details: "Dynamic params were not loaded within \(Self.timeoutSeconds)s, url: \(strategy.url.absoluteString)"
+                details: "Dynamic params were not loaded within \(String(format: "%g", timeout))s, url: \(strategy.url.absoluteString)"
             ))
         }
         return result

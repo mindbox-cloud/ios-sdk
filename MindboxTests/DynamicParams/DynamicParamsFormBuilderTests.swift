@@ -123,7 +123,7 @@ struct DynamicParamsFormBuilderTests {
 
         #expect(formData == nil)
         #expect(Date().timeIntervalSince(startedAt) < 2)
-        #expect(failures(of: id).map(\.details) == ["Dynamic params were not loaded within 3s, url: \(Self.fileUrl.absoluteString)"])
+        #expect(failures(of: id).map(\.details) == ["Dynamic params were not loaded within 0.2s, url: \(Self.fileUrl.absoluteString)"])
         #expect(loader.cancelCount == 1)
     }
 
