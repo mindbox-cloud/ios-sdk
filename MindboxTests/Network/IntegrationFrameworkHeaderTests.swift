@@ -119,6 +119,7 @@ struct IntegrationFrameworkHeaderTests {
         .inAppViewEvent,
         .inAppClickEvent,
         .inAppTargetingEvent,
+        .inAppTargetingBatchEvent,
         .inAppShowFailureEvent,
         .sdkLogs,
         .trackingIdsUpdated,
@@ -139,8 +140,8 @@ struct IntegrationFrameworkHeaderTests {
         case .trackVisit:
             return wrapperValue
         case .installed, .installedWithoutCustomer, .infoUpdated, .keepAlive, .trackClick,
-             .inAppViewEvent, .inAppClickEvent, .inAppTargetingEvent, .inAppShowFailureEvent,
-             .sdkLogs, .trackingIdsUpdated, .customEvent, .syncEvent:
+             .inAppViewEvent, .inAppClickEvent, .inAppTargetingEvent, .inAppTargetingBatchEvent,
+             .inAppShowFailureEvent, .sdkLogs, .trackingIdsUpdated, .customEvent, .syncEvent:
             return nil
         }
     }

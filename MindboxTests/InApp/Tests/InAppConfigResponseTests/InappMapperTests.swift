@@ -56,7 +56,7 @@ struct InappRemainingTargetingTests {
             fatalError("Expected MockInAppConfigurationDataFacade from DI. Check test DI configuration.")
         }
         self.mockDataFacade = mock
-        self.mockDataFacade.cleanTargetingArray()
+        self.mockDataFacade.cleanTargetingBatches()
         self.mockDataFacade.cleanImageDownloadFailures()
         self.mockDataFacade.cleanCollectedTargetingFailureIds()
 
@@ -110,17 +110,10 @@ struct InappRemainingTargetingTests {
         return await pollUntil(deadline: 2, value: { answers.wrappedValue }, condition: { !$0.isEmpty })
     }
 
-    private func assertTargetingShows(id: String) {
-        #expect(
-            mockDataFacade.showArray.contains(id),
-            "ID \(id) is expected to be shown"
-        )
-    }
-
     private func assertTargetingEquals(ids: [String]) {
         #expect(
-            Set(mockDataFacade.targetingArray) == Set(ids),
-            "Targeting array does not match the expected IDs. Expected: \(ids), actual: \(mockDataFacade.targetingArray)"
+            Set(mockDataFacade.targetedIds) == Set(ids),
+            "Targeted ids do not match the expected ones. Expected: \(ids), actual: \(mockDataFacade.targetedIds)"
         )
     }
 
@@ -129,10 +122,10 @@ struct InappRemainingTargetingTests {
         timeout: TimeInterval = 5
     ) async {
         let final = await pollUntil(deadline: timeout, pollInterval: 0.05,
-                                    value: { mockDataFacade.targetingArray },
+                                    value: { mockDataFacade.targetedIds },
                                     condition: { $0.count >= expectedCount })
         if final.count < expectedCount {
-            Issue.record("Timed out waiting for targetingArray to reach count \(expectedCount). Current: \(final)")
+            Issue.record("Timed out waiting for the targeted ids to reach count \(expectedCount). Current: \(final)")
         }
     }
 
@@ -141,16 +134,16 @@ struct InappRemainingTargetingTests {
     @Test("True in-app, not shown before → should be shown", .tags(.remainingTargeting))
     func inappTrue_notShownBefore() async throws {
         let config = try InappTargetingConfig.oneTargeting.getConfig()
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1"])
     }
 
     @Test("Two true in-apps, none shown before", .tags(.remainingTargeting))
     func twoInappsTrue_notShownBefore() async throws {
         let config = try InappTargetingConfig.threeFourFiveRequests.getConfig()
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1", "2"])
     }
 
@@ -159,8 +152,8 @@ struct InappRemainingTargetingTests {
         let config = try InappTargetingConfig.threeFourFiveRequests.getConfig()
         persistenceStorage.shownDatesByInApp = ["1": [Date()]]
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "2")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "2")
         assertTargetingEquals(ids: ["2", "1"])
     }
 
@@ -193,9 +186,9 @@ struct InappRemainingTargetingTests {
     func passWithWinner_dropsTheCutInappsFailures() async throws {
         let config = try InappTargetingConfig.tagsFailedTargeting.getConfig()
 
-        await handleInapps(event: nil, config: config)
+        let shown = await handleInapps(event: nil, config: config)
 
-        assertTargetingShows(id: "2")
+        #expect(shown?.inAppId == "2")
         #expect(mockDataFacade.collectedTargetingFailureIds == [Set(["1", "3"])])
         #expect(mockDataFacade.discardCollectedFailuresCalls == 1)
         #expect(mockDataFacade.sendCollectedFailuresCalls == 0)
@@ -219,11 +212,6 @@ struct InappRemainingTargetingTests {
         let placeTrigger = ApplicationEvent(name: "block.refresh", model: nil)
         let triggerAnswers = Locked<[String?]>(wrappedValue: [])
         let placeAnswers = Locked<[EmbeddedPlaceSelection]>(wrappedValue: [])
-        func expectThePlaceStillWaits(fetchesSoFar: Int, _ moment: String) async throws {
-            try await Task.sleep(nanoseconds: 300_000_000)
-            #expect(mockDataFacade.fetchDependenciesCalls == fetchesSoFar, "the place resolve fetched \(moment)")
-            #expect(targetingChecker.event?.name == triggerEvent.name, "the place resolve swapped the event \(moment)")
-        }
         mockDataFacade.holdsFetches = true
 
         mapper.handleInapps(triggerEvent, config.candidates) { formData in
@@ -235,12 +223,9 @@ struct InappRemainingTargetingTests {
         mapper.selectInappForPlace("place-nobody-addresses", trigger: placeTrigger, config.candidates) { selection in
             placeAnswers.mutate { $0.append(selection) }
         }
-        try await expectThePlaceStillWaits(fetchesSoFar: 1, "while the trigger pass waited for its selection")
-
-        mockDataFacade.releaseOldestHeldFetch()
-        let fetches = await pollUntil(deadline: 5, value: { mockDataFacade.fetchDependenciesCalls }, condition: { $0 >= 2 })
-        try #require(fetches >= 2, "the trigger pass never reached its catch-up")
-        try await expectThePlaceStillWaits(fetchesSoFar: 2, "between the trigger pass's selection and its catch-up")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(mockDataFacade.fetchDependenciesCalls == 1, "the place resolve fetched ahead of the trigger pass")
+        #expect(targetingChecker.event?.name == triggerEvent.name, "the place resolve swapped the trigger pass's event")
 
         mockDataFacade.releaseHeldFetches()
 
@@ -249,7 +234,7 @@ struct InappRemainingTargetingTests {
                                        condition: { $0.trigger.count == 1 && $0.place.count == 1 })
         #expect(answered.trigger == [nil])
         #expect(answered.place == [.decided(nil)])
-        #expect(mockDataFacade.fetchDependenciesCalls == 3)
+        #expect(mockDataFacade.fetchDependenciesCalls == 2)
         #expect(targetingChecker.event?.name == placeTrigger.name)
     }
 
@@ -294,24 +279,6 @@ struct InappRemainingTargetingTests {
         #expect(mockDataFacade.discardCollectedFailuresCalls == 0)
     }
 
-    @Test("An operation pass's catch-up after a page's question still checks against the pass's operation",
-          .tags(.remainingTargeting, .geoTargeting))
-    func operationCatchUp_afterAPageQuestion_checksThePassOperation() async throws {
-        let config = try InappTargetingConfig.fortyFourTargeting.getConfig()
-        targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
-        SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
-        await handleInapps(event: nil, config: config)
-        mockDataFacade.cleanTargetingArray()
-
-        let passAnswers = try await passParkedAtItsImage(event: ApplicationEvent(name: "test", model: nil), config: config)
-
-        let answered = await pageAnswers(asking: ["4"], config: config)
-        try #require(answered == [[]], "the page was not answered inside the image wait")
-
-        _ = await releaseParkedPass(passAnswers)
-        assertTargetingEquals(ids: ["1", "2", "3"])
-    }
-
     @Test("A place resolve still waits for a trigger pass that loads its in-app's image", .tags(.remainingTargeting))
     func placeResolve_waitsForATriggerPassInItsImageWait() async throws {
         let config = try InappTargetingConfig.oneTargeting.getConfig()
@@ -336,10 +303,10 @@ struct InappRemainingTargetingTests {
     func shownInapp_propagatesTagsToTrackTargetingAndDownloadImage() async throws {
         let config = try InappTargetingConfig.tagsFailedTargeting.getConfig()
 
-        await handleInapps(event: nil, config: config)
+        let shown = await handleInapps(event: nil, config: config)
 
-        assertTargetingShows(id: "2")
-        let trackedTags = mockDataFacade.trackTargetingCalls.first(where: { $0.id == "2" })?.tags
+        #expect(shown?.inAppId == "2")
+        let trackedTags = mockDataFacade.targetingBatches.first?.first(where: { $0.inAppId == "2" })?.tags
         #expect(trackedTags == ["templateType": "Snackbar"])
         #expect(mockDataFacade.downloadImageTags["2"] == ["templateType": "Snackbar"])
     }
@@ -442,8 +409,8 @@ struct InappRemainingTargetingTests {
         targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
         SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1"])
     }
 
@@ -453,8 +420,8 @@ struct InappRemainingTargetingTests {
         targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
         SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1", "2"])
     }
 
@@ -471,11 +438,11 @@ struct InappRemainingTargetingTests {
         ]
         SessionTemporaryStorage.shared.segmentationRequestResult = .success(targetingChecker.checkedSegmentations)
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "3")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "3")
         assertTargetingEquals(ids: ["3", "1", "4", "5"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let event = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: event, config: config)
@@ -487,11 +454,11 @@ struct InappRemainingTargetingTests {
         let config = try InappTargetingConfig.fourteenRequests.getConfig()
 
         let event1 = ApplicationEvent(name: "1", model: nil)
-        await handleInapps(event: event1, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: event1, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let event2 = ApplicationEvent(name: "2", model: nil)
         await handleInapps(event: event2, config: config)
@@ -510,11 +477,11 @@ struct InappRemainingTargetingTests {
         await handleInapps(event: nil, config: config)
         assertTargetingEquals(ids: [])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let event = ApplicationEvent(name: "test", model: nil)
-        await handleInapps(event: event, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: event, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1"])
     }
 
@@ -522,17 +489,17 @@ struct InappRemainingTargetingTests {
     func true_operationTest() async throws {
         let config = try InappTargetingConfig.sixteenSeventeenRequests.getConfig()
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEvent, config: config)
         assertTargetingEquals(ids: ["2"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testAgain = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testAgain, config: config)
@@ -560,7 +527,7 @@ struct InappRemainingTargetingTests {
         await waitForTargetingArray(expectedCount: 3)
         assertTargetingEquals(ids: ["1", "2", "3"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEventAgain = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEventAgain, config: config)
@@ -578,7 +545,7 @@ struct InappRemainingTargetingTests {
         await waitForTargetingArray(expectedCount: 3)
         assertTargetingEquals(ids: ["1", "2", "3"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEventAgain = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEventAgain, config: config)
@@ -596,7 +563,7 @@ struct InappRemainingTargetingTests {
         await waitForTargetingArray(expectedCount: 3)
         assertTargetingEquals(ids: ["1", "2", "3"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEventAgain = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEventAgain, config: config)
@@ -611,17 +578,17 @@ struct InappRemainingTargetingTests {
         targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
         SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1", "5"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEvent, config: config)
         assertTargetingEquals(ids: ["1", "2", "3"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent2 = ApplicationEvent(name: "test2", model: nil)
         await handleInapps(event: testEvent2, config: config)
@@ -634,17 +601,17 @@ struct InappRemainingTargetingTests {
         targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
         SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1", "5"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEvent, config: config)
         assertTargetingEquals(ids: ["2", "3", "5"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent2 = ApplicationEvent(name: "test2", model: nil)
         await handleInapps(event: testEvent2, config: config)
@@ -657,17 +624,17 @@ struct InappRemainingTargetingTests {
         targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
         SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
 
-        await handleInapps(event: nil, config: config)
-        assertTargetingShows(id: "1")
+        let shown = await handleInapps(event: nil, config: config)
+        #expect(shown?.inAppId == "1")
         assertTargetingEquals(ids: ["1", "5"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent = ApplicationEvent(name: "test", model: nil)
         await handleInapps(event: testEvent, config: config)
         assertTargetingEquals(ids: ["1", "2", "3", "5"])
 
-        mockDataFacade.cleanTargetingArray()
+        mockDataFacade.cleanTargetingBatches()
 
         let testEvent2 = ApplicationEvent(name: "test2", model: nil)
         await handleInapps(event: testEvent2, config: config)

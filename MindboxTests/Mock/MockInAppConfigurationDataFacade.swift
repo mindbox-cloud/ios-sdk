@@ -19,9 +19,7 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
     let imageService: ImageDownloadServiceProtocol
     let tracker: InappTargetingTrackProtocol
 
-    @Locked public var showArray: [String] = []
-    @Locked public var targetingArray: [String] = []
-    @Locked public var trackTargetingCalls: [(id: String?, tags: [String: String]?)] = []
+    @Locked public var targetingBatches: [[InAppTransitionData]] = []
     @Locked public var downloadImageError: MindboxError?
     @Locked public var imageDownloadFailures: [(inappId: String, details: String?, report: ImageFailureReport)] = []
     @Locked public var downloadImageTags: [String: [String: String]?] = [:]
@@ -33,6 +31,8 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
     @Locked public var cutByFetchFailure = false
     @Locked public var holdsFetches = false
     @Locked private var heldFetches: [() -> Void] = []
+
+    var targetedIds: [String] { targetingBatches.flatMap { $0.map(\.inAppId) } }
 
     var heldFetchCount: Int { heldFetches.count }
 
@@ -68,10 +68,6 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
     func releaseHeldFetches() {
         holdsFetches = false
         $heldFetches.exchange([]).forEach { $0() }
-    }
-
-    func releaseOldestHeldFetch() {
-        $heldFetches.mutate { $0.isEmpty ? nil : $0.removeFirst() }?()
     }
 
     func releaseHeldImageDownload() {
@@ -134,20 +130,12 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
         sendCollectedFailuresCalls += 1
     }
 
-    func trackTargeting(id: String?, tags: [String: String]?) {
-        trackTargetingCalls.append((id: id, tags: tags))
-        if let id = id {
-            if showArray.isEmpty {
-                showArray.append(id)
-            }
-
-            targetingArray.append(id)
-        }
+    func trackTargeting(_ inapps: [InAppTransitionData]) {
+        $targetingBatches.mutate { $0.append(inapps) }
     }
 
-    func cleanTargetingArray() {
-        targetingArray = []
-        trackTargetingCalls = []
+    func cleanTargetingBatches() {
+        targetingBatches = []
     }
 
     func cleanImageDownloadFailures() {

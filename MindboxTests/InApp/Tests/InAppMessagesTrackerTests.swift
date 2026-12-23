@@ -17,6 +17,15 @@ final class InAppMessagesTrackerTests {
         let tags: [String: String]?
     }
 
+    private struct DecodedTargetingBatch: Decodable, Equatable {
+        struct Targeting: Decodable, Equatable {
+            let inappId: String
+            let tags: [String: String]?
+        }
+
+        let targetings: [Targeting]
+    }
+
     private let databaseRepository = InAppMessagesTrackerDatabaseRepositoryMock()
     private let featureToggleManager = FeatureToggleManager()
     private lazy var tracker = InAppMessagesTracker(databaseRepository: databaseRepository, featureToggleManager: featureToggleManager)
@@ -24,6 +33,14 @@ final class InAppMessagesTrackerTests {
     private func decodedBody() -> DecodedBody? {
         guard let event = databaseRepository.createdEvents.first else { return nil }
         return BodyDecoder<DecodedBody>(decodable: event.body)?.body
+    }
+
+    private func decodedTargetingBatches() -> [DecodedTargetingBatch?] {
+        databaseRepository.createdEvents.map { BodyDecoder<DecodedTargetingBatch>(decodable: $0.body)?.body }
+    }
+
+    private func targetedInapp(_ id: String, tags: [String: String]? = nil) -> InAppTransitionData {
+        InAppTransitionData(inAppId: id, isPriority: false, delayTime: nil, content: .unknown, frequency: nil, tags: tags)
     }
 
     private func bodyKeys() -> Set<String>? {
@@ -61,17 +78,22 @@ final class InAppMessagesTrackerTests {
         #expect(bodyKeys()?.contains("tags") == false)
     }
 
-    @Test("trackTargeting includes tags when the feature is enabled", .tags(.inAppTags))
+    @Test("trackTargeting includes the tags of each in-app when the feature is enabled", .tags(.inAppTags))
     func trackTargetingIncludesTagsWhenEnabled() throws {
-        try tracker.trackTargeting(id: "inapp-3", tags: ["templateType": "Modal"])
-        #expect(decodedBody()?.tags == ["templateType": "Modal"])
+        try tracker.trackTargeting([targetedInapp("inapp-3", tags: ["templateType": "Modal"]), targetedInapp("inapp-4")])
+        #expect(decodedTargetingBatches() == [
+            .init(targetings: [.init(inappId: "inapp-3", tags: ["templateType": "Modal"]), .init(inappId: "inapp-4", tags: nil)])
+        ])
     }
 
-    @Test("trackTargeting omits tags when the feature is disabled", .tags(.inAppTags))
+    @Test("trackTargeting omits the tags of each in-app when the feature is disabled", .tags(.inAppTags))
     func trackTargetingOmitsTagsWhenDisabled() throws {
         applyTagsToggle(enabled: false)
-        try tracker.trackTargeting(id: "inapp-3", tags: ["templateType": "Modal"])
-        #expect(bodyKeys()?.contains("tags") == false)
+        try tracker.trackTargeting([
+            targetedInapp("inapp-3", tags: ["templateType": "Modal"]),
+            targetedInapp("inapp-4", tags: ["templateType": "Popup"])
+        ])
+        #expect(databaseRepository.createdEvents.map(\.body) == [#"{"targetings":[{"inappId":"inapp-3"},{"inappId":"inapp-4"}]}"#])
     }
 
     @Test("trackClick omits tags when nil tags are passed", .tags(.inAppTags))

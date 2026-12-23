@@ -31,8 +31,6 @@ class InappMapper: InappMapperProtocol {
     private let dataFacade: InAppConfigurationDataFacadeProtocol
     private let formBuilder: InappFormBuilder
 
-    @Locked private var shownInappIDWithHashValue: [String: Int] = [:]
-
     private let passQueue = DispatchQueue(label: "com.Mindbox.inAppMapper.passQueue")
     private let targetingQueue = DispatchQueue(label: "com.Mindbox.inAppMapper.targetingQueue")
 
@@ -53,15 +51,13 @@ class InappMapper: InappMapperProtocol {
         runPass("the trigger", event: event) { finish in
             self.withTargeting(event) { release in
                 self.evaluate(self.triggerQuery(event, candidates), event: event) { verdict in
-                    release()
-                    self.buildFirstShowable(verdict, event: event) { formData in
-                        self.withTargeting(event) { release in
-                            self.evaluate(self.catchUpQuery(event, candidates), event: event) { catchUp in
-                                self.vouchCatchUp(catchUp, event: event)
-                                release()
-                                finish(formData != nil)
-                                completion(formData)
-                            }
+                    self.evaluate(self.triggerTargetingQuery(event, candidates), event: event) { targeted in
+                        self.dataFacade.trackTargeting(targeted)
+                        release()
+
+                        self.buildFirstShowable(verdict, event: event) { formData in
+                            finish(formData != nil)
+                            completion(formData)
                         }
                     }
                 }
@@ -253,9 +249,9 @@ class InappMapper: InappMapperProtocol {
         )
     }
 
-    private func catchUpQuery(_ event: ApplicationEvent?, _ candidates: ConfigCandidates) -> TargetingQuery {
+    private func triggerTargetingQuery(_ event: ApplicationEvent?, _ candidates: ConfigCandidates) -> TargetingQuery {
         TargetingQuery(
-            label: "the targeting catch-up",
+            label: "targeting for the trigger",
             prepares: { [] },
             candidates: { context in
                 let listening: [InApp]
@@ -269,7 +265,7 @@ class InappMapper: InappMapperProtocol {
                 let triggerable = listening.filter { $0.displayConditions != .directCall }
                 return self.inappFilterService.filterOutNonOverlayInapps(triggerable)
             },
-            fetchesDependencies: true,
+            fetchesDependencies: false,
             collectsFailures: false,
             pickVariant: Self.overlayVariant
         )
@@ -340,67 +336,38 @@ class InappMapper: InappMapperProtocol {
                 formData = self.formBuilder.makeFormData(inapp, extraParams: nil, operation: operation)
             }
 
-            DispatchQueue.main.async { [weak self] in
-                if let id = formData?.inAppId {
-                    self?.dataFacade.trackTargeting(id: id, tags: formData?.tags)
-                    self?.$shownInappIDWithHashValue.mutate { $0[id] = Self.eventHash(event) }
-                }
-
+            DispatchQueue.main.async {
                 completion(formData)
             }
         }
     }
 
-    private func vouchCatchUp(_ suitable: [InAppTransitionData], event: ApplicationEvent?) {
-        Logger.common(message: "[InappMapper] TR | Targeting catch-up for event \(event?.name ?? "start"): \(suitable.map(\.inAppId))",
-                      level: .debug, category: .inAppMessages)
-
-        let hash = Self.eventHash(event)
-        for inapp in suitable where shownInappIDWithHashValue[inapp.inAppId] != hash {
-            dataFacade.trackTargeting(id: inapp.inAppId, tags: inapp.tags)
-        }
-    }
-
     private func vouch(_ targeted: [InAppTransitionData], winner: InAppTransitionData?, at place: String) {
-        for inapp in targeted {
-            guard inapp.inAppId == winner?.inAppId else {
-                vouchOncePerSession(for: [inapp])
-                continue
-            }
-
-            guard SessionTemporaryStorage.shared.$ledger.mutate({ $0.vouchWinner(inapp.inAppId, at: place) }) else {
-                Logger.common(message: "[InappMapper] In-app \(inapp.inAppId) is still what place '\(place)' vouched for last, no second Inapp.Targeting",
-                              level: .debug, category: .inAppMessages)
-                continue
-            }
-
-            dataFacade.trackTargeting(id: inapp.inAppId, tags: inapp.tags)
+        trackTargeting(targeted) { ledger, inappId in
+            inappId == winner?.inAppId
+                ? ledger.vouchWinner(inappId, at: place)
+                : ledger.vouch(inappId)
         }
     }
 
     private func vouchOffers(_ offered: [InAppTransitionData], by requesterInappId: String) {
-        for inapp in offered {
-            let offer = PageOffer(requesterInappId: requesterInappId, inappId: inapp.inAppId)
-            guard SessionTemporaryStorage.shared.$ledger.mutate({ $0.vouchOffer(offer) }) else { continue }
-
-            dataFacade.trackTargeting(id: inapp.inAppId, tags: inapp.tags)
+        trackTargeting(offered) { ledger, inappId in
+            ledger.vouchOffer(PageOffer(requesterInappId: requesterInappId, inappId: inappId))
         }
     }
 
-    private func vouchOncePerSession(for inapps: [InAppTransitionData]) {
-        for inapp in inapps {
-            guard SessionTemporaryStorage.shared.$ledger.mutate({ $0.vouch(inapp.inAppId) }) else {
-                Logger.common(message: "[InappMapper] In-app \(inapp.inAppId) was already vouched for in this session, no second Inapp.Targeting",
-                              level: .debug, category: .inAppMessages)
-                continue
-            }
-
-            self.dataFacade.trackTargeting(id: inapp.inAppId, tags: inapp.tags)
+    private func trackTargeting(_ inapps: [InAppTransitionData],
+                                where isNewToTheSession: (inout InappSessionLedger, String) -> Bool) {
+        let unvouched = SessionTemporaryStorage.shared.$ledger.mutate { ledger in
+            inapps.filter { isNewToTheSession(&ledger, $0.inAppId) }
         }
-    }
 
-    private static func eventHash(_ event: ApplicationEvent?) -> Int {
-        event?.hashValue ?? InAppMessageTriggerEvent.start.hashValue
+        if unvouched.count < inapps.count {
+            Logger.common(message: "[InappMapper] \(inapps.count - unvouched.count) of \(inapps.count) in-app(s) were already vouched for in this session, no second targeting",
+                          level: .debug, category: .inAppMessages)
+        }
+
+        dataFacade.trackTargeting(unvouched)
     }
 
     private static func operation(from event: ApplicationEvent?) -> (name: String, body: String)? {

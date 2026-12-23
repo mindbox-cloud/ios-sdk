@@ -22,6 +22,7 @@ struct Event: EventProtocol {
         case inAppViewEvent = "Inapp.Show"
         case inAppClickEvent = "Inapp.Click"
         case inAppTargetingEvent = "Inapp.Targeting"
+        case inAppTargetingBatchEvent = "Inapp.TargetingBatch"
         case inAppShowFailureEvent = "Inapp.ShowFailure"
         case sdkLogs = "MobileSdk.Logs"
 
@@ -49,6 +50,7 @@ struct Event: EventProtocol {
                  .inAppViewEvent,
                  .inAppClickEvent,
                  .inAppTargetingEvent,
+                 .inAppTargetingBatchEvent,
                  .inAppShowFailureEvent,
                  .sdkLogs:
                 .sdkOperation(rawValue)

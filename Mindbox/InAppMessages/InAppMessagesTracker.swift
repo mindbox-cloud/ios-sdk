@@ -9,7 +9,7 @@
 import Foundation
 
 protocol InappTargetingTrackProtocol: AnyObject {
-    func trackTargeting(id: String, tags: [String: String]?) throws
+    func trackTargeting(_ inapps: [InAppTransitionData]) throws
 }
 
 protocol InAppMessagesTrackerProtocol: AnyObject {
@@ -30,6 +30,10 @@ class InAppMessagesTracker: InAppMessagesTrackerProtocol, InappTargetingTrackPro
         let tags: [String: String]?
     }
 
+    struct InAppTargetingBatchBody: Encodable {
+        let targetings: [InAppBody]
+    }
+
     private let databaseRepository: DatabaseRepositoryProtocol
     private let featureToggleManager: FeatureToggleManager
 
@@ -45,16 +49,17 @@ class InAppMessagesTracker: InAppMessagesTrackerProtocol, InappTargetingTrackPro
     }
 
     func trackClick(id: String, tags: [String: String]?) throws {
-        try track(id: id, tags: tags, type: .inAppClickEvent)
-    }
-
-    func trackTargeting(id: String, tags: [String: String]?) throws {
-        try track(id: id, tags: tags, type: .inAppTargetingEvent)
-    }
-
-    private func track(id: String, tags: [String: String]?, type: Event.Operation) throws {
-        let encodable = InAppBody(inappId: id, tags: featureToggleManager.gatedTags(tags))
-        let event = Event(type: type, body: BodyEncoder(encodable: encodable).body)
+        let event = Event(type: .inAppClickEvent, body: BodyEncoder(encodable: body(id: id, tags: tags)).body)
         try databaseRepository.create(event: event)
+    }
+
+    func trackTargeting(_ inapps: [InAppTransitionData]) throws {
+        let batch = InAppTargetingBatchBody(targetings: inapps.map { body(id: $0.inAppId, tags: $0.tags) })
+        let event = Event(type: .inAppTargetingBatchEvent, body: BodyEncoder(encodable: batch).body)
+        try databaseRepository.create(event: event)
+    }
+
+    private func body(id: String, tags: [String: String]?) -> InAppBody {
+        InAppBody(inappId: id, tags: featureToggleManager.gatedTags(tags))
     }
 }

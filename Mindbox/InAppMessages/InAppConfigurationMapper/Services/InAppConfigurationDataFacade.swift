@@ -24,7 +24,7 @@ protocol InAppConfigurationDataFacadeProtocol {
                        tags: [String: String]?,
                        failureReport: ImageFailureReport,
                        completion: @escaping (Result<UIImage, MindboxError>) -> Void)
-    func trackTargeting(id: String?, tags: [String: String]?)
+    func trackTargeting(_ inapps: [InAppTransitionData])
 
     func sendCollectedFailures()
 
@@ -50,6 +50,8 @@ class InAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
     let imageService: ImageDownloadServiceProtocol
     let tracker: InappTargetingTrackProtocol
     let failureManager: InappShowFailureManagerProtocol
+
+    private static let targetingBatchLimit = 100
 
     @Locked private var pendingTargetingFailureDetails: [InAppShowFailureReason: String] = [:]
 
@@ -130,13 +132,15 @@ class InAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
         }
     }
 
-    func trackTargeting(id: String?, tags: [String: String]?) {
-        if let id = id {
+    func trackTargeting(_ inapps: [InAppTransitionData]) {
+        for start in stride(from: 0, to: inapps.count, by: Self.targetingBatchLimit) {
+            let batch = Array(inapps.dropFirst(start).prefix(Self.targetingBatchLimit))
+            let ids = batch.map(\.inAppId)
             do {
-                try self.tracker.trackTargeting(id: id, tags: tags)
-                Logger.common(message: "Track InApp.Targeting. Id \(id)", level: .info, category: .inAppMessages)
+                try tracker.trackTargeting(batch)
+                Logger.common(message: "Track Inapp.TargetingBatch. Ids \(ids)", level: .info, category: .inAppMessages)
             } catch {
-                Logger.common(message: "Track InApp.Targeting failed with error: \(error)", level: .error, category: .inAppMessages)
+                Logger.common(message: "Track Inapp.TargetingBatch failed with error: \(error). Ids \(ids)", level: .error, category: .inAppMessages)
             }
         }
     }

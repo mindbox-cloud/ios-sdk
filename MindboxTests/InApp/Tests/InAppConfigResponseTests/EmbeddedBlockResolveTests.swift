@@ -134,7 +134,7 @@ struct EmbeddedBlockResolveTests {
     @Test("Resolving a place sends the targeting operation for the winner")
     func sendsTargetingForWinner() async {
         _ = await resolvePlace(Constants.place)
-        #expect(dataFacade.trackTargetingCalls.contains { $0.id == Constants.blockId })
+        #expect(dataFacade.targetedIds.contains(Constants.blockId))
     }
 
     @Test("A place resolved again does not vouch for the same in-app twice")
@@ -142,7 +142,7 @@ struct EmbeddedBlockResolveTests {
         _ = await resolvePlace(Constants.place)
         _ = await resolvePlace(Constants.place)
 
-        let vouched = dataFacade.trackTargetingCalls.filter { $0.id == Constants.blockId }
+        let vouched = dataFacade.targetedIds.filter { $0 == Constants.blockId }
         #expect(vouched.count == 1)
     }
 
@@ -151,7 +151,7 @@ struct EmbeddedBlockResolveTests {
         _ = await showable(everyId)
         _ = await showable(everyId)
 
-        let vouched = dataFacade.trackTargetingCalls.filter { $0.id == Constants.unlimitedStoryId }
+        let vouched = dataFacade.targetedIds.filter { $0 == Constants.unlimitedStoryId }
         #expect(vouched.count == 1)
     }
 
@@ -160,7 +160,7 @@ struct EmbeddedBlockResolveTests {
         _ = await showable(everyId, askedBy: Constants.blockId)
         _ = await showable(everyId, askedBy: Constants.mixedId)
 
-        let vouched = dataFacade.trackTargetingCalls.filter { $0.id == Constants.unlimitedStoryId }
+        let vouched = dataFacade.targetedIds.filter { $0 == Constants.unlimitedStoryId }
         #expect(vouched.count == 2)
     }
 
@@ -170,7 +170,7 @@ struct EmbeddedBlockResolveTests {
         SessionTemporaryStorage.shared.erase()
         _ = await showable(everyId)
 
-        let vouched = dataFacade.trackTargetingCalls.filter { $0.id == Constants.unlimitedStoryId }
+        let vouched = dataFacade.targetedIds.filter { $0 == Constants.unlimitedStoryId }
         #expect(vouched.count == 2)
     }
 
@@ -179,7 +179,7 @@ struct EmbeddedBlockResolveTests {
         let answer = await showableInOrder([Constants.unlimitedStoryId, Constants.unlimitedStoryId])
 
         #expect(answer == [Constants.unlimitedStoryId, Constants.unlimitedStoryId])
-        #expect(dataFacade.trackTargetingCalls.filter { $0.id == Constants.unlimitedStoryId }.count == 1)
+        #expect(dataFacade.targetedIds.filter { $0 == Constants.unlimitedStoryId }.count == 1)
     }
 
     @Test("The answer keeps the order the page asked in, a priority in-app included")
@@ -194,7 +194,7 @@ struct EmbeddedBlockResolveTests {
         SessionTemporaryStorage.shared.erase()
         _ = await resolvePlace(Constants.place)
 
-        let vouched = dataFacade.trackTargetingCalls.filter { $0.id == Constants.blockId }
+        let vouched = dataFacade.targetedIds.filter { $0 == Constants.blockId }
         #expect(vouched.count == 2)
     }
 
@@ -265,7 +265,7 @@ struct EmbeddedBlockResolveTests {
         let resolved = try #require(await resolvePlace(Constants.place, trigger: event))
 
         #expect(resolved.inAppId == Constants.operationBlockId)
-        #expect(Set(dataFacade.trackTargetingCalls.compactMap(\.id)) == [Constants.operationBlockId, Constants.blockId])
+        #expect(Set(dataFacade.targetedIds) == [Constants.operationBlockId, Constants.blockId])
     }
 
     @Test("A place in-app spent by its frequency still gets its targeting")
@@ -274,7 +274,7 @@ struct EmbeddedBlockResolveTests {
         persistenceStorage.shownDatesByInApp = [Constants.cappedBlockId: [Date()]]
 
         #expect(await resolvePlace(Constants.cappedPlace) == nil)
-        #expect(dataFacade.trackTargetingCalls.contains { $0.id == Constants.cappedBlockId })
+        #expect(dataFacade.targetedIds.contains(Constants.cappedBlockId))
     }
 
     @Test("A place in-app the A/B branch cut still gets its targeting")
@@ -283,7 +283,7 @@ struct EmbeddedBlockResolveTests {
         persistenceStorage.deviceUUID = Constants.deviceCuttingAbBlock
 
         #expect(await resolvePlace(Constants.abPlace, candidates: config.candidates) == nil)
-        #expect(dataFacade.trackTargetingCalls.contains { $0.id == Constants.abBlockId })
+        #expect(dataFacade.targetedIds.contains(Constants.abBlockId))
     }
 
     @Test("A place with no winner is undecided when a fetch failure cut a candidate, and the pass's buffered failures still go out")
@@ -364,7 +364,7 @@ struct EmbeddedBlockResolveTests {
         let resolved = try #require(await resolvePlace(Constants.place))
 
         #expect(resolved.inAppId == Constants.blockId)
-        #expect(dataFacade.trackTargetingCalls.contains { $0.id == Constants.directCallBlockId } == false)
+        #expect(!dataFacade.targetedIds.contains(Constants.directCallBlockId))
     }
 
     @Test("A place that goes back to an earlier winner vouches for it again")
@@ -375,9 +375,7 @@ struct EmbeddedBlockResolveTests {
         _ = await resolvePlace(Constants.place, trigger: event)
         _ = await resolvePlace(Constants.place)
 
-        let ids = dataFacade.trackTargetingCalls.compactMap(\.id)
-        #expect(ids.filter { $0 == Constants.blockId }.count == 2)
-        #expect(ids.filter { $0 == Constants.operationBlockId }.count == 1)
+        #expect(dataFacade.targetingBatches.map { $0.map(\.inAppId) } == [[Constants.blockId], [Constants.operationBlockId], [Constants.blockId]])
     }
 
     private func spendEveryShowBudget() {
@@ -445,7 +443,7 @@ struct EmbeddedBlockResolveTests {
     @Test("A page vouches for what it allows and never for a pure-embedded in-app")
     func pageVouchesForWhatItAllows() async {
         let allowed = await showable(everyId)
-        let vouched = Set(dataFacade.trackTargetingCalls.compactMap(\.id))
+        let vouched = Set(dataFacade.targetedIds)
 
         #expect(vouched == Set(allowed))
         #expect(!vouched.contains(Constants.blockId))
@@ -457,7 +455,7 @@ struct EmbeddedBlockResolveTests {
                                    inPool: candidates.inPool.filter { $0.id != Constants.unlimitedStoryId })
 
         #expect(await showable([Constants.unlimitedStoryId], candidates: cut).isEmpty)
-        #expect(dataFacade.trackTargetingCalls.contains { $0.id == Constants.unlimitedStoryId })
+        #expect(dataFacade.targetedIds.contains(Constants.unlimitedStoryId))
     }
 
     @Test("A spent once story is vouched for but left out of the answer")
@@ -466,13 +464,13 @@ struct EmbeddedBlockResolveTests {
         persistenceStorage.shownDatesByInApp = [Constants.onceStoryId: [Date()]]
 
         #expect(await showable([Constants.onceStoryId]).isEmpty)
-        #expect(dataFacade.trackTargetingCalls.contains { $0.id == Constants.onceStoryId })
+        #expect(dataFacade.targetedIds.contains(Constants.onceStoryId))
     }
 
     @Test("A story only an operation targets is not drawn for a page and not vouched for")
     func pageDropsAnOperationTargetedStory() async {
         #expect(await showable([Constants.operationStoryId]).isEmpty)
-        #expect(!dataFacade.trackTargetingCalls.contains { $0.id == Constants.operationStoryId })
+        #expect(!dataFacade.targetedIds.contains(Constants.operationStoryId))
     }
 
     // MARK: - The page's question and the network
@@ -617,25 +615,25 @@ struct EmbeddedBlockResolveTests {
         #expect(try #require(formData).inAppId == Constants.modalId)
     }
 
-    @Test("The startup catch-up vouches for no direct-call in-app")
-    func catchUpSkipsDirectCallInapps() async {
+    @Test("The start trigger vouches for no direct-call in-app")
+    func startTriggerSkipsDirectCallInapps() async {
         _ = await withCheckedContinuation { continuation in
             mapper.handleInapps(nil, candidates) { continuation.resume(returning: $0) }
         } as InAppFormData?
 
-        #expect(!dataFacade.targetingArray.contains(Constants.unlimitedStoryId))
-        #expect(!dataFacade.targetingArray.contains(Constants.onceStoryId))
+        #expect(!dataFacade.targetedIds.contains(Constants.unlimitedStoryId))
+        #expect(!dataFacade.targetedIds.contains(Constants.onceStoryId))
     }
 
-    @Test("The startup catch-up vouches for no in-app without an overlay variant")
-    func catchUpSkipsPureEmbeddedInapps() async {
+    @Test("The start trigger vouches for no in-app without an overlay variant")
+    func startTriggerSkipsPureEmbeddedInapps() async {
         _ = await withCheckedContinuation { continuation in
             mapper.handleInapps(nil, candidates) { continuation.resume(returning: $0) }
         } as InAppFormData?
 
-        #expect(!dataFacade.targetingArray.contains(Constants.blockId))
-        #expect(!dataFacade.targetingArray.contains(Constants.cappedBlockId))
-        #expect(dataFacade.targetingArray.contains(Constants.mixedId))
+        #expect(!dataFacade.targetedIds.contains(Constants.blockId))
+        #expect(!dataFacade.targetedIds.contains(Constants.cappedBlockId))
+        #expect(dataFacade.targetedIds.contains(Constants.mixedId))
     }
 
     @Test("A page keeps a mixed in-app — its overlay half can be drawn")
