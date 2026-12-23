@@ -53,6 +53,16 @@ struct MindboxOperationsTests {
         await pollUntil(value: { box.value }, condition: { $0 != nil })
     }
 
+    private func waitForLogLines(startingWith prefix: String, since start: Date, count: Int) async throws -> [String] {
+        try await pollUntil(
+            value: {
+                try MBLogStore.shared.fetchPeriod(start, .distantFuture)
+                    .map { $0.message.trimmingCharacters(in: .newlines) }
+                    .filter { $0.hasPrefix(prefix) }
+            },
+            condition: { $0.count >= count })
+    }
+
     // MARK: - Ordering
 
     @Test("Burst of async operations is persisted in call order")
@@ -118,28 +128,30 @@ struct MindboxOperationsTests {
 
     // MARK: - Caller in the log
 
+    @Test("The click line names the app as the caller, the push and the button")
+    func clickLineNamesAppPushAndButton() async throws {
+        let start = Date()
+
+        Mindbox.shared.pushClicked(uniqueKey: "clicked-push", buttonUniqueKey: "clicked-button")
+
+        let lines = try await waitForLogLines(startingWith: "Track Click", since: start, count: 1)
+        #expect(lines == ["Track Click, called from the app, uniqueKey: clicked-push, buttonUniqueKey: clicked-button"])
+    }
+
     @MainActor
-    @Test("The log tells a call made by MindboxAppDelegate from a call made by the app")
-    func logNamesTheCaller() async throws {
+    @Test("The visit line tells MindboxAppDelegate from the app")
+    func visitLineTellsDelegateFromApp() async throws {
         let start = Date()
         let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
 
         _ = MindboxAppDelegate().application(UIApplication.shared, continue: activity, restorationHandler: { _ in })
-        Mindbox.shared.track(.launch(nil))
-        Mindbox.shared.pushClicked(uniqueKey: "test-push-unique-key")
+        Mindbox.shared.track(.universalLink(activity))
 
-        let expected = [
+        let lines = try await waitForLogLines(startingWith: "Track Visit", since: start, count: 2)
+        #expect(lines == [
             "Track Visit, called from Mindbox/MindboxAppDelegate.swift",
-            "Track Visit, called from the app",
-            "Track Click, called from the app"
-        ]
-        let missing = try await pollUntil(
-            value: {
-                let messages = try MBLogStore.shared.fetchPeriod(start.addingTimeInterval(-1), .distantFuture).map(\.message)
-                return expected.filter { line in !messages.contains { $0.contains(line) } }
-            },
-            condition: { $0.isEmpty })
-        #expect(missing.isEmpty)
+            "Track Visit, called from the app"
+        ])
     }
 
     // MARK: - executeSyncOperation completion thread
