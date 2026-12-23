@@ -56,7 +56,7 @@ internal final class MindboxAppDelegateProxy: NSObject, UIApplicationDelegate, U
         }
         
         UIApplication.shared.registerForRemoteNotifications()
-        Mindbox.shared.track(.launch(launchOptions))
+        Mindbox.shared.track(.launch(launchOptions), calledFrom: #fileID)
         setupBGTasks(BGTasksNeeded: BGTasksNeeded)
 
         let targetClass = type(of: delegate)
@@ -247,7 +247,7 @@ extension MindboxAppDelegateProxy {
                         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Logger.common(message: "[MindboxAppDelegateProxy] [Delegate] didRegisterForRemoteNotificationsWithDeviceToken",
                       level: .debug, category: .appDelegate)
-        Mindbox.shared.apnsTokenUpdate(deviceToken: deviceToken)
+        Mindbox.shared.apnsTokenUpdate(deviceToken: deviceToken, calledFrom: #fileID)
         let selector = AppDelegateSelector.didRegisterForRemoteNotifications
         guard Self.addedBySDK[selector] != true else { return }
         if let imp = Self.originalIMPs[selector] {
@@ -334,8 +334,8 @@ extension MindboxAppDelegateProxy {
         Logger.common(message: "[MindboxAppDelegateProxy] [Delegate] didReceive notification response: \(response.notification.request.identifier)",
                       level: .debug, category: .appDelegate)
         let selector = AppDelegateSelector.didReceiveNotificationResponse
-        Mindbox.shared.pushClicked(response: response)
-        Mindbox.shared.track(.push(response))
+        Mindbox.shared.pushClicked(response: response, calledFrom: #fileID)
+        Mindbox.shared.track(.push(response), calledFrom: #fileID)
         
         if let bridgeClass = NSClassFromString("MindboxJsDeliveryBridge") as? NSObject.Type,
            bridgeClass.responds(to: Selector(("emit:"))) {

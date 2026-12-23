@@ -8,6 +8,8 @@
 
 import Testing
 import Foundation
+import MindboxLogger
+import UIKit
 @testable import Mindbox
 
 @Suite("Public operations contract", .serialized, .tags(.customOperation))
@@ -49,6 +51,16 @@ struct MindboxOperationsTests {
 
     private func waitForValue<T>(in box: ResultBox<T>) async -> T? {
         await pollUntil(value: { box.value }, condition: { $0 != nil })
+    }
+
+    private func waitForLogLines(startingWith prefix: String, since start: Date, count: Int) async throws -> [String] {
+        try await pollUntil(
+            value: {
+                try MBLogStore.shared.fetchPeriod(start, .distantFuture)
+                    .map { $0.message.trimmingCharacters(in: .newlines) }
+                    .filter { $0.hasPrefix(prefix) }
+            },
+            condition: { $0.count >= count })
     }
 
     // MARK: - Ordering
@@ -112,6 +124,34 @@ struct MindboxOperationsTests {
         let sentinel = try await waitForCustomEvents(named: "Test.AfterInvalidJson", count: 1)
         #expect(sentinel.count == 1)
         #expect(try fetchCustomEvents(named: "Test.BadJson").isEmpty)
+    }
+
+    // MARK: - Caller in the log
+
+    @Test("The click line names the app as the caller, the push and the button")
+    func clickLineNamesAppPushAndButton() async throws {
+        let start = Date()
+
+        Mindbox.shared.pushClicked(uniqueKey: "clicked-push", buttonUniqueKey: "clicked-button")
+
+        let lines = try await waitForLogLines(startingWith: "Track Click", since: start, count: 1)
+        #expect(lines == ["Track Click, called from the app, uniqueKey: clicked-push, buttonUniqueKey: clicked-button"])
+    }
+
+    @MainActor
+    @Test("The visit line tells MindboxAppDelegate from the app")
+    func visitLineTellsDelegateFromApp() async throws {
+        let start = Date()
+        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+
+        _ = MindboxAppDelegate().application(UIApplication.shared, continue: activity, restorationHandler: { _ in })
+        Mindbox.shared.track(.universalLink(activity))
+
+        let lines = try await waitForLogLines(startingWith: "Track Visit", since: start, count: 2)
+        #expect(lines == [
+            "Track Visit, called from Mindbox/MindboxAppDelegate.swift",
+            "Track Visit, called from the app"
+        ])
     }
 
     // MARK: - executeSyncOperation completion thread

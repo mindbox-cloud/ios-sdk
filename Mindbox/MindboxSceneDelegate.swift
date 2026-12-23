@@ -15,13 +15,13 @@ open class MindboxSceneDelegate: UIResponder, UIWindowSceneDelegate {
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions
     ) {
-        Mindbox.shared.track(.launchScene(connectionOptions))
+        Mindbox.shared.track(.launchScene(connectionOptions), calledFrom: #fileID)
     }
 
     open func scene(
         _ scene: UIScene,
         continue userActivity: NSUserActivity
     ) {
-        Mindbox.shared.track(.universalLink(userActivity))
+        Mindbox.shared.track(.universalLink(userActivity), calledFrom: #fileID)
     }
 }

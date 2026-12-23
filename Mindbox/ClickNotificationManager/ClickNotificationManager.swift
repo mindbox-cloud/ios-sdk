@@ -19,7 +19,7 @@ final class ClickNotificationManager {
         self.databaseRepository = databaseRepository
     }
 
-    func track(uniqueKey: String, buttonUniqueKey: String? = nil) throws {
+    func track(uniqueKey: String, buttonUniqueKey: String? = nil) throws -> TrackClick? {
         var trackMobilePushClick: TrackClick?
         if let buttonUniqueKey = buttonUniqueKey {
             if buttonUniqueKey == UNNotificationDefaultActionIdentifier {
@@ -31,15 +31,16 @@ final class ClickNotificationManager {
             trackMobilePushClick = TrackClick(messageUniqueKey: uniqueKey)
         }
         guard let encodable = trackMobilePushClick else {
-            return
+            return nil
         }
         let event = Event(type: .trackClick, body: BodyEncoder(encodable: encodable).body)
         try databaseRepository.create(event: event)
+        return encodable
     }
 
-    func track(response: UNNotificationResponse) throws {
+    func track(response: UNNotificationResponse) throws -> TrackClick? {
         let decoder = try NotificationDecoder<NotificationsPayloads.Click>(response: response)
         let payload = try decoder.decode()
-        try track(uniqueKey: payload.uniqueKey, buttonUniqueKey: response.actionIdentifier)
+        return try track(uniqueKey: payload.uniqueKey, buttonUniqueKey: response.actionIdentifier)
     }
 }

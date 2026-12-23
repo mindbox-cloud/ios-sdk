@@ -43,6 +43,8 @@ public class Mindbox: NSObject {
 
     private let eventQueue = DispatchQueue(label: "com.Mindbox.eventQueue")
 
+    private static let appCaller = "the app"
+
     var coreController: CoreController?
 
     weak var delegate: MindboxDelegate? {
@@ -152,10 +154,14 @@ public class Mindbox: NSObject {
         - deviceToken: A globally unique token that identifies this device to APNs
      */
     public func apnsTokenUpdate(deviceToken: Data) {
+        apnsTokenUpdate(deviceToken: deviceToken, calledFrom: Self.appCaller)
+    }
+
+    func apnsTokenUpdate(deviceToken: Data, calledFrom caller: String) {
         let token = deviceToken
             .map { String(format: "%02.2hhx", $0) }
             .joined()
-        Logger.common(message: "Did register for remote notifications with device token: \(token)", level: .info, category: .notification)
+        Logger.common(message: "Did register for remote notifications with device token: \(token), called from \(caller)", level: .info, category: .notification)
         if let persistenceAPNSToken = persistenceStorage?.apnsToken {
 
             if persistenceStorage?.needUpdateInfoOnce ?? true {
@@ -264,7 +270,7 @@ public class Mindbox: NSObject {
 
      */
     public func pushClicked(uniqueKey: String, buttonUniqueKey: String? = nil) {
-        enqueueClickTracking { try $0.track(uniqueKey: uniqueKey, buttonUniqueKey: buttonUniqueKey) }
+        enqueueClickTracking(calledFrom: Self.appCaller) { try $0.track(uniqueKey: uniqueKey, buttonUniqueKey: buttonUniqueKey) }
     }
 
     /**
@@ -378,15 +384,19 @@ public class Mindbox: NSObject {
 
     // MARK: - Operations pipeline
 
-    private func enqueueClickTracking(_ track: @escaping (ClickNotificationManager) throws -> Void) {
+    private func enqueueClickTracking(calledFrom caller: String, _ track: @escaping (ClickNotificationManager) throws -> TrackClick?) {
         guard let tracker = DI.inject(ClickNotificationManager.self) else {
             Logger.common(message: "Track Click dropped: ClickNotificationManager is nil", level: .error, category: .notification)
             return
         }
         eventQueue.async {
             do {
-                try track(tracker)
-                Logger.common(message: "Track Click", level: .info, category: .notification)
+                guard let click = try track(tracker) else {
+                    Logger.common(message: "Track Click skipped: the push was dismissed, called from \(caller)", level: .info, category: .notification)
+                    return
+                }
+                let button = click.buttonUniqueKey.map { ", buttonUniqueKey: \($0)" } ?? ""
+                Logger.common(message: "Track Click, called from \(caller), uniqueKey: \(click.messageUniqueKey)\(button)", level: .info, category: .notification)
             } catch {
                 Logger.common(message: "Track UNNotificationResponse failed with error: \(error)", level: .error, category: .notification)
             }
@@ -469,7 +479,11 @@ public class Mindbox: NSObject {
 
      */
     public func pushClicked(response: UNNotificationResponse) {
-        enqueueClickTracking { try $0.track(response: response) }
+        pushClicked(response: response, calledFrom: Self.appCaller)
+    }
+
+    func pushClicked(response: UNNotificationResponse, calledFrom caller: String) {
+        enqueueClickTracking(calledFrom: caller) { try $0.track(response: response) }
     }
 
     /**
@@ -480,6 +494,11 @@ public class Mindbox: NSObject {
 
      */
     public func track(_ type: TrackVisitType) {
+        track(type, calledFrom: Self.appCaller)
+    }
+
+    func track(_ type: TrackVisitType, calledFrom caller: String) {
+        Logger.common(message: "Track Visit, called from \(caller)", level: .info, category: .visit)
         guard let trackVisitManager = trackVisitManager else {
             Logger.common(message: "Track Visit dropped: trackVisitManager is nil", level: .error, category: .visit)
             return
@@ -499,6 +518,7 @@ public class Mindbox: NSObject {
 
      */
     public func track(data: TrackVisitData) {
+        Logger.common(message: "Track Visit, called from \(Self.appCaller)", level: .info, category: .visit)
         guard let trackVisitManager = trackVisitManager else {
             Logger.common(message: "Track Visit dropped: trackVisitManager is nil", level: .error, category: .visit)
             return
