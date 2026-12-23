@@ -8,6 +8,7 @@
 
 import Testing
 import Foundation
+import MindboxLogger
 @testable import Mindbox
 
 // MARK: - Real MBPersistenceStorage: installed state + date round-trips
@@ -75,6 +76,21 @@ struct MBPersistenceStorageDateTests {
                 testCase.get() == nil,
                 "\(testCase.name) must be nil after being cleared."
             )
+        }
+    }
+
+    @Test("A UserDefaults size warning, which iOS posts without an object on every write, is logged once per launch")
+    func sizeLimitWarningLoggedOnce() throws {
+        let notificationCenter = NotificationCenter()
+        let start = Date()
+
+        try withExtendedLifetime(MBPersistenceStorage(defaults: MBPersistenceStorage.defaults, notificationCenter: notificationCenter)) {
+            notificationCenter.post(name: UserDefaults.sizeLimitExceededNotification, object: nil)
+            notificationCenter.post(name: UserDefaults.sizeLimitExceededNotification, object: nil)
+
+            let warnings = try MBLogStore.shared.fetchPeriod(start, .distantFuture)
+                .filter { $0.message.contains("UserDefaults nears its 4 MB limit") }
+            #expect(warnings.map(\.level) == [.error])
         }
     }
 }
