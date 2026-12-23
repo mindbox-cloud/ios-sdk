@@ -84,8 +84,12 @@ struct Event: EventProtocol {
     let body: String
 
     init(type: Operation, body: String) {
+        self.init(type: type, body: body, enqueueDate: Date())
+    }
+
+    init(type: Operation, body: String, enqueueDate: Date) {
         self.transactionId = UUID().uuidString
-        self.enqueueTimeStamp = Date().timeIntervalSince1970
+        self.enqueueTimeStamp = enqueueDate.timeIntervalSince1970
         self.type = type
         self.body = body
         self.serialNumber = nil

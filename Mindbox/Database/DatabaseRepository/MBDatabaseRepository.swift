@@ -277,12 +277,20 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
         }
     }
 
-    func erase() throws {
+    func erase(enqueuedBefore date: Date, orOfTypes types: [Event.Operation]) throws {
 
         let entityName = "CDEvent"
+        let predicate = NSPredicate(
+            format: "%K < %@ OR %K IN %@",
+            argumentArray: [
+                #keyPath(CDEvent.timestamp), date.timeIntervalSince1970,
+                #keyPath(CDEvent.type), types.map(\.rawValue)
+            ]
+        )
 
         if store.type == NSInMemoryStoreType {
             let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
+            fetch.predicate = predicate
             fetch.includesPropertyValues = false
 
             try context.executePerformAndWait {
@@ -298,6 +306,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
         }
 
         let fetch  = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
+        fetch.predicate = predicate
         let delete = NSBatchDeleteRequest(fetchRequest: fetch)
         delete.resultType = .resultTypeObjectIDs
 

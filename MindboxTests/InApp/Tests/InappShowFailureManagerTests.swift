@@ -811,7 +811,7 @@ private final class InappShowFailureDatabaseRepositoryMock: DatabaseRepositoryPr
         0
     }
 
-    func erase() throws {
+    func erase(enqueuedBefore date: Date, orOfTypes types: [Event.Operation]) throws {
         stateQueue.sync {
             _createdEvents.removeAll()
         }
