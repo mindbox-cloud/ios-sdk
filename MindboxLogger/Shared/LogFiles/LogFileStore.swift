@@ -10,7 +10,30 @@ protocol LogFileWriting {
 extension FileHandle: LogFileWriting {}
 
 extension OSSignposter {
-    static let logStore = OSSignposter(logHandle: OSLog(subsystem: "cloud.Mindbox", category: .dynamicTracing))
+    static let logStore = OSSignposter(logHandle: OSLog(subsystem: Logger.subsystem, category: .dynamicTracing))
+}
+
+struct LogStoreErrorConsole {
+    let console: LogConsole
+    let level: () -> LogLevel
+    let now: () -> Date
+
+    func write(_ message: String) {
+        guard level() <= .error else {
+            return
+        }
+        console.write(.storeError("Log store error: \(message)", at: now()), subsystem: Logger.subsystem)
+    }
+
+    @discardableResult
+    func attempt<Result>(_ step: String, _ work: () throws -> Result) -> Result? {
+        do {
+            return try work()
+        } catch {
+            write("\(step) \(error.codes)")
+            return nil
+        }
+    }
 }
 
 final class LogFileStore {
@@ -81,6 +104,8 @@ final class LogFileStore {
     private static let pendingRecordOverhead = 128
     private static let backlogReason = "backlog"
 
+    let errorConsole: LogStoreErrorConsole
+
     private let directory: LogFileDirectory
     private let fileLimit: Int
     private let quota: Int
@@ -113,6 +138,7 @@ final class LogFileStore {
         launch: LaunchContext,
         queue: DispatchQueue,
         console: LogConsole,
+        consoleLevel: @escaping () -> LogLevel,
         now: @escaping () -> Date = Date.init,
         openWriter: @escaping (URL) throws -> LogFileWriting = { try FileHandle(forWritingTo: $0) }
     ) {
@@ -123,6 +149,7 @@ final class LogFileStore {
         launchTime = LogRecord.time(of: now())
         self.queue = queue
         self.console = console
+        errorConsole = LogStoreErrorConsole(console: console, level: consoleLevel, now: now)
         self.now = now
         self.openWriter = openWriter
         self.pendingLimit = pendingLimit
@@ -192,6 +219,7 @@ final class LogFileStore {
         if taken.overflowCount > 0 {
             droppedCount += taken.overflowCount
             addDropReason(Self.backlogReason)
+            errorConsole.write(Self.dropMessage(taken.overflowCount, reasons: [Self.backlogReason]))
         }
         let kept = taken.records.dropFirst(taken.deletedCount ?? 0)
         if !kept.isEmpty {
@@ -263,12 +291,11 @@ final class LogFileStore {
         guard droppedCount > 0 else {
             return nil
         }
-        return LogRecord(
-            time: LogRecord.time(of: now()),
-            level: .error,
-            category: LogCategory.loggerDatabase.rawValue,
-            message: "dropped \(droppedCount) lines: \(dropReasons.joined(separator: ", "))"
-        )
+        return .storeError(Self.dropMessage(droppedCount, reasons: dropReasons), at: now())
+    }
+
+    private static func dropMessage(_ count: Int, reasons: [String]) -> String {
+        "dropped \(count) lines: \(reasons.joined(separator: ", "))"
     }
 
     private func commit(_ chunk: Chunk, records: ArraySlice<Data>, to file: OpenFile) {
@@ -278,7 +305,7 @@ final class LogFileStore {
             let landed = landedBytes(of: chunk, in: file)
             closeCurrent()
             dropUnlanded(chunk, records: records, landed: landed)
-            addDropReason("write \(error.codes)")
+            linesDropped(at: "write", error)
             separatorOwed = true
             return
         }
@@ -292,7 +319,7 @@ final class LogFileStore {
     }
 
     private func landedBytes(of chunk: Chunk, in file: OpenFile) -> Int {
-        guard let end = try? file.writer.seekToEnd() else {
+        guard let end = errorConsole.attempt("seek", file.writer.seekToEnd) else {
             return 0
         }
         return min(max(Int(end) - file.size, 0), chunk.data.count)
@@ -398,14 +425,14 @@ final class LogFileStore {
 
     private func removeOldestFile() -> Int {
         let oldest = older.removeFirst()
-        try? directory.remove(oldest.file)
+        errorConsole.attempt("remove \(oldest.file.url.lastPathComponent)") { try directory.remove(oldest.file) }
         return oldest.size
     }
 
     private func removeAllFiles() {
         closeCurrent()
         older = []
-        try? directory.removeAll()
+        errorConsole.attempt("remove all", directory.removeAll)
     }
 
     private func totalSize() -> Int {
@@ -413,13 +440,21 @@ final class LogFileStore {
     }
 
     private func closeCurrent() {
-        try? current?.writer.close()
+        if let current {
+            errorConsole.attempt("close", current.writer.close)
+        }
         current = nil
     }
 
     private func openFailed(_ error: Error) {
-        addDropReason("open \(error.codes)")
+        linesDropped(at: "open", error)
         nextOpenAttempt = now().addingTimeInterval(Self.openRetryDelay)
+    }
+
+    private func linesDropped(at step: String, _ error: Error) {
+        let reason = "\(step) \(error.codes)"
+        addDropReason(reason)
+        errorConsole.write(reason)
     }
 
     private func addDropReason(_ reason: String) {
@@ -440,6 +475,12 @@ final class LogFileStore {
     private static func isLanded(lineEnd: Int, landed: Int) -> Bool {
         let contentEnd = lineEnd - 1
         return contentEnd <= landed
+    }
+}
+
+private extension LogRecord {
+    static func storeError(_ message: String, at date: Date) -> LogRecord {
+        LogRecord(time: time(of: date), level: .error, category: LogCategory.loggerDatabase.rawValue, message: message)
     }
 }
 

@@ -10,7 +10,7 @@ import Foundation
 
 public class MBLogger {
 
-    public static let shared = MBLogger(store: .shared)
+    public static let shared: MBLogger = .init(store: .shared)
 
     /**
      ### Levels:

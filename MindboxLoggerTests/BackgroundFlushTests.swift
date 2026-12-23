@@ -79,6 +79,7 @@ struct BackgroundFlushTests {
             launch: launch,
             queue: queue,
             console: RecordingLogConsole(),
+            consoleLevel: { .error },
             now: { Date(timeIntervalSince1970: 1_765_792_800) }
         )
         let records = (1...3).map { LogRecord(time: Self.recordTime, level: .info, category: "general", message: "r\($0)") }

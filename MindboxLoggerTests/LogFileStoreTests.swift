@@ -550,7 +550,7 @@ final class LogFileStoreTests {
         queue.sync {}
         store.append(records[1], consoleSubsystem: "cloud.Mindbox")
         queue.sync {}
-        #expect(console.lines == records.map { .init(record: $0, subsystem: "cloud.Mindbox") })
+        #expect(console.lines == [storeError("write TestDisk 28")] + records.map { .init(record: $0, subsystem: "cloud.Mindbox") })
     }
 
     @Test func consoleLinesGoOutForRecordsCutByDeleteAll() throws {
@@ -571,6 +571,7 @@ final class LogFileStoreTests {
         pendingLimit: Int = 8_388_608,
         messageLimit: Int = 524_288,
         launch: LaunchContext,
+        consoleLevel: LogLevel = .error,
         now: @escaping () -> Date = { LogFileStoreTests.clock },
         openWriter: @escaping (URL) throws -> LogFileWriting = { try FileHandle(forWritingTo: $0) }
     ) -> LogFileStore {
@@ -583,8 +584,16 @@ final class LogFileStoreTests {
             launch: launch,
             queue: queue,
             console: console,
+            consoleLevel: { consoleLevel },
             now: now,
             openWriter: openWriter
+        )
+    }
+
+    private func storeError(_ message: String) -> RecordingLogConsole.Line {
+        .init(
+            record: LogRecord(time: Self.launchTime, level: .error, category: "loggerDatabase", message: "Log store error: \(message)"),
+            subsystem: "cloud.Mindbox"
         )
     }
 

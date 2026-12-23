@@ -24,7 +24,8 @@ public final class MBLogStore {
             quota: LoggerDBConfig.default.dbSizeLimitKB * 1024,
             launch: .current(),
             queue: DispatchQueue(label: "com.Mindbox.loggerManager", qos: .utility),
-            console: OSLogConsole()
+            console: OSLogConsole(),
+            consoleLevel: { MBLogger.shared.logLevel }
         ),
         legacyLocations: {
             LegacyLogStoreCleanup.locations(applicationGroupIdentifier: MBLoggerUtilitiesFetcher().applicationGroupIdentifier)
@@ -39,7 +40,7 @@ public final class MBLogStore {
         store.perform {
             let signposter = OSSignposter.logStore
             let interval = signposter.beginInterval("log.startup")
-            LegacyLogStoreCleanup(directories: legacyLocations()).run()
+            LegacyLogStoreCleanup(directories: legacyLocations()).run(errorConsole: store.errorConsole)
             signposter.endInterval("log.startup", interval)
         }
         let flush = BackgroundFlush(scheduler: UIApplicationBackgroundTasks(), enqueue: store.perform)

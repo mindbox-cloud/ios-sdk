@@ -14,10 +14,11 @@ struct LegacyLogStoreCleanup {
         return [container, caches]
     }
 
-    func run() {
+    func run(errorConsole: LogStoreErrorConsole) {
         for directory in directories {
             for name in Self.fileNames {
-                try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+                let file = directory.appendingPathComponent(name)
+                errorConsole.attempt("remove \(name)") { try FileManager.default.removeItemIfExists(at: file) }
             }
         }
     }

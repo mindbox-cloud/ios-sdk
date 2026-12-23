@@ -9,6 +9,11 @@ final class LegacyLogStoreCleanupTests {
 
     private let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("LegacyLogStoreCleanupTests-\(UUID().uuidString)", isDirectory: true)
+    private let console = RecordingLogConsole()
+
+    private var errorConsole: LogStoreErrorConsole {
+        LogStoreErrorConsole(console: console, level: { .error }, now: Date.init)
+    }
 
     deinit {
         try? FileManager.default.removeItem(at: root)
@@ -17,7 +22,7 @@ final class LegacyLogStoreCleanupTests {
     @Test func removesAllThreeFilesInBothDirectories() throws {
         let directories = try ["group", "caches"].map(makeDirectory)
         try directories.forEach { try seed(Self.legacyNames, in: $0) }
-        LegacyLogStoreCleanup(directories: directories).run()
+        LegacyLogStoreCleanup(directories: directories).run(errorConsole: errorConsole)
         #expect(try directories.map(fileNames) == [[], []])
     }
 
@@ -25,14 +30,15 @@ final class LegacyLogStoreCleanupTests {
         let missing = root.appendingPathComponent("missing", isDirectory: true)
         let present = try makeDirectory("caches")
         try seed(["CDLogMessage.sqlite-shm"], in: present)
-        LegacyLogStoreCleanup(directories: [missing, present]).run()
+        LegacyLogStoreCleanup(directories: [missing, present]).run(errorConsole: errorConsole)
         #expect(try fileNames(in: present) == [])
+        #expect(console.lines == [])
     }
 
     @Test func leavesOtherFilesAlone() throws {
         let directory = try makeDirectory("group")
         try seed(Self.legacyNames + ["MBDatabase.sqlite"], in: directory)
-        LegacyLogStoreCleanup(directories: [directory]).run()
+        LegacyLogStoreCleanup(directories: [directory]).run(errorConsole: errorConsole)
         #expect(try fileNames(in: directory) == ["MBDatabase.sqlite"])
     }
 
