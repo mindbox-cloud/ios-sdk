@@ -404,6 +404,7 @@
 		A11C2D3E4F5566778899AA02 /* FirstInitializationDateTimeMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11C2D3E4F5566778899AA02 /* FirstInitializationDateTimeMigrationTests.swift */; };
 		A11C2D3E4F5566778899AA11 /* DeviceUUIDInitializationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11C2D3E4F5566778899AA11 /* DeviceUUIDInitializationTests.swift */; };
 		ABCDBA5AE75E24C2C0F3C3F4 /* IntegrationFrameworkInitializationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75E24C2C0F3C3F4C14BA220 /* IntegrationFrameworkInitializationTests.swift */; };
+		6DE1F35A39709AA2EFB91967 /* FirstUnlockHoldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6611A8F80D010ECCE767E0F5 /* FirstUnlockHoldTests.swift */; };
 		9581B052407D1007519F1787 /* TrackingIdsInfoUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3499786D9C9C034C43AAB136 /* TrackingIdsInfoUpdateTests.swift */; };
 		A11C2D3E4F5566778899AA12 /* MBPersistenceStorageDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11C2D3E4F5566778899AA12 /* MBPersistenceStorageDateTests.swift */; };
 		A11FBE8929DD76BF00F5FB7B /* InAppMessagesEventSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FBE8829DD76BF00F5FB7B /* InAppMessagesEventSender.swift */; };
@@ -1294,6 +1295,7 @@
 		B11C2D3E4F5566778899AA02 /* FirstInitializationDateTimeMigrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FirstInitializationDateTimeMigrationTests.swift; sourceTree = "<group>"; };
 		B11C2D3E4F5566778899AA11 /* DeviceUUIDInitializationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceUUIDInitializationTests.swift; sourceTree = "<group>"; };
 		E75E24C2C0F3C3F4C14BA220 /* IntegrationFrameworkInitializationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IntegrationFrameworkInitializationTests.swift; sourceTree = "<group>"; };
+		6611A8F80D010ECCE767E0F5 /* FirstUnlockHoldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstUnlockHoldTests.swift; sourceTree = "<group>"; };
 		3499786D9C9C034C43AAB136 /* TrackingIdsInfoUpdateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrackingIdsInfoUpdateTests.swift; sourceTree = "<group>"; };
 		B11C2D3E4F5566778899AA12 /* MBPersistenceStorageDateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MBPersistenceStorageDateTests.swift; sourceTree = "<group>"; };
 		B33127AE2760C53700CF747E /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = SOURCE_ROOT; };
@@ -3010,6 +3012,7 @@
 				B11C2D3E4F5566778899AA01 /* FirstInitializationDateTimeRuntimeTests.swift */,
 				B11C2D3E4F5566778899AA11 /* DeviceUUIDInitializationTests.swift */,
 				E75E24C2C0F3C3F4C14BA220 /* IntegrationFrameworkInitializationTests.swift */,
+				6611A8F80D010ECCE767E0F5 /* FirstUnlockHoldTests.swift */,
 				3499786D9C9C034C43AAB136 /* TrackingIdsInfoUpdateTests.swift */,
 				B11C2D3E4F5566778899AA12 /* MBPersistenceStorageDateTests.swift */,
 			);
@@ -5087,6 +5090,7 @@
 				A11C2D3E4F5566778899AA01 /* FirstInitializationDateTimeRuntimeTests.swift in Sources */,
 				A11C2D3E4F5566778899AA11 /* DeviceUUIDInitializationTests.swift in Sources */,
 				ABCDBA5AE75E24C2C0F3C3F4 /* IntegrationFrameworkInitializationTests.swift in Sources */,
+				6DE1F35A39709AA2EFB91967 /* FirstUnlockHoldTests.swift in Sources */,
 				9581B052407D1007519F1787 /* TrackingIdsInfoUpdateTests.swift in Sources */,
 				A11C2D3E4F5566778899AA12 /* MBPersistenceStorageDateTests.swift in Sources */,
 				A11C2D3E4F5566778899AA02 /* FirstInitializationDateTimeMigrationTests.swift in Sources */,
