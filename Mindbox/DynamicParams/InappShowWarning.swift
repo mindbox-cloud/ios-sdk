@@ -32,8 +32,8 @@ struct InappShowWarning: Encodable, Equatable {
 extension InappShowWarning {
     static func warnings(for outcome: TicketOutcome) -> [InappShowWarning] {
         switch outcome {
-        case .providerFailed(let errorType):
-            return [InappShowWarning(reason: .ticketProviderFailed, details: errorType)]
+        case .providerFailed(let errorCode):
+            return [InappShowWarning(reason: .ticketProviderFailed, details: errorCode)]
         case .timedOut:
             return [InappShowWarning(reason: .ticketProviderTimeout, details: nil)]
         case .ticket, .noTicket, .noProvider:

@@ -215,6 +215,29 @@ struct EmbeddedBlockWebViewProviderTests {
         #expect(show.tags == EmbeddedBlockWebContent.stub.tags)
     }
 
+    @Test("A block hands the warnings of its content to the show", arguments: [
+        [InappShowWarning(reason: .ticketProviderFailed, details: "NSURLErrorDomain -1004")],
+        [InappShowWarning(reason: .ticketProviderTimeout, details: nil)],
+        []
+    ])
+    func showCarriesTheContentWarnings(_ warnings: [InappShowWarning]) throws {
+        let stub = EmbeddedBlockWebContent.stub
+        let content = EmbeddedBlockWebContent(inAppId: stub.inAppId,
+                                              baseUrl: stub.baseUrl,
+                                              contentUrl: stub.contentUrl,
+                                              frequency: .unlimited,
+                                              tags: stub.tags,
+                                              params: [:],
+                                              warnings: warnings)
+        let bed = EmbeddedBlockTestBed(resolution: .content(content))
+
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        let show = try #require(bed.accounting.shows.first)
+        #expect(show.warnings == warnings)
+    }
+
     @Test("A show is accounted from the content the block was given, whatever the place resolves to later")
     func showIsAccountedFromTheSnapshot() throws {
         let bed = EmbeddedBlockTestBed(resolution: .content(.counted()))

@@ -62,11 +62,11 @@ final class InAppMessagesTrackerTests {
         try tracker.trackView(id: "inapp-1",
                               timeToDisplay: "150",
                               tags: nil,
-                              warnings: [InappShowWarning(reason: .ticketProviderFailed, details: "URLError")])
+                              warnings: [InappShowWarning(reason: .ticketProviderFailed, details: "NSURLErrorDomain -1004")])
         let warnings = try #require(bodyObject()?["warnings"] as? [[String: Any]])
         #expect(warnings.count == 1)
         #expect(warnings.first?["reason"] as? String == "ticket_provider_failed")
-        #expect(warnings.first?["details"] as? String == "URLError")
+        #expect(warnings.first?["details"] as? String == "NSURLErrorDomain -1004")
     }
 
     @Test("trackView sends the provider timeout with an explicit null details")

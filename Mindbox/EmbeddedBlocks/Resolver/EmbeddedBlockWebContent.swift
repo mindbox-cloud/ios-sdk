@@ -26,6 +26,8 @@ struct EmbeddedBlockWebContent: Equatable {
 
     let delayTime: String?
 
+    let warnings: [InappShowWarning]
+
     init(inAppId: String,
          baseUrl: String,
          contentUrl: String,
@@ -33,7 +35,8 @@ struct EmbeddedBlockWebContent: Equatable {
          isPriority: Bool = false,
          tags: [String: String]?,
          params: [String: JSONValue],
-         delayTime: String? = nil) {
+         delayTime: String? = nil,
+         warnings: [InappShowWarning] = []) {
         self.inAppId = inAppId
         self.baseUrl = baseUrl
         self.contentUrl = contentUrl
@@ -42,6 +45,7 @@ struct EmbeddedBlockWebContent: Equatable {
         self.tags = tags
         self.params = params
         self.delayTime = delayTime
+        self.warnings = warnings
     }
 
     func isSamePage(as other: EmbeddedBlockWebContent) -> Bool {

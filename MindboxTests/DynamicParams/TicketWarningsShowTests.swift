@@ -96,12 +96,12 @@ struct TicketWarningsShowTests {
 
     // MARK: - Tests
 
-    @Test("A rejected ticket request puts ticket_provider_failed with the error type into Inapp.Show")
+    @Test("A rejected ticket request puts ticket_provider_failed with the error domain and code into Inapp.Show")
     func providerFailed() async {
-        await showAfterTicket(.providerFailed(errorType: "URLError"))
+        await showAfterTicket(.providerFailed(errorCode: "NSURLErrorDomain -1004"))
 
         #expect(tracker.views.count == 1)
-        #expect(tracker.views.first?.warnings == [InappShowWarning(reason: .ticketProviderFailed, details: "URLError")])
+        #expect(tracker.views.first?.warnings == [InappShowWarning(reason: .ticketProviderFailed, details: "NSURLErrorDomain -1004")])
     }
 
     @Test("A timed out ticket request puts ticket_provider_timeout into Inapp.Show")
@@ -143,7 +143,7 @@ struct TicketWarningsShowTests {
     @Test("A failed presentation after the provider failure sends no Inapp.Show")
     func presentationFailed() async {
         await startShow(inapp(id: "1", required: true))
-        ticketSpy.answerAll(with: .providerFailed(errorType: "URLError"))
+        ticketSpy.answerAll(with: .providerFailed(errorCode: "NSURLErrorDomain -1004"))
         await awaitMainQueue()
         presentationManagerMock.receivedOnError?(.webviewLoadFailed("timeout"))
 
@@ -152,7 +152,7 @@ struct TicketWarningsShowTests {
 
     @Test("Each outcome maps to its warnings",
           arguments: [
-            (TicketOutcome.providerFailed(errorType: "NSError"), [InappShowWarning(reason: .ticketProviderFailed, details: "NSError")]),
+            (TicketOutcome.providerFailed(errorCode: "test 1"), [InappShowWarning(reason: .ticketProviderFailed, details: "test 1")]),
             (.timedOut, [InappShowWarning(reason: .ticketProviderTimeout, details: nil)]),
             (.ticket("dummy"), []),
             (.noTicket, []),

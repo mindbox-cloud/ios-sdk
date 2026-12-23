@@ -102,15 +102,24 @@ struct TicketServiceTests {
         let service = makeService()
         service.setProvider { $0.reject(NSError(domain: "test", code: 1)) }
 
-        #expect(await request(service) == .providerFailed(errorType: "NSError"))
+        #expect(await request(service) == .providerFailed(errorCode: "test 1"))
     }
 
-    @Test("A rejection carries the Swift error type without its description")
-    func rejectionCarriesSwiftErrorType() async {
+    @Test("A rejection carries the domain and code of a private Swift error, without the unstable context or the description")
+    func rejectionCarriesSwiftErrorCode() async {
         let service = makeService()
         service.setProvider { $0.reject(TicketTestError.tokenExpired(reason: "client secret")) }
 
-        #expect(await request(service) == .providerFailed(errorType: "TicketTestError"))
+        #expect(await request(service) == .providerFailed(errorCode: "MindboxTests.TicketTestError 0"))
+    }
+
+    @Test("An error code is the error's domain and code", arguments: [
+        (URLError(.cannotConnectToHost) as Error, "NSURLErrorDomain -1004"),
+        (NSError(domain: "com.shop.auth", code: 401, userInfo: [NSLocalizedDescriptionKey: "Refresh token expired"]), "com.shop.auth 401"),
+        (TicketTestCustomError() as Error, "com.shop.ticket 42")
+    ])
+    func errorCodeIsDomainAndCode(_ error: Error, _ expected: String) {
+        #expect(TicketService.errorCode(of: error) == expected)
     }
 
     @Test("A rejection after the timeout leaves a single timedOut completion")
@@ -475,4 +484,9 @@ private final class FlagBox {
 
 private enum TicketTestError: Error {
     case tokenExpired(reason: String)
+}
+
+private struct TicketTestCustomError: CustomNSError {
+    static var errorDomain: String { "com.shop.ticket" }
+    var errorCode: Int { 42 }
 }

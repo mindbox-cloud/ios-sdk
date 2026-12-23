@@ -68,6 +68,16 @@ struct InappShowAccountantTests {
         #expect(budget.commits == [.init(owner: .place("place"), inAppId: "inapp-1", frequency: .unlimited)])
     }
 
+    @Test("A block show sends Inapp.Show with its warnings")
+    func blockShowSendsItsWarnings() {
+        var shown = show(.unlimited)
+        shown.warnings = [InappShowWarning(reason: .ticketProviderTimeout, details: nil)]
+
+        accountant.recordBlockShow(shown, at: "place", sessionEpoch: sessionEpoch)
+
+        #expect(tracker.lastWarnings == [InappShowWarning(reason: .ticketProviderTimeout, details: nil)])
+    }
+
     @Test("A block's show reaches the storage after the session ledger's hold, so a UserDefaults observer that reads the ledger finds it free")
     func blockShowHistoryIsWrittenOutsideTheLedgersLock() throws {
         let storage = try #require(HostObservedHistoryStorage())
