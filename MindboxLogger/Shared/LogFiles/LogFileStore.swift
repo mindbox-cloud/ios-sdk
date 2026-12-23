@@ -13,13 +13,19 @@ extension OSSignposter {
     static let logStore = OSSignposter(logHandle: OSLog(subsystem: Logger.subsystem, category: .dynamicTracing))
 }
 
-struct LogStoreErrorConsole {
-    let console: LogConsole
-    let level: () -> LogLevel
-    let now: () -> Date
+final class LogStoreErrorConsole {
+    @Locked var level: LogLevel = .error
+
+    private let console: LogConsole
+    private let now: () -> Date
+
+    init(console: LogConsole, now: @escaping () -> Date) {
+        self.console = console
+        self.now = now
+    }
 
     func write(_ message: String) {
-        guard level() <= .error else {
+        guard level <= .error else {
             return
         }
         console.write(.storeError("Log store error: \(message)", at: now()), subsystem: Logger.subsystem)
@@ -138,7 +144,6 @@ final class LogFileStore {
         launch: LaunchContext,
         queue: DispatchQueue,
         console: LogConsole,
-        consoleLevel: @escaping () -> LogLevel,
         now: @escaping () -> Date = Date.init,
         openWriter: @escaping (URL) throws -> LogFileWriting = { try FileHandle(forWritingTo: $0) }
     ) {
@@ -149,7 +154,7 @@ final class LogFileStore {
         launchTime = LogRecord.time(of: now())
         self.queue = queue
         self.console = console
-        errorConsole = LogStoreErrorConsole(console: console, level: consoleLevel, now: now)
+        errorConsole = LogStoreErrorConsole(console: console, now: now)
         self.now = now
         self.openWriter = openWriter
         self.pendingLimit = pendingLimit

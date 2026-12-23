@@ -12,7 +12,7 @@ final class LegacyLogStoreCleanupTests {
     private let console = RecordingLogConsole()
 
     private var errorConsole: LogStoreErrorConsole {
-        LogStoreErrorConsole(console: console, level: { .error }, now: Date.init)
+        LogStoreErrorConsole(console: console, now: Date.init)
     }
 
     deinit {

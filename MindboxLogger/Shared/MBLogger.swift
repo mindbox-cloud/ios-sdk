@@ -10,7 +10,7 @@ import Foundation
 
 public class MBLogger {
 
-    public static let shared: MBLogger = .init(store: .shared)
+    public static let shared = MBLogger(store: .shared)
 
     /**
      ### Levels:
@@ -23,7 +23,10 @@ public class MBLogger {
      
      - Note: `.error` by default; `.none` for disable logging
      */
-    public var logLevel: LogLevel = .error
+    public var logLevel: LogLevel {
+        get { store.consoleLevel }
+        set { store.consoleLevel = newValue }
+    }
 
     private let store: MBLogStore
 

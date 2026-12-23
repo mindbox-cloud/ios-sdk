@@ -24,13 +24,17 @@ public final class MBLogStore {
             quota: LoggerDBConfig.default.dbSizeLimitKB * 1024,
             launch: .current(),
             queue: DispatchQueue(label: "com.Mindbox.loggerManager", qos: .utility),
-            console: OSLogConsole(),
-            consoleLevel: { MBLogger.shared.logLevel }
+            console: OSLogConsole()
         ),
         legacyLocations: {
             LegacyLogStoreCleanup.locations(applicationGroupIdentifier: MBLoggerUtilitiesFetcher().applicationGroupIdentifier)
         }
     )
+
+    var consoleLevel: LogLevel {
+        get { store.errorConsole.level }
+        set { store.errorConsole.level = newValue }
+    }
 
     private let store: LogFileStore
     private let observers: [NSObjectProtocol]

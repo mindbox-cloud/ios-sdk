@@ -603,23 +603,12 @@ final class LogFileStoreTests {
         ])
     }
 
-    @Test(arguments: [(LogLevel.debug, 1), (.error, 1), (.fault, 0), (.none, 0)])
-    func storageErrorObeysTheConsoleLevelTheHostSet(level: LogLevel, lines: Int) throws {
-        let disk = DiskSpy()
-        disk.writeErrors = [Self.diskFull]
-        let store = makeStore(launch: try Self.launch("first"), consoleLevel: level, openWriter: disk.open)
-        store.append(try Self.record(1))
-        queue.sync {}
-        #expect(console.lines.count == lines)
-    }
-
     private func makeStore(
         fileLimit: Int = 1_048_576,
         quota: Int = 10_485_760,
         pendingLimit: Int = 8_388_608,
         messageLimit: Int = 524_288,
         launch: LaunchContext,
-        consoleLevel: LogLevel = .error,
         now: @escaping () -> Date = { LogFileStoreTests.clock },
         openWriter: @escaping (URL) throws -> LogFileWriting = { try FileHandle(forWritingTo: $0) }
     ) -> LogFileStore {
@@ -632,7 +621,6 @@ final class LogFileStoreTests {
             launch: launch,
             queue: queue,
             console: console,
-            consoleLevel: { consoleLevel },
             now: now,
             openWriter: openWriter
         )

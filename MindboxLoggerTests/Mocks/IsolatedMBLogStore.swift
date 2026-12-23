@@ -24,7 +24,6 @@ final class IsolatedMBLogStore {
             launch: Self.launch,
             queue: queue,
             console: console,
-            consoleLevel: { .error },
             now: { Date(timeIntervalSince1970: 1_765_792_800.25) }
         )
         self.root = root
