@@ -39,7 +39,7 @@ public final class MBLogStore {
         store.perform {
             let signposter = OSSignposter.logStore
             let interval = signposter.beginInterval("log.startup")
-            LegacyLogStoreCleanup(directories: legacyLocations()).run()
+            LegacyLogStoreCleanup(directories: legacyLocations()).run(errorConsole: store.errorConsole)
             signposter.endInterval("log.startup", interval)
         }
         let flush = BackgroundFlush(scheduler: UIApplicationBackgroundTasks(), enqueue: store.perform)

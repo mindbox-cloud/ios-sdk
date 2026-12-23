@@ -50,6 +50,22 @@ struct MBLogStoreTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: legacy.path) == [])
     }
 
+    @Test func legacyFileThatCannotBeRemovedAtStartupIsNamedOnTheConsole() throws {
+        let legacy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MBLogStoreTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: legacy) }
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        let locked = legacy.appendingPathComponent("CDLogMessage.sqlite")
+        try Data("x".utf8).write(to: locked)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+        let started = IsolatedMBLogStore(legacyLocations: [legacy])
+        started.queue.sync {}
+        #expect(started.console.lines.map(\.record.message) == [
+            "Log store error: remove CDLogMessage.sqlite NSCocoaErrorDomain 513 / NSPOSIXErrorDomain 1"
+        ])
+    }
+
     @Test func fetchPeriodReturnsTheLevelAndCategoryOfEachLine() throws {
         store.append(level: .error, category: .network, message: "Request failed", date: Self.base, consoleSubsystem: nil)
         store.append(level: .info, category: .delivery, message: "Delivered", date: Self.base.addingTimeInterval(1), consoleSubsystem: nil)

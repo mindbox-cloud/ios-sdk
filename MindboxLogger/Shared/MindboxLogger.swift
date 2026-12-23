@@ -11,7 +11,7 @@ import Foundation
 public class Logger {
     private typealias Borders = (start: String, end: String)
 
-    private static let subsystem: String = "cloud.Mindbox"
+    static let subsystem: String = "cloud.Mindbox"
     private static func log(message: String,
                             level: LogLevel,
                             category: LogCategory,

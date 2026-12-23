@@ -36,7 +36,7 @@ struct LogFileDirectory {
     }
 
     func remove(_ file: LogFile) throws {
-        try FileManager.default.removeItem(at: file.url)
+        try FileManager.default.removeItemIfExists(at: file.url)
     }
 
     func removeAll() throws {
@@ -86,5 +86,13 @@ struct LogFileDirectory {
 extension FileManager {
     var cachesURL: URL {
         urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    }
+
+    func removeItemIfExists(at url: URL) throws {
+        do {
+            try removeItem(at: url)
+        } catch CocoaError.fileNoSuchFile {
+            return
+        }
     }
 }
