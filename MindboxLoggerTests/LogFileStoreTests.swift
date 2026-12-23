@@ -451,7 +451,7 @@ final class LogFileStoreTests {
         #expect(lines == [.launch(time: Self.launchTime, launch), .record(record)])
     }
 
-    @Test func linesAppendedOverThePendingLimitAreDroppedAndReportedAsBacklog() throws {
+    @Test func linesAppendedOverThePendingLimitAreDroppedAndReportedAsBacklogInTheFileAndOnTheConsole() throws {
         let launch = try Self.launch("first")
         let store = makeStore(pendingLimit: 2_500, launch: launch)
         let records = try (1...5).map { try Self.record($0, size: 1_000) }
@@ -464,6 +464,7 @@ final class LogFileStoreTests {
             .record(records[0]),
             .record(records[1])
         ])
+        #expect(console.lines == [storeError("dropped 3 lines: backlog")])
     }
 
     @Test func reportNamesBothTheDiskErrorAndTheBacklogAndTheNextOneOnlyItsOwnReason() throws {
@@ -565,6 +566,53 @@ final class LogFileStoreTests {
         #expect(console.lines == records.map { .init(record: $0, subsystem: "cloud.Mindbox") })
     }
 
+    @Test func everyFailedWriteAndOpenGoesToTheConsoleWithItsCodesEvenWhenTheReasonRepeats() throws {
+        let disk = DiskSpy()
+        var currentTime = Self.clock
+        disk.writeErrors = [Self.diskFull, Self.diskFull]
+        let store = makeStore(launch: try Self.launch("first"), now: { currentTime }, openWriter: disk.open)
+        let records = try (1...3).map { try Self.record($0) }
+        for record in records.prefix(2) {
+            store.append(record)
+            queue.sync {}
+        }
+        disk.openError = NSError(domain: NSCocoaErrorDomain, code: 256, userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: 24)])
+        currentTime = Self.clock.addingTimeInterval(1)
+        store.append(records[2])
+        queue.sync {}
+        #expect(console.lines == [
+            storeError("write TestDisk 28"),
+            storeError("write TestDisk 28"),
+            storeError("open NSCocoaErrorDomain 256 / NSPOSIXErrorDomain 24", time: 1_765_792_801_000)
+        ])
+    }
+
+    @Test func fileThatCannotBeRemovedByTheQuotaOrByDeleteAllIsNamedOnTheConsole() throws {
+        let locked = try directory.create(sequence: 1, now: 1)
+        try (Data(repeating: UInt8(ascii: "x"), count: 1023) + Data("\n".utf8)).write(to: locked.url)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: locked.url.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.url.path) }
+        let store = makeStore(fileLimit: 1024, quota: 1000, launch: try Self.launch("first"))
+        store.append(try Self.record(1))
+        queue.sync {}
+        store.deleteAll()
+        queue.sync {}
+        #expect(console.lines == [
+            storeError("remove app-1-1.jsonl NSCocoaErrorDomain 513 / NSPOSIXErrorDomain 1"),
+            storeError("remove all NSCocoaErrorDomain 513 / NSPOSIXErrorDomain 1")
+        ])
+    }
+
+    @Test(arguments: [(LogLevel.debug, 1), (.error, 1), (.fault, 0), (.none, 0)])
+    func storageErrorObeysTheConsoleLevelTheHostSet(level: LogLevel, lines: Int) throws {
+        let disk = DiskSpy()
+        disk.writeErrors = [Self.diskFull]
+        let store = makeStore(launch: try Self.launch("first"), consoleLevel: level, openWriter: disk.open)
+        store.append(try Self.record(1))
+        queue.sync {}
+        #expect(console.lines.count == lines)
+    }
+
     private func makeStore(
         fileLimit: Int = 1_048_576,
         quota: Int = 10_485_760,
@@ -590,9 +638,9 @@ final class LogFileStoreTests {
         )
     }
 
-    private func storeError(_ message: String) -> RecordingLogConsole.Line {
+    private func storeError(_ message: String, time: Int64 = LogFileStoreTests.launchTime) -> RecordingLogConsole.Line {
         .init(
-            record: LogRecord(time: Self.launchTime, level: .error, category: "loggerDatabase", message: "Log store error: \(message)"),
+            record: LogRecord(time: time, level: .error, category: "loggerDatabase", message: "Log store error: \(message)"),
             subsystem: "cloud.Mindbox"
         )
     }
