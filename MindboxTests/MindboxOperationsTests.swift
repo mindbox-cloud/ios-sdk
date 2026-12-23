@@ -8,6 +8,8 @@
 
 import Testing
 import Foundation
+import MindboxLogger
+import UIKit
 @testable import Mindbox
 
 @Suite("Public operations contract", .serialized, .tags(.customOperation))
@@ -112,6 +114,32 @@ struct MindboxOperationsTests {
         let sentinel = try await waitForCustomEvents(named: "Test.AfterInvalidJson", count: 1)
         #expect(sentinel.count == 1)
         #expect(try fetchCustomEvents(named: "Test.BadJson").isEmpty)
+    }
+
+    // MARK: - Caller in the log
+
+    @MainActor
+    @Test("The log tells a call made by MindboxAppDelegate from a call made by the app")
+    func logNamesTheCaller() async throws {
+        let start = Date()
+        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+
+        _ = MindboxAppDelegate().application(UIApplication.shared, continue: activity, restorationHandler: { _ in })
+        Mindbox.shared.track(.launch(nil))
+        Mindbox.shared.pushClicked(uniqueKey: "test-push-unique-key")
+
+        let expected = [
+            "Track Visit, called from Mindbox/MindboxAppDelegate.swift",
+            "Track Visit, called from the app",
+            "Track Click, called from the app"
+        ]
+        let missing = try await pollUntil(
+            value: {
+                let messages = try MBLogStore.shared.fetchPeriod(start.addingTimeInterval(-1), .distantFuture).map(\.message)
+                return expected.filter { line in !messages.contains { $0.contains(line) } }
+            },
+            condition: { $0.isEmpty })
+        #expect(missing.isEmpty)
     }
 
     // MARK: - executeSyncOperation completion thread
