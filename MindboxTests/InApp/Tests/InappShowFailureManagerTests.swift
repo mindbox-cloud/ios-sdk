@@ -806,7 +806,7 @@ private enum InappShowFailureRepositoryError: Error {
     case createFailed
 }
 
-private final class InappShowFailureDatabaseRepositoryMock: DatabaseRepositoryProtocol {
+final class InappShowFailureDatabaseRepositoryMock: DatabaseRepositoryProtocol {
     var limit: Int = 0
     var lifeLimitDate: Date?
     var deprecatedLimit: Int = 0

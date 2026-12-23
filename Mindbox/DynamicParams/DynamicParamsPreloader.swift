@@ -34,6 +34,7 @@ struct DynamicParamsPreloader {
         guard semaphore.wait(timeout: .now() + timeout) == .success, let result = box.value else {
             loader.cancel()
             return .failure(DynamicParamsLoadFailure(
+                kind: .network,
                 details: "Dynamic params were not loaded within \(Self.timeoutSeconds)s, url: \(strategy.url.absoluteString)"
             ))
         }

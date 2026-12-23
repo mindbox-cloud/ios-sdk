@@ -669,6 +669,38 @@ struct EmbeddedBlockWebViewProviderTests {
         #expect(bed.failureReporter.unansweredWaits.isEmpty)
     }
 
+    @Test("A failure the pass already reported fails the block without a second report",
+          arguments: [MindboxEmbeddedBlockFailReason.internalError, .networkError])
+    func failureReportedByPassIsNotReportedAgain(hostReason: MindboxEmbeddedBlockFailReason) {
+        let bed = EmbeddedBlockTestBed(resolution: .failure(.reportedByPass(hostReason: hostReason)))
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+
+        bed.provider.start()
+
+        #expect(states == [.loading, .failed(hostReason)])
+        #expect(bed.pageFactory.pages.isEmpty)
+        #expect(bed.failureReporter.reported.isEmpty)
+        #expect(bed.failureReporter.unansweredWaits.isEmpty)
+    }
+
+    @Test("A failure the pass already reported stays unsent when it arrives while the block is paused")
+    func failureReportedByPassWhilePausedIsNotReported() {
+        let bed = EmbeddedBlockTestBed()
+        bed.resolver.isDeferred = true
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+        bed.provider.start()
+        bed.provider.stop()
+
+        bed.resolver.resolution = .failure(.reportedByPass(hostReason: .networkError))
+        bed.resolver.flush()
+        bed.provider.start()
+
+        #expect(states == [.loading, .failed(.networkError)])
+        #expect(bed.failureReporter.reported.isEmpty)
+    }
+
     @Test("An unavailable config fails the block as networkError and reports the unanswered wait")
     func unavailableConfigFailsAsNetworkError() {
         let bed = EmbeddedBlockTestBed(resolution: .configUnavailable)

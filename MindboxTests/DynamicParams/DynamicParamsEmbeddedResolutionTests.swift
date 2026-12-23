@@ -57,7 +57,7 @@ struct DynamicParamsEmbeddedResolutionTests {
 
     @Test("A dynamic params failure becomes a failure resolution with the first candidate's data")
     func failureResolution() {
-        let resolution = EmbeddedBlockResolver.resolution(from: .dynamicParamsFailed(inAppId: "first", tags: ["t": "v"], details: "file is not a JSON object"),
+        let resolution = EmbeddedBlockResolver.resolution(from: .dynamicParamsFailed(inAppId: "first", tags: ["t": "v"], failure: DynamicParamsLoadFailure(kind: .content, details: "file is not a JSON object")),
                                                           place: "place")
 
         guard case .failure(let failure) = resolution else { Issue.record("not a failure: \(resolution)"); return }
@@ -65,11 +65,53 @@ struct DynamicParamsEmbeddedResolutionTests {
         #expect(failure.tags == ["t": "v"])
         #expect(failure.reason == .dynamicParamsLoadingFailed)
         #expect(failure.details.contains("file is not a JSON object"))
+        #expect(failure.isReportedByPass)
+    }
+
+    @Test("Only a dynamic params failure is marked as reported by the pass")
+    func otherFailuresAreNotReportedByPass() {
+        let resolution = EmbeddedBlockResolver.resolution(from: .decided(InAppTransitionData(inAppId: "modal", isPriority: false, delayTime: nil,
+                                                                                           content: .unknown, frequency: nil, tags: nil)),
+                                                          place: "place")
+
+        guard case .failure(let failure) = resolution else { Issue.record("not a failure: \(resolution)"); return }
+        #expect(!failure.isReportedByPass)
+    }
+
+    @Test("The kind of the load failure picks the host reason, the analytics reason and details stay",
+          arguments: [(DynamicParamsLoadFailure.Kind.content, MindboxEmbeddedBlockFailReason.internalError),
+                      (.network, .networkError)])
+    func kindPicksHostReason(kind: DynamicParamsLoadFailure.Kind, hostReason: MindboxEmbeddedBlockFailReason) {
+        let resolution = EmbeddedBlockResolver.resolution(from: .dynamicParamsFailed(inAppId: "first", tags: nil, failure: DynamicParamsLoadFailure(kind: kind, details: "d, url: u")),
+                                                          place: "place")
+
+        guard case .failure(let failure) = resolution else { Issue.record("not a failure: \(resolution)"); return }
+        #expect(failure.hostReason == hostReason)
+        #expect(failure.reason == .dynamicParamsLoadingFailed)
+        #expect(failure.details == "d, url: u")
+        #expect(resolution.collapse?.state == .failed(hostReason))
+    }
+
+    @Test("A failure with its own host reason collapses with it, not with the mapped one")
+    func hostReasonWinsOverMapping() {
+        let resolution = EmbeddedBlockResolution.failure(.init(inAppId: "block", tags: nil, reason: .webviewLoadFailed,
+                                                               details: "d", hostReason: .internalError))
+
+        #expect(resolution.collapse?.state == .failed(.internalError))
+    }
+
+    @Test("A failure without a host reason collapses with the mapped one",
+          arguments: [(InAppShowFailureReason.webviewLoadFailed, MindboxEmbeddedBlockFailReason.networkError),
+                      (.dynamicParamsLoadingFailed, .networkError)])
+    func mappedReasonWithoutHostReason(reason: InAppShowFailureReason, expected: MindboxEmbeddedBlockFailReason) {
+        let resolution = EmbeddedBlockResolution.failure(.init(inAppId: "block", tags: nil, reason: reason, details: "d"))
+
+        #expect(resolution.collapse?.state == .failed(expected))
     }
 
     @Test("The failure ends the block as failed with networkError, which is what onFail gets")
     func failureCollapsesToNetworkError() {
-        let resolution = EmbeddedBlockResolver.resolution(from: .dynamicParamsFailed(inAppId: "first", tags: nil, details: "d"),
+        let resolution = EmbeddedBlockResolver.resolution(from: .dynamicParamsFailed(inAppId: "first", tags: nil, failure: DynamicParamsLoadFailure(kind: .network, details: "d")),
                                                           place: "place")
 
         guard case .failed(let reason)? = resolution.collapse?.state else { Issue.record("not failed"); return }

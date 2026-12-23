@@ -110,13 +110,14 @@ struct DynamicParamsPlaceByUrlTests {
 
     private func select(_ inapps: [String],
                         downloads: Downloads,
-                        timeout: TimeInterval = 3) async throws -> EmbeddedPlaceSelection {
+                        timeout: TimeInterval = 3,
+                        dataFacade: InAppConfigurationDataFacadeProtocol? = nil) async throws -> EmbeddedPlaceSelection {
         let json = #"{ "inapps": [\#(inapps.joined(separator: ","))] }"#
         let response = try JSONDecoder().decode(ConfigResponse.self, from: Data(json.utf8))
         let candidates = filter.candidates(from: response)
         let mapper = InappMapper(targetingChecker: DI.injectOrFail(InAppTargetingCheckerProtocol.self),
                                  inappFilterService: filter,
-                                 dataFacade: facade,
+                                 dataFacade: dataFacade ?? facade,
                                  dynamicParamsPreloader: DynamicParamsPreloader(timeout: timeout, makeLoader: downloads.makeLoader))
         return await withCheckedContinuation { continuation in
             mapper.selectInappForPlace(Id.place, trigger: nil, candidates) { continuation.resume(returning: $0) }
@@ -124,7 +125,75 @@ struct DynamicParamsPlaceByUrlTests {
     }
 
     private func failure(_ details: String = "boom") -> DynamicParamsLoadResult {
-        .failure(DynamicParamsLoadFailure(details: details))
+        .failure(DynamicParamsLoadFailure(kind: .network, details: details))
+    }
+
+    private struct SentFailures: Decodable {
+        struct Failure: Decodable, Equatable {
+            let inappId: String
+            let failureReason: String
+            let errorDetails: String?
+            let tags: [String: String]?
+        }
+
+        let errors: [Failure]
+    }
+
+    private func realFacade(_ repository: InappShowFailureDatabaseRepositoryMock) -> InAppConfigurationDataFacade {
+        InAppConfigurationDataFacade(segmentationService: MockSegmentationService(),
+                                     targetingChecker: DI.injectOrFail(InAppTargetingCheckerProtocol.self),
+                                     imageService: DI.injectOrFail(ImageDownloadServiceProtocol.self),
+                                     tracker: DI.injectOrFail(InAppMessagesTracker.self),
+                                     failureManager: InappShowFailureManager(databaseRepository: repository,
+                                                                             featureToggleManager: FeatureToggleManager()))
+    }
+
+    private func sentBatches(_ repository: InappShowFailureDatabaseRepositoryMock,
+                             reaching expected: Int) async throws -> [[SentFailures.Failure]] {
+        for _ in 0..<100 where repository.createdEvents.count < expected {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        return try repository.createdEvents.map { try JSONDecoder().decode(SentFailures.self, from: Data($0.body.utf8)).errors }
+    }
+
+    private var twoByUrlCandidates: [String] {
+        [Self.inapp(id: Id.first, strategy: Self.byUrl(Self.urlFirst), tags: #"{ "t": "one" }"#),
+         Self.inapp(id: Id.second, strategy: Self.byUrl(Self.urlSecond), tags: #"{ "t": "two" }"#)]
+    }
+
+    @Test("With no winner the pass sends one ShowFailure holding every failed candidate, once per session")
+    func noWinnerSendsEveryFailedCandidate() async throws {
+        let repository = InappShowFailureDatabaseRepositoryMock()
+        let facade = realFacade(repository)
+        let downloads = Downloads([Self.urlFirst: failure("first failed"),
+                                   Self.urlSecond: failure("second failed")])
+
+        _ = try await select(twoByUrlCandidates, downloads: downloads, dataFacade: facade)
+        _ = try await select(twoByUrlCandidates, downloads: downloads, dataFacade: facade)
+
+        let batches = try await sentBatches(repository, reaching: 1)
+        #expect(batches.count == 1)
+        let reason = InAppShowFailureReason.dynamicParamsLoadingFailed.rawValue
+        #expect(batches.first == [.init(inappId: Id.first, failureReason: reason, errorDetails: "first failed", tags: ["t": "one"]),
+                                  .init(inappId: Id.second, failureReason: reason, errorDetails: "second failed", tags: ["t": "two"])])
+    }
+
+    @Test("A later winner drops the buffer, so a following pass with no winner sends only its own failures")
+    func laterWinnerSendsNothing() async throws {
+        let repository = InappShowFailureDatabaseRepositoryMock()
+        let facade = realFacade(repository)
+
+        _ = try await select(twoByUrlCandidates,
+                             downloads: Downloads([Self.urlFirst: failure("dropped"),
+                                                   Self.urlSecond: .success(["b": .string("2")])]),
+                             dataFacade: facade)
+        _ = try await select([Self.inapp(id: Id.third, strategy: Self.byUrl(Self.urlThird))],
+                             downloads: Downloads([Self.urlThird: failure("third failed")]),
+                             dataFacade: facade)
+
+        let batches = try await sentBatches(repository, reaching: 1)
+        #expect(batches.map { $0.map(\.inappId) } == [[Id.third]])
     }
 
     @Test("A candidate without a strategy wins at once and nothing is downloaded")
@@ -222,7 +291,7 @@ struct DynamicParamsPlaceByUrlTests {
 
         guard case .dynamicParamsFailed(let id, _, _) = result else { Issue.record("not failed: \(result)"); return }
         #expect(id == Id.first)
-        #expect(facade.dynamicParamsFailures.isEmpty)
+        #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first])
     }
 
     @Test("When every download fails the place fails with the FIRST candidate's id, tags and details")
@@ -234,8 +303,8 @@ struct DynamicParamsPlaceByUrlTests {
                                        Self.inapp(id: Id.second, strategy: Self.byUrl(Self.urlSecond), tags: #"{ "t": "two" }"#)],
                                       downloads: downloads)
 
-        #expect(result == .dynamicParamsFailed(inAppId: Id.first, tags: ["t": "one"], details: "first failed"))
-        #expect(facade.dynamicParamsFailures.isEmpty)
+        #expect(result == .dynamicParamsFailed(inAppId: Id.first, tags: ["t": "one"], failure: DynamicParamsLoadFailure(kind: .network, details: "first failed")))
+        #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first, Id.second])
     }
 
     @Test("A failed by-url candidate followed by only a by-operation one still fails the place")
@@ -246,8 +315,8 @@ struct DynamicParamsPlaceByUrlTests {
                                        Self.inapp(id: Id.second, strategy: Self.byOperation)],
                                       downloads: downloads)
 
-        #expect(result == .dynamicParamsFailed(inAppId: Id.first, tags: nil, details: "nope"))
-        #expect(facade.dynamicParamsFailures.isEmpty)
+        #expect(result == .dynamicParamsFailed(inAppId: Id.first, tags: nil, failure: DynamicParamsLoadFailure(kind: .network, details: "nope")))
+        #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first])
     }
 
     @Test("A failed by-url candidate, then a candidate cut by a targeting fetch failure, leaves the place unchecked")
@@ -261,7 +330,7 @@ struct DynamicParamsPlaceByUrlTests {
 
         #expect(result == .targetingUnavailable)
         #expect(downloads.urls == [Self.urlFirst])
-        #expect(facade.dynamicParamsFailures.isEmpty)
+        #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first])
     }
 
     @Test("A by-url winner beats a targeting fetch failure that cut another candidate")
@@ -285,7 +354,7 @@ struct DynamicParamsPlaceByUrlTests {
         #expect(result == .decided(nil))
     }
 
-    @Test("When a substitute wins no dynamic params failure is reported")
+    @Test("When a substitute wins the buffered dynamic params failure is discarded, not sent")
     func substituteWinReportsNoFailure() async throws {
         let downloads = Downloads([Self.urlFirst: failure(),
                                    Self.urlSecond: .success(["b": .string("2")])])
@@ -294,7 +363,9 @@ struct DynamicParamsPlaceByUrlTests {
                               Self.inapp(id: Id.second, strategy: Self.byUrl(Self.urlSecond))],
                              downloads: downloads)
 
-        #expect(facade.dynamicParamsFailures.isEmpty)
+        #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first])
+        #expect(facade.discardCollectedFailuresCalls == 1)
+        #expect(facade.sendCollectedFailuresCalls == 0)
     }
 
     @Test("Inapp.Targeting once per place goes to the final winner, not to the first targeted candidate")

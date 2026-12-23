@@ -18,7 +18,7 @@ enum EmbeddedPlaceSelection: Equatable {
 
     case decided(InAppTransitionData?, loaded: [String: JSONValue] = [:])
 
-    case dynamicParamsFailed(inAppId: String, tags: [String: String]?, details: String)
+    case dynamicParamsFailed(inAppId: String, tags: [String: String]?, failure: DynamicParamsLoadFailure)
 
     case configUnavailable
 

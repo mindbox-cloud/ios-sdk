@@ -36,7 +36,7 @@ final class ByUrlDynamicParamsLoader: DynamicParamsLoader {
             let duration = ProcessInfo.processInfo.systemUptime - startedAt
             guard let self, !self.isCancelledNow else { return }
             Self.log(outcome, status: status, byteCount: byteCount, duration: duration)
-            completion(outcome.mapError { DynamicParamsLoadFailure(details: "\($0.details), url: \(strategy.url.absoluteString)") })
+            completion(outcome.mapError { DynamicParamsLoadFailure(kind: $0.kind, details: "\($0.details), url: \(strategy.url.absoluteString)") })
         }
 
         lock.lock()
@@ -64,27 +64,27 @@ final class ByUrlDynamicParamsLoader: DynamicParamsLoader {
                                     response: URLResponse?,
                                     error: Error?,
                                     strategy: DynamicParamsLoadingStrategy.ByUrl) -> DynamicParamsLoadResult {
-        func fail(_ reason: String) -> DynamicParamsLoadResult {
-            .failure(DynamicParamsLoadFailure(details: reason))
+        func fail(_ kind: DynamicParamsLoadFailure.Kind, _ reason: String) -> DynamicParamsLoadResult {
+            .failure(DynamicParamsLoadFailure(kind: kind, details: reason))
         }
 
         if let error {
             let nsError = error as NSError
-            return fail("Request failed: \(nsError.domain) \(nsError.code)")
+            return fail(.network, "Request failed: \(nsError.domain) \(nsError.code)")
         }
 
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200...299).contains(status) {
-            return fail("Unexpected HTTP status \(status)")
+            return fail(.network, "Unexpected HTTP status \(status)")
         }
 
         guard let data, case .object(let object)? = try? JSONDecoder().decode(JSONValue.self, from: data) else {
-            return fail("Response is not a JSON object")
+            return fail(.content, "Response is not a JSON object")
         }
 
         var loaded = [String: JSONValue]()
         for (name, path) in strategy.params {
             guard let value = value(at: path, in: object) else {
-                return fail("Value at path '\(path)' is missing, null or empty")
+                return fail(.content, "Value at path '\(path)' is missing, null or empty")
             }
             loaded[name] = value
         }

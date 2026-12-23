@@ -45,6 +45,11 @@ struct ByUrlDynamicParamsLoaderTests {
         return nil
     }
 
+    private func failureKind(_ result: DynamicParamsLoadResult) -> DynamicParamsLoadFailure.Kind? {
+        if case .failure(let failure) = result { return failure.kind }
+        return nil
+    }
+
     private func values(_ result: DynamicParamsLoadResult) -> [String: JSONValue]? {
         if case .success(let values) = result { return values }
         return nil
@@ -192,6 +197,53 @@ struct ByUrlDynamicParamsLoaderTests {
 
         let httpResult = await load(body: "{ \"a\": \"\(secret)\" }", status: 500, params: ["a": "a"])
         #expect(failureDetails(httpResult)?.contains(secret) == false)
+    }
+
+    @Test("A request error is a network failure", arguments: [NSURLErrorNotConnectedToInternet, NSURLErrorTimedOut])
+    func requestErrorKind(code: Int) async {
+        let url = Self.uniqueUrl()
+        DynamicParamsStubURLProtocol.register(url, .error(code: code))
+        let loader = makeLoader(url: url, params: ["a": "a"])
+
+        let result = await withCheckedContinuation { continuation in
+            loader.load { continuation.resume(returning: $0) }
+        }
+
+        #expect(failureKind(result) == .network)
+    }
+
+    @Test("A non-2xx status is a network failure even with a good body", arguments: [199, 301, 404, 500])
+    func nonSuccessStatusKind(status: Int) async {
+        let result = await load(body: #"{ "a": "b" }"#, status: status, params: ["a": "a"])
+
+        #expect(failureKind(result) == .network)
+    }
+
+    @Test("A 2xx body that is not a JSON object is a content failure",
+          arguments: ["", "not json", "[]", "5", "null", "{ broken"])
+    func notAnObjectKind(body: String) async {
+        let result = await load(body: body, params: ["a": "a"])
+
+        #expect(failureKind(result) == .content)
+    }
+
+    @Test("A missing, null or empty path value is a content failure",
+          arguments: [#"{}"#, #"{ "a": null }"#, #"{ "a": "" }"#])
+    func badValueKind(body: String) async {
+        let result = await load(body: body, params: ["a": "a"])
+
+        #expect(failureKind(result) == .content)
+    }
+
+    @Test("A file that does not arrive in time is a network failure")
+    func preloaderTimeoutKind() {
+        let url = Self.uniqueUrl()
+        DynamicParamsStubURLProtocol.register(url, .delayed(seconds: 1, status: 200, data: Data(#"{ "a": "b" }"#.utf8)))
+        let preloader = DynamicParamsPreloader(timeout: 0.05) { _ in makeLoader(url: url, params: ["a": "a"]) }
+
+        let result = preloader.load(.init(url: url, params: ["a": "a"]))
+
+        #expect(failureKind(result) == .network)
     }
 
     @Test("After cancel the completion is never called, even if the response comes later")

@@ -43,7 +43,7 @@ final class EmbeddedBlockFailureReporter {
     func report(failureOf answer: EmbeddedBlockPlaceAnswer) {
         switch answer.resolution {
         case .failure(let failure):
-            send(failure)
+            if !failure.isReportedByPass { send(failure) }
         case .configUnavailable:
             reportUnansweredWaitOnce(answer.processingDuration, inSession: answer.sessionEpoch)
         case .content, .empty, .targetingUnavailable:

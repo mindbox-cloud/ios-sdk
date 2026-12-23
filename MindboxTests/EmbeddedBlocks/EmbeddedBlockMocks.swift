@@ -53,6 +53,11 @@ extension EmbeddedBlockResolutionFailure {
                                                        tags: ["templateType": "Broken"],
                                                        reason: .unknownError,
                                                        details: "In-app broken-inapp-id won place 'block-id' but is not an embedded block")
+
+    static func reportedByPass(hostReason: MindboxEmbeddedBlockFailReason) -> EmbeddedBlockResolutionFailure {
+        EmbeddedBlockResolutionFailure(inAppId: "by-url-inapp", tags: nil, reason: .dynamicParamsLoadingFailed,
+                                       details: "d", hostReason: hostReason, isReportedByPass: true)
+    }
 }
 
 final class InappShowAccountingMock: InappShowAccounting {

@@ -17,7 +17,7 @@ extension EmbeddedBlockResolution {
         case .empty:
             return (.empty, "the place came out empty — collapsing")
         case .failure(let failure):
-            return (.failed(MindboxEmbeddedBlockFailReason(failure.reason)), "\(failure.details) — failing")
+            return (.failed(failure.hostReason ?? MindboxEmbeddedBlockFailReason(failure.reason)), "\(failure.details) — failing")
         case .configUnavailable:
             return (.failed(MindboxEmbeddedBlockFailReason(.waitBudgetExceeded)), "the SDK has no config to answer with — failing")
         case .targetingUnavailable:

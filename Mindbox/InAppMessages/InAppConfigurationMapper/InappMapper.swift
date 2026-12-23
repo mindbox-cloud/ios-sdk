@@ -389,9 +389,8 @@ class InappMapper: InappMapperProtocol {
             case .failure(let failure):
                 Logger.common(message: "[InappMapper] Place '\(place)': dynamic params of in-app \(inapp.inAppId) failed, taking the next candidate. \(failure.details)",
                               level: .info, category: .inAppMessages)
-                if pick.firstFailure == nil {
-                    pick.firstFailure = .dynamicParamsFailed(inAppId: inapp.inAppId, tags: inapp.tags, details: failure.details)
-                }
+                dataFacade.reportDynamicParamsFailure(inappId: inapp.inAppId, details: failure.details, tags: inapp.tags, failureReport: .bufferedForThePass)
+                pick.firstFailure = pick.firstFailure ?? .dynamicParamsFailed(inAppId: inapp.inAppId, tags: inapp.tags, failure: failure)
                 continue
             }
             break

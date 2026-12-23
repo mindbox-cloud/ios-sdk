@@ -18,6 +18,10 @@ struct EmbeddedBlockResolutionFailure: Equatable {
     let reason: InAppShowFailureReason
 
     let details: String
+
+    var hostReason: MindboxEmbeddedBlockFailReason?
+
+    var isReportedByPass = false
 }
 
 enum EmbeddedBlockResolution: Equatable {
@@ -91,13 +95,15 @@ final class EmbeddedBlockResolver: EmbeddedBlockResolving {
         switch selection {
         case .decided(let inapp, let loaded):
             return resolution(from: inapp, loaded: loaded, place: place)
-        case .dynamicParamsFailed(let inAppId, let tags, let details):
+        case .dynamicParamsFailed(let inAppId, let tags, let failure):
             Logger.common(message: "[EmbeddedBlock] Place '\(place)': dynamic params failed, failing the block",
                           level: .error, category: .embeddedBlocks)
             return .failure(EmbeddedBlockResolutionFailure(inAppId: inAppId,
                                                            tags: tags,
                                                            reason: .dynamicParamsLoadingFailed,
-                                                           details: details))
+                                                           details: failure.details,
+                                                           hostReason: failure.kind == .content ? .internalError : .networkError,
+                                                           isReportedByPass: true))
         case .configUnavailable:
             return .configUnavailable
         case .targetingUnavailable:

@@ -97,7 +97,7 @@ struct DynamicParamsFormBuilderTests {
     func failedLoadIsReported(report: ImageFailureReport) {
         let id = UUID().uuidString
         let details = "Unexpected HTTP status 500, url: \(Self.fileUrl.absoluteString)"
-        let loader = StubDynamicParamsLoader(result: .failure(DynamicParamsLoadFailure(details: details)))
+        let loader = StubDynamicParamsLoader(result: .failure(DynamicParamsLoadFailure(kind: .network, details: details)))
         let sut = builder(report: report) { _ in loader }
 
         let formData = sut.makeFormData(Self.transition(id: id, strategy: Self.byUrl(), tags: ["k": "v"]),
@@ -145,7 +145,7 @@ struct DynamicParamsFormBuilderTests {
         let made = Locked<Int>(wrappedValue: 0)
         let sut = builder(report: .atOnce) { _ in
             made.mutate { $0 += 1 }
-            return StubDynamicParamsLoader(result: .failure(DynamicParamsLoadFailure(details: "must not be asked")))
+            return StubDynamicParamsLoader(result: .failure(DynamicParamsLoadFailure(kind: .network, details: "must not be asked")))
         }
 
         let formData = sut.makeFormData(Self.transition(id: id, strategy: nil), extraParams: ["a": .int(1)], operation: nil)

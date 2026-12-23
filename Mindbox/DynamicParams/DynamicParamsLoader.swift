@@ -9,6 +9,13 @@
 import Foundation
 
 struct DynamicParamsLoadFailure: Error, Equatable {
+
+    enum Kind: Equatable {
+        case network
+        case content
+    }
+
+    let kind: Kind
     let details: String
 }
 
