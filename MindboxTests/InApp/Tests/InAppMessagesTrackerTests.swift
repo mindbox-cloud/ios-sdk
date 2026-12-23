@@ -96,6 +96,12 @@ final class InAppMessagesTrackerTests {
         #expect(databaseRepository.createdEvents.map(\.body) == [#"{"targetings":[{"inappId":"inapp-3"},{"inappId":"inapp-4"}]}"#])
     }
 
+    @Test("trackTargeting stores one Inapp.TargetingBatch operation for the whole list")
+    func trackTargetingStoresOneOperation() throws {
+        try tracker.trackTargeting([targetedInapp("inapp-3"), targetedInapp("inapp-4")])
+        #expect(databaseRepository.createdEvents.map(\.type.rawValue) == ["Inapp.TargetingBatch"])
+    }
+
     @Test("trackClick omits tags when nil tags are passed", .tags(.inAppTags))
     func trackClickOmitsNilTags() throws {
         try tracker.trackClick(id: "inapp-4", tags: nil)

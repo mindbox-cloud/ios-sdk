@@ -258,14 +258,14 @@ struct EmbeddedBlockResolveTests {
         #expect(resolved.inAppId == Constants.cappedBlockId)
     }
 
-    @Test("Resolving a place vouches for every targeted in-app set up for it, not only the winner")
+    @Test("Resolving a place vouches in one batch for every targeted in-app set up for it, not only the winner")
     func placeVouchesForTheLosersToo() async throws {
         let event = ApplicationEvent(name: Constants.operationName, model: nil)
 
         let resolved = try #require(await resolvePlace(Constants.place, trigger: event))
 
         #expect(resolved.inAppId == Constants.operationBlockId)
-        #expect(Set(dataFacade.targetedIds) == [Constants.operationBlockId, Constants.blockId])
+        #expect(dataFacade.targetingBatches.map { Set($0.map(\.inAppId)) } == [[Constants.operationBlockId, Constants.blockId]])
     }
 
     @Test("A place in-app spent by its frequency still gets its targeting")
@@ -440,13 +440,12 @@ struct EmbeddedBlockResolveTests {
         #expect(await showable(["44444444-4444-4444-4444-444444444444"]).isEmpty)
     }
 
-    @Test("A page vouches for what it allows and never for a pure-embedded in-app")
+    @Test("A page vouches in one batch for what it allows and never for a pure-embedded in-app")
     func pageVouchesForWhatItAllows() async {
         let allowed = await showable(everyId)
-        let vouched = Set(dataFacade.targetedIds)
 
-        #expect(vouched == Set(allowed))
-        #expect(!vouched.contains(Constants.blockId))
+        #expect(dataFacade.targetingBatches.map { Set($0.map(\.inAppId)) } == [Set(allowed)])
+        #expect(!dataFacade.targetedIds.contains(Constants.blockId))
     }
 
     @Test("A story the A/B branch cut is vouched for but left out of the answer")

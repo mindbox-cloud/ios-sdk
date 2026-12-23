@@ -512,3 +512,63 @@ struct InAppConfigurationDataFacadeImageFailureTests {
         #expect(failureManager.failures.isEmpty)
     }
 }
+
+@Suite("How the facade saves the targetings of a pass")
+struct InAppConfigurationDataFacadeTargetingTests {
+
+    private final class FailingTargetingTracker: InappTargetingTrackProtocol {
+        var failsNextCall = false
+        private(set) var attempts: [[String]] = []
+
+        func trackTargeting(_ inapps: [InAppTransitionData]) throws {
+            attempts.append(inapps.map(\.inAppId))
+            guard !failsNextCall else {
+                failsNextCall = false
+                throw MindboxError.connectionError
+            }
+        }
+    }
+
+    private let tracker = FailingTargetingTracker()
+    private let dataFacade: InAppConfigurationDataFacade
+
+    init() {
+        TestConfiguration.configure()
+        dataFacade = InAppConfigurationDataFacade(segmentationService: MockSegmentationService(),
+                                                  targetingChecker: DI.injectOrFail(InAppTargetingCheckerProtocol.self),
+                                                  imageService: MockImageDownloadService(),
+                                                  tracker: tracker,
+                                                  failureManager: MockInappShowFailureManager())
+    }
+
+    private func targetedInapps(_ count: Int) -> [InAppTransitionData] {
+        (0..<count).map {
+            InAppTransitionData(inAppId: "inapp-\($0)", isPriority: false, delayTime: nil, content: .unknown, frequency: nil, tags: nil)
+        }
+    }
+
+    @Test("Targetings are saved in batches of at most 100 in-apps, and nothing is saved for an empty list", arguments: [
+        (count: 0, batchSizes: []),
+        (count: 1, batchSizes: [1]),
+        (count: 100, batchSizes: [100]),
+        (count: 101, batchSizes: [100, 1]),
+        (count: 201, batchSizes: [100, 100, 1])
+    ])
+    func targetingsAreCutByOneHundred(count: Int, batchSizes: [Int]) {
+        let inapps = targetedInapps(count)
+
+        dataFacade.trackTargeting(inapps)
+
+        #expect(tracker.attempts.map(\.count) == batchSizes)
+        #expect(tracker.attempts.flatMap { $0 } == inapps.map(\.inAppId))
+    }
+
+    @Test("A batch that failed to save does not stop the batches after it")
+    func failedBatchDoesNotStopTheNextOnes() {
+        tracker.failsNextCall = true
+
+        dataFacade.trackTargeting(targetedInapps(201))
+
+        #expect(tracker.attempts.map(\.count) == [100, 100, 1])
+    }
+}

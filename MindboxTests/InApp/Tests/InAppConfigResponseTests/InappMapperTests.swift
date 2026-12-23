@@ -170,6 +170,23 @@ struct InappRemainingTargetingTests {
         assertTargetingEquals(ids: ["1", "2"])
     }
     
+    @Test("Every repeat of a trigger sends one batch with the full list, the in-apps already shown included", .tags(.remainingTargeting))
+    func repeatedTrigger_sendsTheFullListInOneBatch() async throws {
+        let config = try InappTargetingConfig.threeFourFiveRequests.getConfig()
+        var shown: [String?] = []
+
+        for _ in 1...3 {
+            let formData = await handleInapps(event: nil, config: config)
+            shown.append(formData?.inAppId)
+            if let id = formData?.inAppId {
+                persistenceStorage.shownDatesByInApp?[id] = [Date()]
+            }
+        }
+
+        #expect(shown == ["1", "2", nil])
+        #expect(mockDataFacade.targetingBatches.map { Set($0.map(\.inAppId)) } == [["1", "2"], ["1", "2"], ["1", "2"]])
+    }
+
     @Test("Failed targeting collects tags only for failed in-apps that have them", .tags(.remainingTargeting, .inAppTags))
     func failedTargeting_collectsTagsOnlyForFailedInappsWithTags() async throws {
         let config = try InappTargetingConfig.tagsFailedTargeting.getConfig()
@@ -277,6 +294,19 @@ struct InappRemainingTargetingTests {
         #expect(answer == ["1"])
         #expect(mockDataFacade.sendCollectedFailuresCalls == 0)
         #expect(mockDataFacade.discardCollectedFailuresCalls == 0)
+    }
+
+    @Test("An operation's targetings are saved before its in-app's image loads, so a kill in between loses none",
+          .tags(.remainingTargeting, .geoTargeting))
+    func operationTargetings_areSavedBeforeTheImageLoads() async throws {
+        let config = try InappTargetingConfig.fortyFourTargeting.getConfig()
+        targetingChecker.geoModels = .init(city: 1, region: 2, country: 3)
+        SessionTemporaryStorage.shared.geoRequestResult = .success(targetingChecker.geoModels)
+
+        let passAnswers = try await passParkedAtItsImage(event: ApplicationEvent(name: "test", model: nil), config: config)
+
+        #expect(mockDataFacade.targetingBatches.map { Set($0.map(\.inAppId)) } == [["1", "2", "3"]])
+        _ = await releaseParkedPass(passAnswers)
     }
 
     @Test("A place resolve still waits for a trigger pass that loads its in-app's image", .tags(.remainingTargeting))
