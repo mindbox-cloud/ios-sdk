@@ -57,7 +57,7 @@ final class InAppMessagesTrackerTests {
         #expect(bodyKeys()?.contains("warnings") == false)
     }
 
-    @Test("trackView sends the provider failure with the error type")
+    @Test("trackView sends the provider failure with the error domain and code")
     func trackViewSendsProviderFailure() throws {
         try tracker.trackView(id: "inapp-1",
                               timeToDisplay: "150",

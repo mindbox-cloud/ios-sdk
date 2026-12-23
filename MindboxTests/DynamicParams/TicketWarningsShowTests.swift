@@ -78,6 +78,10 @@ struct TicketWarningsShowTests {
 
     private func startShow(_ inapp: InAppFormData) async {
         scheduleManager.scheduleInApp(inapp, processingDuration: 0)
+        await showScheduled()
+    }
+
+    private func showScheduled() async {
         var time: TimeInterval?
         scheduleManager.queue.sync { time = self.scheduleManager.inappsByPresentationTime.keys.first }
         if let time {
@@ -85,6 +89,16 @@ struct TicketWarningsShowTests {
         }
         scheduleManager.queue.sync {}
         await awaitMainQueue()
+    }
+
+    private func goToBackground() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                self.scheduleManager.holdInappAwaitingTicket()
+                continuation.resume()
+            }
+        }
+        scheduleManager.queue.sync {}
     }
 
     private func showAfterTicket(_ outcome: TicketOutcome) async {
@@ -148,6 +162,29 @@ struct TicketWarningsShowTests {
         presentationManagerMock.receivedOnError?(.webviewLoadFailed("timeout"))
 
         #expect(tracker.views.isEmpty)
+    }
+
+    @Test("After a return from the background Inapp.Show carries only the outcome of the last ticket request",
+          arguments: [
+            (TicketOutcome.timedOut, [InappShowWarning(reason: .ticketProviderTimeout, details: nil)]),
+            (.ticket("dummy"), [])
+          ])
+    func lastRequestAfterBackground(outcome: TicketOutcome, expected: [InappShowWarning]) async {
+        await startShow(inapp(id: "1", required: true))
+        await goToBackground()
+        await showScheduled()
+        #expect(ticketSpy.timeouts == [2, 2])
+
+        ticketSpy.answerFirst(with: .providerFailed(errorCode: "NSURLErrorDomain -1004"))
+        await awaitMainQueue()
+        #expect(presentationManagerMock.presentCallsCount == 0)
+
+        ticketSpy.answerAll(with: outcome)
+        await awaitMainQueue()
+        presentationManagerMock.receivedOnPresent?()
+
+        #expect(tracker.views.count == 1)
+        #expect(tracker.views.first?.warnings == expected)
     }
 
     @Test("Each outcome maps to its warnings",
