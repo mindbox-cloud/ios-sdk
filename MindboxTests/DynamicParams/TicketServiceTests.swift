@@ -102,7 +102,46 @@ struct TicketServiceTests {
         let service = makeService()
         service.setProvider { $0.reject(NSError(domain: "test", code: 1)) }
 
-        #expect(await request(service) == .providerFailed)
+        #expect(await request(service) == .providerFailed(errorCode: "test 1"))
+    }
+
+    @Test("A rejection carries the domain and code of a private Swift error, without the unstable context or the description")
+    func rejectionCarriesSwiftErrorCode() async {
+        let service = makeService()
+        service.setProvider { $0.reject(TicketTestError.tokenExpired(reason: "client secret")) }
+
+        #expect(await request(service) == .providerFailed(errorCode: "MindboxTests.TicketTestError 0"))
+    }
+
+    @Test("An error code is the error's domain and code", arguments: [
+        (URLError(.cannotConnectToHost) as Error, "NSURLErrorDomain -1004"),
+        (NSError(domain: "com.shop.auth", code: 401, userInfo: [NSLocalizedDescriptionKey: "Refresh token expired"]), "com.shop.auth 401"),
+        (TicketTestCustomError() as Error, "com.shop.ticket 42")
+    ])
+    func errorCodeIsDomainAndCode(_ error: Error, _ expected: String) {
+        #expect(TicketService.errorCode(of: error) == expected)
+    }
+
+    @Test("A rejection after the timeout leaves a single timedOut completion")
+    func lateRejectionIgnored() async {
+        let service = makeService()
+        service.setProvider { request in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { request.reject(TicketTestError.tokenExpired(reason: "late")) }
+        }
+        let calls = Counter()
+        let outcomes = OutcomeBox()
+
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            service.requestTicket(timeout: 0.05) { outcome in
+                calls.increment()
+                outcomes.append(outcome)
+                continuation.resume()
+            }
+        }
+        await sleep(0.3)
+
+        #expect(calls.count == 1)
+        #expect(outcomes.all == [.timedOut])
     }
 
     @Test("No provider gives noProvider")
@@ -441,4 +480,13 @@ private final class FlagBox {
         defer { lock.unlock() }
         return flag
     }
+}
+
+private enum TicketTestError: Error {
+    case tokenExpired(reason: String)
+}
+
+private struct TicketTestCustomError: CustomNSError {
+    static var errorDomain: String { "com.shop.ticket" }
+    var errorCode: Int { 42 }
 }

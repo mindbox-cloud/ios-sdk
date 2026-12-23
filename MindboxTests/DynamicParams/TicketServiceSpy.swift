@@ -43,6 +43,13 @@ final class TicketServiceSpy: TicketServiceProtocol {
         }
     }
 
+    func answerFirst(with outcome: TicketOutcome) {
+        lock.lock()
+        let first = completions.isEmpty ? nil : completions.removeFirst()
+        lock.unlock()
+        first?(outcome)
+    }
+
     func answerAll(with outcome: TicketOutcome) {
         lock.lock()
         let pending = completions

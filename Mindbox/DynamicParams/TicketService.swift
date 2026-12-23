@@ -15,7 +15,7 @@ enum TicketOutcome: Equatable {
     case noProvider
     case noTicket
     case timedOut
-    case providerFailed
+    case providerFailed(errorCode: String)
 }
 
 final class TicketRequestCancellation {
@@ -47,7 +47,7 @@ final class TicketService: TicketServiceProtocol {
 
     private enum ProviderAnswer {
         case resolved(String?)
-        case rejected(String)
+        case rejected(errorCode: String, description: String)
     }
 
     private final class Context {
@@ -171,9 +171,10 @@ final class TicketService: TicketServiceProtocol {
                 }
             },
             onReject: { [weak self] error in
-                let description = "\(type(of: error)): \(error.localizedDescription)"
+                let errorCode = Self.errorCode(of: error)
+                let description = "\(String(describing: type(of: error))): \(error.localizedDescription)"
                 self?.queue.async {
-                    self?.handleAnswer(.rejected(description), context: context)
+                    self?.handleAnswer(.rejected(errorCode: errorCode, description: description), context: context)
                 }
             }
         )
@@ -209,11 +210,11 @@ final class TicketService: TicketServiceProtocol {
             case .resolved:
                 Logger.common(message: "[TicketService] Ticket requested: provider returned no ticket", level: .info, category: .inAppMessages)
                 complete(context, .noTicket, finish: .answered)
-            case .rejected(let description):
+            case let .rejected(errorCode, description):
                 Logger.common(message: "[TicketService] Ticket requested: provider failed with \(description)",
                               level: .error,
                               category: .inAppMessages)
-                complete(context, .providerFailed, finish: .answered)
+                complete(context, .providerFailed(errorCode: errorCode), finish: .answered)
             }
         }
     }
@@ -225,5 +226,15 @@ final class TicketService: TicketServiceProtocol {
         guard !context.isCancelled else { return }
 
         completion?(outcome)
+    }
+}
+
+extension TicketService {
+    static func errorCode(of error: Error) -> String {
+        let nsError = error as NSError
+        let domain = nsError.domain.replacingOccurrences(of: #"\(unknown context at \$[0-9a-f]+\)\."#,
+                                                         with: "",
+                                                         options: .regularExpression)
+        return "\(domain) \(nsError.code)"
     }
 }

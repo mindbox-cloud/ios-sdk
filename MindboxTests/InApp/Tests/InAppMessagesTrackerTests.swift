@@ -26,26 +26,60 @@ final class InAppMessagesTrackerTests {
         return BodyDecoder<DecodedBody>(decodable: event.body)?.body
     }
 
-    private func bodyKeys() -> Set<String>? {
+    private func bodyObject() -> [String: Any]? {
         guard let event = databaseRepository.createdEvents.first,
-              let data = event.body.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+              let data = event.body.data(using: .utf8) else {
             return nil
         }
-        return Set(object.keys)
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    private func bodyKeys() -> Set<String>? {
+        bodyObject().map { Set($0.keys) }
     }
 
     @Test("trackView includes tags when the feature is enabled", .tags(.inAppTags))
     func trackViewIncludesTagsWhenEnabled() throws {
-        try tracker.trackView(id: "inapp-1", timeToDisplay: "150", tags: ["templateType": "Popup"])
+        try tracker.trackView(id: "inapp-1", timeToDisplay: "150", tags: ["templateType": "Popup"], warnings: [])
         #expect(decodedBody()?.tags == ["templateType": "Popup"])
     }
 
     @Test("trackView omits tags when the feature is disabled", .tags(.inAppTags))
     func trackViewOmitsTagsWhenDisabled() throws {
         applyTagsToggle(enabled: false)
-        try tracker.trackView(id: "inapp-1", timeToDisplay: "150", tags: ["templateType": "Popup"])
+        try tracker.trackView(id: "inapp-1", timeToDisplay: "150", tags: ["templateType": "Popup"], warnings: [])
         #expect(bodyKeys()?.contains("tags") == false)
+    }
+
+    @Test("trackView sends no warnings key when there are no warnings")
+    func trackViewOmitsEmptyWarnings() throws {
+        try tracker.trackView(id: "inapp-1", timeToDisplay: "150", tags: nil, warnings: [])
+        #expect(bodyKeys()?.contains("warnings") == false)
+    }
+
+    @Test("trackView sends the provider failure with the error domain and code")
+    func trackViewSendsProviderFailure() throws {
+        try tracker.trackView(id: "inapp-1",
+                              timeToDisplay: "150",
+                              tags: nil,
+                              warnings: [InappShowWarning(reason: .ticketProviderFailed, details: "NSURLErrorDomain -1004")])
+        let warnings = try #require(bodyObject()?["warnings"] as? [[String: Any]])
+        #expect(warnings.count == 1)
+        #expect(warnings.first?["reason"] as? String == "ticket_provider_failed")
+        #expect(warnings.first?["details"] as? String == "NSURLErrorDomain -1004")
+    }
+
+    @Test("trackView sends the provider timeout with an explicit null details")
+    func trackViewSendsProviderTimeout() throws {
+        try tracker.trackView(id: "inapp-1",
+                              timeToDisplay: "150",
+                              tags: nil,
+                              warnings: [InappShowWarning(reason: .ticketProviderTimeout, details: nil)])
+        let warnings = try #require(bodyObject()?["warnings"] as? [[String: Any]])
+        #expect(warnings.count == 1)
+        #expect(warnings.first?["reason"] as? String == "ticket_provider_timeout")
+        #expect(warnings.first?.keys.contains("details") == true)
+        #expect(warnings.first?["details"] is NSNull)
     }
 
     @Test("trackClick includes tags when the feature is enabled", .tags(.inAppTags))

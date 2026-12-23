@@ -489,7 +489,8 @@ final class EmbeddedBlockWebViewProvider {
         accounting.recordBlockShow(InappShow(inAppId: content.inAppId,
                                              frequency: content.frequency,
                                              tags: content.tags,
-                                             timeToDisplay: due.timeToDisplay),
+                                             timeToDisplay: due.timeToDisplay,
+                                             warnings: content.warnings),
                                    at: placeSystemName,
                                    sessionEpoch: due.sessionEpoch)
     }

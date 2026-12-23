@@ -35,6 +35,7 @@ public final class TicketRequest: @unchecked Sendable {
     /// Answers the request with the error the app got while obtaining the ticket. May be called from any thread.
     ///
     /// The SDK proceeds without a ticket and writes the error type and description to its log.
+    /// The in-app show sent to Mindbox carries the error domain and code, but not its description.
     ///
     /// - Parameter error: The error.
     /// - Note: Only the first answer counts. A late or repeated answer is ignored.
