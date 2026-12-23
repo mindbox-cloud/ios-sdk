@@ -15,6 +15,7 @@ class MBPersistenceStorage: PersistenceStorage {
 
     // MARK: - Dependency
     static var defaults: UserDefaults = .standard
+    private let notificationCenter: NotificationCenter
 
     // MARK: - Property
     var isInstalled: Bool {
@@ -140,8 +141,15 @@ class MBPersistenceStorage: PersistenceStorage {
         }
     }
 
-    init(defaults: UserDefaults) {
+    init(defaults: UserDefaults, notificationCenter: NotificationCenter = .default) {
         MBPersistenceStorage.defaults = defaults
+        self.notificationCenter = notificationCenter
+        notificationCenter.addObserver(
+            self,
+            selector: #selector(handleSizeLimitWarning),
+            name: UserDefaults.sizeLimitExceededNotification,
+            object: nil
+        )
     }
 
     @UserDefaultsWrapper(key: .deviceUUID, defaultValue: nil)
@@ -350,6 +358,21 @@ fileprivate extension UserDefaults {
 
     func isValueExists(forKey key: String) -> Bool {
         return object(forKey: key) != nil
+    }
+}
+
+private extension MBPersistenceStorage {
+
+    @objc
+    func handleSizeLimitWarning() {
+        notificationCenter.removeObserver(self, name: UserDefaults.sizeLimitExceededNotification, object: nil)
+        Logger.common(
+            message: "[PersistenceStorage] iOS warns that UserDefaults nears its 4 MB limit, in the SDK store or in the app's own. "
+                + "Once the SDK store is past the limit, its values can read as missing, and the SDK registers the install again "
+                + "with a new deviceUUID.",
+            level: .error,
+            category: .general
+        )
     }
 }
 
