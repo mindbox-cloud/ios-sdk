@@ -57,6 +57,7 @@ final class EmbeddedBlockWebViewPage: NSObject, EmbeddedBlockPageHosting {
                                                      mayBorrowWarmWebView: false)
         self.registry = registry
         self.actionRegistry = actionRegistry
+        self.facade.logsParamsLengthOnly = content.logsParamsLengthOnly
         self.pageView = self.facade.makeView()
         super.init()
 
@@ -121,7 +122,8 @@ extension EmbeddedBlockWebViewPage: WebBridgeHost {
     }
 
     func send(_ message: BridgeMessage) {
-        facade.sendToJS(message)
+        let isReadyResponse = message.type == .response && message.parsedAction == .ready
+        facade.sendToJS(isReadyResponse && content.logsParamsLengthOnly ? message.loggingPayloadLengthOnly() : message)
     }
 
     func makeStartPayload(_ completion: @escaping (JSONValue) -> Void) {

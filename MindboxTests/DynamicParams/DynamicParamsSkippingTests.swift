@@ -151,10 +151,10 @@ struct DynamicParamsSkippingTests {
                                      Self.inapp(id: Id.ordinary)])
 
         let refused = await withCheckedContinuation { continuation in
-            builder.build(Id.strategy, params: [:], from: config) { continuation.resume(returning: $0) }
+            builder.build(Id.strategy, params: [:], from: config) { continuation.resume(returning: try? $0.get()) }
         }
         let built = await withCheckedContinuation { continuation in
-            builder.build(Id.ordinary, params: [:], from: config) { continuation.resume(returning: $0) }
+            builder.build(Id.ordinary, params: [:], from: config) { continuation.resume(returning: try? $0.get()) }
         }
 
         #expect(refused == nil)

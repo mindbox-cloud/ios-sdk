@@ -115,6 +115,7 @@ final class WebViewController: UIViewController, InappViewControllerProtocol {
 
             webView.delegate = self
             webView.webViewAction = self
+            webView.logsParamsLengthOnly = webviewLayer.dynamicParamsLoadingStrategy?.byUrl != nil
             self.transparentWebView = webView
             webView.loadHTMLPage(
                 baseUrl: webviewLayer.baseUrl,

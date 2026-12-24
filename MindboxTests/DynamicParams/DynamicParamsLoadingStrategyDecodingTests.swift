@@ -153,7 +153,7 @@ struct DynamicParamsLoadingStrategyDecodingTests {
         let candidates = DI.injectOrFail(InappFilterProtocol.self).candidates(from: response)
 
         let variant = try #require(candidates.renderable.first?.form.variants.first(where: { $0.isOverlayPresentable }))
-        #expect(variant.dynamicParamsLoadingStrategy?.ticket.required == true)
+        #expect(variant.dynamicParamsLoadingStrategy?.ticket?.required == true)
     }
 
     @Test("A variant reports the strategy of its webview layer only")

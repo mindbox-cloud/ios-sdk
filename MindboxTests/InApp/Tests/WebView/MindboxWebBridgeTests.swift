@@ -793,6 +793,7 @@ private final class AnswerBed {
 }
 
 private final class BridgeForwardingFacade: InappWebViewFacadeProtocol {
+    var logsParamsLengthOnly = false
 
     private let bridge: MindboxWebBridge
     private let webView: WKWebView

@@ -28,6 +28,8 @@ public protocol InappWebViewFacadeProtocol: AnyObject {
     func setNavigationDelegate(_ delegate: WebBridgeNavigationDelegate?)
     func retryContentLoadBypassingCache(failedURL: String?, onPurgeOutcome: @escaping (_ didRemoveAnything: Bool) -> Void)
     func releaseRetainedContent()
+
+    var logsParamsLengthOnly: Bool { get set }
 }
 
 @_spi(Internal)
@@ -52,6 +54,8 @@ public final class MindboxWebViewFacade: InappWebViewFacadeProtocol {
 
     private var fetchTask: URLSessionDataTask?
     private var isClosed = false
+
+    public var logsParamsLengthOnly = false
 
     private var retainedContentHTML: String?
     private var retainedContentBaseURL: URL?
@@ -206,9 +210,10 @@ public final class MindboxWebViewFacade: InappWebViewFacadeProtocol {
             self.makeStartPayload(includingCart: false) { [weak self] payload in
                 guard let self, !self.isClosed, self.params == params else { return }
 
-                self.bridge.send(BridgeMessage(type: .request,
-                                               action: BridgeMessage.Action.initDataUpdated,
-                                               payload: payload))
+                let message = BridgeMessage(type: .request,
+                                            action: BridgeMessage.Action.initDataUpdated,
+                                            payload: payload)
+                self.bridge.send(self.logsParamsLengthOnly ? message.loggingPayloadLengthOnly() : message)
             }
         }
     }

@@ -255,7 +255,7 @@ final class InappShowFailureManager: InappShowFailureManagerProtocol {
 
     private func isNetworkOutage(_ reason: InAppShowFailureReason) -> Bool {
         switch reason {
-        case .customerSegmentRequestFailed, .geoRequestFailed, .productSegmentRequestFailed, .imageDownloadFailed:
+        case .customerSegmentRequestFailed, .geoRequestFailed, .productSegmentRequestFailed, .imageDownloadFailed, .dynamicParamsLoadingFailed:
             return true
         default:
             return false

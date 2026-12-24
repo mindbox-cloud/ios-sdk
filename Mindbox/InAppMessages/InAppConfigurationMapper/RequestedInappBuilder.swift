@@ -9,6 +9,11 @@
 import Foundation
 import MindboxLogger
 
+enum RequestedInappFailure: Error, Equatable {
+    case notFound
+    case dynamicParamsNotLoaded
+}
+
 final class RequestedInappBuilder {
 
     private let inappFilterService: InappFilterProtocol
@@ -23,14 +28,14 @@ final class RequestedInappBuilder {
     func build(_ id: String,
                params: [String: JSONValue],
                from candidates: ConfigCandidates,
-               _ completion: @escaping (InAppFormData?) -> Void) {
+               _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void) {
         queue.async {
-            let formData = self.overlayTransition(forId: id, in: candidates).flatMap {
-                self.formBuilder.makeFormData($0, extraParams: params, operation: nil)
-            }
+            let result = self.overlayTransition(forId: id, in: candidates).map {
+                self.formBuilder.resolveFormData($0, extraParams: params, operation: nil)
+            } ?? .failure(.notFound)
 
             DispatchQueue.main.async {
-                completion(formData)
+                completion(result)
             }
         }
     }
@@ -46,7 +51,7 @@ final class RequestedInappBuilder {
             return nil
         }
 
-        guard variant.dynamicParamsLoadingStrategy == nil else {
+        guard variant.dynamicParamsLoadingStrategy?.ticket == nil else {
             Logger.common(message: "[RequestedInappBuilder] In-app \(id) loads dynamic params, which is not supported yet.",
                           level: .error, category: .inAppMessages)
             return nil

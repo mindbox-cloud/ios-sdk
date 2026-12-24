@@ -651,6 +651,79 @@ struct EmbeddedBlockWebViewProviderTests {
         #expect(bed.pageFactory.pages.first?.cancelCount == 1)
     }
 
+    @Test("An empty answer by an operation drops the shown page")
+    func operationEmptyAnswerDropsTheShownPage() {
+        let bed = EmbeddedBlockTestBed()
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        bed.resolver.resolution = .empty
+        bed.announceOperation()
+
+        #expect(states == [.loading, .ready, .empty])
+        #expect(bed.provider.contentView == nil)
+        #expect(bed.pageFactory.pages.first?.cancelCount == 1)
+    }
+
+    @Test("A data file failure by an operation keeps the shown page until the user leaves, then fails the block without a report of its own",
+          arguments: [MindboxEmbeddedBlockFailReason.internalError, .networkError])
+    func operationDynamicParamsFailureKeepsTheShownPage(hostReason: MindboxEmbeddedBlockFailReason) {
+        let bed = EmbeddedBlockTestBed()
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+
+        bed.resolver.resolution = .failure(.reportedByPass(hostReason: hostReason))
+        bed.announceOperation()
+
+        #expect(states.isEmpty)
+        #expect(bed.provider.contentView === bed.page?.view)
+        #expect(bed.page?.cancelCount == 0)
+        #expect(bed.failureReporter.reported.isEmpty)
+
+        bed.provider.stop()
+
+        #expect(states == [.failed(hostReason)])
+        #expect(bed.page?.isClosed == true)
+        #expect(bed.provider.contentView == nil)
+        #expect(bed.failureReporter.reported.isEmpty)
+    }
+
+    @Test("A failure the pass already reported fails the block without a second report",
+          arguments: [MindboxEmbeddedBlockFailReason.internalError, .networkError])
+    func failureReportedByPassIsNotReportedAgain(hostReason: MindboxEmbeddedBlockFailReason) {
+        let bed = EmbeddedBlockTestBed(resolution: .failure(.reportedByPass(hostReason: hostReason)))
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+
+        bed.provider.start()
+
+        #expect(states == [.loading, .failed(hostReason)])
+        #expect(bed.pageFactory.pages.isEmpty)
+        #expect(bed.failureReporter.reported.isEmpty)
+        #expect(bed.failureReporter.unansweredWaits.isEmpty)
+    }
+
+    @Test("A failure the pass already reported stays unsent when it arrives while the block is paused")
+    func failureReportedByPassWhilePausedIsNotReported() {
+        let bed = EmbeddedBlockTestBed()
+        bed.resolver.isDeferred = true
+        var states: [EmbeddedBlockState] = []
+        bed.provider.onStateChange = { states.append($0) }
+        bed.provider.start()
+        bed.provider.stop()
+
+        bed.resolver.resolution = .failure(.reportedByPass(hostReason: .networkError))
+        bed.resolver.flush()
+        bed.provider.start()
+
+        #expect(states == [.loading, .failed(.networkError)])
+        #expect(bed.failureReporter.reported.isEmpty)
+    }
+
     @Test("An unavailable config fails the block as networkError and reports the unanswered wait")
     func unavailableConfigFailsAsNetworkError() {
         let bed = EmbeddedBlockTestBed(resolution: .configUnavailable)
@@ -740,6 +813,48 @@ struct EmbeddedBlockWebViewProviderTests {
 
         #expect(bed.page?.initDataPushes == [fresh.params])
         #expect(bed.pageFactory.pages.count == 1)
+    }
+
+    @Test("A by-url block that gets new file values is told the new params and its page is not rebuilt")
+    func newFileValuesAreSentToTheSamePage() {
+        func content(_ params: [String: JSONValue]) -> EmbeddedBlockWebContent {
+            EmbeddedBlockWebContent(inAppId: EmbeddedBlockWebContent.stub.inAppId,
+                                    baseUrl: EmbeddedBlockWebContent.stub.baseUrl,
+                                    contentUrl: EmbeddedBlockWebContent.stub.contentUrl,
+                                    frequency: EmbeddedBlockWebContent.stub.frequency,
+                                    tags: EmbeddedBlockWebContent.stub.tags,
+                                    params: params,
+                                    logsParamsLengthOnly: true)
+        }
+        let first = content(["html": .string("<b>old</b>")])
+        let second = content(["html": .string("<b>new</b>")])
+        let bed = EmbeddedBlockTestBed(resolution: .content(first))
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        bed.resolver.resolution = .content(second)
+        bed.announceNewConfig()
+
+        #expect(bed.page?.initDataPushes == [second.params])
+        #expect(bed.pageFactory.pages.count == 1)
+    }
+
+    @Test("A config that flips only the length-only log flag builds a new page")
+    func logFlagChangeRebuildsThePage() {
+        let bed = EmbeddedBlockTestBed()
+        bed.provider.start()
+        bed.page?.reportRendered(1)
+
+        bed.resolver.resolution = .content(EmbeddedBlockWebContent(inAppId: EmbeddedBlockWebContent.stub.inAppId,
+                                                                   baseUrl: EmbeddedBlockWebContent.stub.baseUrl,
+                                                                   contentUrl: EmbeddedBlockWebContent.stub.contentUrl,
+                                                                   frequency: EmbeddedBlockWebContent.stub.frequency,
+                                                                   tags: EmbeddedBlockWebContent.stub.tags,
+                                                                   params: EmbeddedBlockWebContent.stub.params,
+                                                                   logsParamsLengthOnly: true))
+        bed.announceNewConfig()
+
+        #expect(bed.pageFactory.pages.count == 2)
     }
 
     @Test("A config that changed only the frequency or tags leaves the page alone")

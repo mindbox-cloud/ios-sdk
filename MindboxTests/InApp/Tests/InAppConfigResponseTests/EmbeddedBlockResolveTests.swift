@@ -548,7 +548,7 @@ struct EmbeddedBlockResolveTests {
     private func inappToShow(_ id: String, params: [String: JSONValue] = [:]) async -> InAppFormData? {
         await withCheckedContinuation { continuation in
             RequestedInappBuilder(inappFilterService: DI.injectOrFail(InappFilterProtocol.self), dataFacade: dataFacade)
-                .build(id, params: params, from: candidates) { continuation.resume(returning: $0) }
+                .build(id, params: params, from: candidates) { continuation.resume(returning: try? $0.get()) }
         }
     }
 

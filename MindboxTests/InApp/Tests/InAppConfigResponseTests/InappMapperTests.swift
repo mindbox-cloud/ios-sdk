@@ -406,7 +406,7 @@ struct InappRemainingTargetingTests {
         )
 
         let formData = await withCheckedContinuation { continuation in
-            requestedInappBuilder.build("1", params: [:], from: config.candidates) { continuation.resume(returning: $0) }
+            requestedInappBuilder.build("1", params: [:], from: config.candidates) { continuation.resume(returning: try? $0.get()) }
         }
 
         #expect(formData == nil)
@@ -419,8 +419,8 @@ struct InappRemainingTargetingTests {
     func taps_areAnsweredInTheOrderTheyCame() async throws {
         let config = try InappTargetingConfig.oneTargeting.getConfig()
         let answered = Locked<[JSONValue?]>(wrappedValue: [])
-        let record: (InAppFormData?) -> Void = { formData in
-            answered.mutate { $0.append(formData?.extraParams?["tap"]) }
+        let record: (Result<InAppFormData, RequestedInappFailure>) -> Void = { result in
+            answered.mutate { $0.append((try? result.get())?.extraParams?["tap"]) }
         }
         mockDataFacade.holdsNextImageDownload = true
 

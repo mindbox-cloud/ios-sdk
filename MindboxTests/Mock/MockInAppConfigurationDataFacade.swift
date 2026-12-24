@@ -24,6 +24,7 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
     @Locked public var trackTargetingCalls: [(id: String?, tags: [String: String]?)] = []
     @Locked public var downloadImageError: MindboxError?
     @Locked public var imageDownloadFailures: [(inappId: String, details: String?, report: ImageFailureReport)] = []
+    @Locked public var dynamicParamsFailures: [DynamicParamsFailureRecord] = []
     @Locked public var downloadImageTags: [String: [String: String]?] = [:]
     @Locked public var collectedTargetingFailureIds: [Set<String>] = []
     @Locked public var collectedTagsByInappId: [[String: [String: String]]] = []
@@ -134,6 +135,13 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
         sendCollectedFailuresCalls += 1
     }
 
+    func reportDynamicParamsFailure(inappId: String,
+                                    details: String,
+                                    tags: [String: String]?,
+                                    failureReport: ImageFailureReport) {
+        dynamicParamsFailures.append(DynamicParamsFailureRecord(inappId: inappId, details: details, tags: tags, report: failureReport))
+    }
+
     func trackTargeting(id: String?, tags: [String: String]?) {
         trackTargetingCalls.append((id: id, tags: tags))
         if let id = id {
@@ -161,4 +169,11 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
         sendCollectedFailuresCalls = 0
         discardCollectedFailuresCalls = 0
     }
+}
+
+struct DynamicParamsFailureRecord {
+    let inappId: String
+    let details: String
+    let tags: [String: String]?
+    let report: ImageFailureReport
 }

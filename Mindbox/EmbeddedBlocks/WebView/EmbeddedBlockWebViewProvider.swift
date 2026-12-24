@@ -235,7 +235,7 @@ final class EmbeddedBlockWebViewProvider {
     private func take(_ answer: EmbeddedBlockPlaceAnswer, isParked: Bool) {
         delayedInSession = nil
 
-        if answer.resolution.content == nil, !isParked, isReady, !isCoveredForTheSession, !answer.isOperationTriggered {
+        if answer.resolution.content == nil, !isParked, isReady, !isCoveredForTheSession, !answer.isOperationTriggered || answer.resolution.isDynamicParamsFailure {
             Logger.common(message: "[EmbeddedBlock] Block '\(placeSystemName)': the place answered without content — keeping what is shown until the user leaves",
                           category: .embeddedBlocks)
             failures.report(failureOf: answer)
