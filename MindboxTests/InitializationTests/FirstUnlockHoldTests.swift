@@ -15,6 +15,7 @@ import CoreData
 final class FirstUnlockHoldTests {
 
     private let storage = MockPersistenceStorage()
+    private let phone = Phone()
     private let databaseRepository: MockDatabaseRepository
     private let manager: GuaranteedDeliveryManager
     private let configuration: MBConfiguration
@@ -41,6 +42,7 @@ final class FirstUnlockHoldTests {
     }
 
     deinit {
+        phone.isUnlocked = true
         becomeActive()
         manager.canScheduleOperations = false
         try? FileManager.default.removeItem(at: storeDirectory)
@@ -52,7 +54,7 @@ final class FirstUnlockHoldTests {
     func heldStartContinuesTheOldInstallation() async throws {
         let click = Event(type: .trackClick, body: "{}")
         try databaseRepository.create(event: click)
-        let controller = makeController(hasBeenUnlockedSinceBoot: { false })
+        let controller = makeController()
 
         controller.initialization(configuration: configuration)
         controller.apnsTokenDidUpdate(token: "token")
@@ -78,12 +80,13 @@ final class FirstUnlockHoldTests {
 
     @Test("A first installation launched before the unlock waits for the active app, registers once even when the token came first, and sends the operation made meanwhile after it")
     func firstInstallationWaitsForTheActiveApp() async throws {
-        let controller = makeController(hasBeenUnlockedSinceBoot: { false })
+        let controller = makeController()
         controller.apnsTokenDidUpdate(token: "token")
         controller.initialization(configuration: configuration)
         let operation = makeOperationRightAfterTheCall()
         try databaseRepository.create(event: operation)
 
+        phone.isUnlocked = true
         Self.protectedDataBecomesAvailable()
         await settle()
         #expect(storage.deviceUUID == nil)
@@ -105,7 +108,7 @@ final class FirstUnlockHoldTests {
     func newEndpointKeepsOnlyTheOperationMadeAfterTheCall(storeType: String) async throws {
         let databaseRepository = try makeDatabaseRepository(storeType: storeType)
         try databaseRepository.create(event: Event(type: .customEvent, body: "{}"))
-        let controller = makeController(databaseRepository: databaseRepository, hasBeenUnlockedSinceBoot: { false })
+        let controller = makeController(databaseRepository: databaseRepository)
         controller.apnsTokenDidUpdate(token: "new-token")
         controller.initialization(configuration: configuration)
         let operation = makeOperationRightAfterTheCall()
@@ -127,7 +130,7 @@ final class FirstUnlockHoldTests {
         let databaseRepository = try makeDatabaseRepository(storeType: NSSQLiteStoreType)
         let hour: TimeInterval = 3600
         try databaseRepository.create(event: Event(type: .customEvent, body: "{}", enqueueDate: Date(timeIntervalSinceNow: hour)))
-        let controller = makeController(databaseRepository: databaseRepository, hasBeenUnlockedSinceBoot: { false })
+        let controller = makeController(databaseRepository: databaseRepository)
         controller.initialization(configuration: configuration)
         let operation = Event(type: .customEvent, body: "{}", enqueueDate: Date(timeIntervalSinceNow: -hour))
         try databaseRepository.create(event: operation)
@@ -144,10 +147,11 @@ final class FirstUnlockHoldTests {
 
     @Test("Two endpoints given during the held start leave only the installation of the last one")
     func lastEndpointOfTheHeldStartInstallsOnce() async throws {
-        let controller = makeController(hasBeenUnlockedSinceBoot: { false })
+        let controller = makeController()
         controller.initialization(configuration: try MBConfiguration(endpoint: "first-endpoint", domain: configuration.domain))
         controller.initialization(configuration: configuration)
 
+        phone.isUnlocked = true
         becomeActive()
         await settle()
 
@@ -157,12 +161,13 @@ final class FirstUnlockHoldTests {
     @Test("A queue filled during the held start drops its oldest operation, not the installation")
     func fullQueueKeepsTheInstallation() async throws {
         databaseRepository.tempLimit = 2
-        let controller = makeController(hasBeenUnlockedSinceBoot: { false })
+        let controller = makeController()
         controller.initialization(configuration: configuration)
         try databaseRepository.create(event: makeOperationRightAfterTheCall())
         let newest = makeOperationRightAfterTheCall()
         try databaseRepository.create(event: newest)
 
+        phone.isUnlocked = true
         becomeActive()
         await settle()
         try databaseRepository.countEvents()
@@ -190,7 +195,8 @@ final class FirstUnlockHoldTests {
 
     @Test("An empty storage on a phone unlocked since boot is a first installation and registers at once")
     func emptyStorageAfterTheUnlockRegistersAtOnce() async throws {
-        let controller = makeController(hasBeenUnlockedSinceBoot: { true })
+        phone.isUnlocked = true
+        let controller = makeController()
 
         controller.initialization(configuration: configuration)
         await settle()
@@ -201,8 +207,8 @@ final class FirstUnlockHoldTests {
     @Test("An unlock between the check and the hold still continues the start")
     func unlockDuringTheCheckContinuesTheStart() async {
         let posted = DispatchSemaphore(value: 0)
-        let controller = makeController(hasBeenUnlockedSinceBoot: { [self] in
-            makeOldInstallationReadable()
+        let controller = makeController(hasBeenUnlockedSinceBoot: { [weak self] in
+            self?.makeOldInstallationReadable()
             DispatchQueue.global().async {
                 Self.protectedDataBecomesAvailable()
                 posted.signal()
@@ -240,7 +246,7 @@ final class FirstUnlockHoldTests {
 
     private func makeController(
         databaseRepository: MockDatabaseRepository? = nil,
-        hasBeenUnlockedSinceBoot: () -> Bool
+        hasBeenUnlockedSinceBoot: (() -> Bool)? = nil
     ) -> CoreController {
         let controller = CoreController(
             persistenceStorage: storage,
@@ -255,7 +261,7 @@ final class FirstUnlockHoldTests {
             pushDeliveryConfirmationQueue: DI.injectOrFail(PushDeliveryConfirmationQueue.self),
             controllerQueue: controllerQueue,
             userVisitManager: DI.injectOrFail(UserVisitManagerProtocol.self),
-            hasBeenUnlockedSinceBoot: hasBeenUnlockedSinceBoot
+            hasBeenUnlockedSinceBoot: hasBeenUnlockedSinceBoot ?? { [phone] in phone.isUnlocked }
         )
         coreController = controller
         return controller
@@ -297,6 +303,10 @@ final class FirstUnlockHoldTests {
             }
         }
     }
+}
+
+private final class Phone {
+    var isUnlocked = false
 }
 
 @Suite("FirstUnlockProbe")
