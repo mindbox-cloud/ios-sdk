@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import MindboxLogger
 @testable import Mindbox
 
 final class RemoveBackgroundTaskDataMigrationTests: XCTestCase {
@@ -77,6 +78,17 @@ extension RemoveBackgroundTaskDataMigrationTests {
                      "The key should be removed from UserDefaults")
         XCTAssertFalse(migration.isNeeded,
                       "After removing the key, isNeeded should be false")
+    }
+    
+    func test_run_logsSizeOfRemovedData() throws {
+        userDefaults.set(Data(count: 1500), forKey: key)
+        let start = Date()
+
+        try migration.run()
+
+        let messages = try MBLogStore.shared.fetchPeriod(start, .distantFuture).map(\.message)
+        XCTAssertTrue(messages.contains { $0.contains("SDK versions before 2.14.0 takes 1500 bytes") },
+                      "The log should say how much the removed data took")
     }
     
     func test_isNeeded_true_ifFileExists() throws {
