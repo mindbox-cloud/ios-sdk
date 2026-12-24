@@ -8,6 +8,7 @@
 
 import Testing
 import Foundation
+import MindboxLogger
 @testable import Mindbox
 
 // MARK: - Real MBPersistenceStorage: installed state + date round-trips
@@ -76,5 +77,60 @@ struct MBPersistenceStorageDateTests {
                 "\(testCase.name) must be nil after being cleared."
             )
         }
+    }
+
+    private func sizeWarnings(defaults: UserDefaults, suiteName: String?, notifications: Int) throws -> [LogMessage] {
+        let notificationCenter = NotificationCenter()
+        let sizeLogQueue = DispatchQueue(label: "MBPersistenceStorageDateTests.sizeLog")
+        let start = Date()
+        let storage = MBPersistenceStorage(
+            defaults: defaults,
+            suiteName: suiteName,
+            notificationCenter: notificationCenter,
+            sizeLogQueue: sizeLogQueue
+        )
+
+        return try withExtendedLifetime(storage) {
+            for _ in 0..<notifications {
+                notificationCenter.post(name: UserDefaults.sizeLimitExceededNotification, object: nil)
+            }
+            sizeLogQueue.sync {}
+
+            return try MBLogStore.shared.fetchPeriod(start, .distantFuture)
+                .filter { $0.message.contains("nears its 4 MB limit") }
+        }
+    }
+
+    @Test("A UserDefaults size warning, which iOS posts without an object on every write, is logged once per launch")
+    func sizeLimitWarningLoggedOnce() throws {
+        let warnings = try sizeWarnings(defaults: MBPersistenceStorage.defaults, suiteName: nil, notifications: 2)
+
+        #expect(warnings.map(\.level) == [.error])
+    }
+
+    @Test("The size warning tells apart the app's bytes, the SDK's own, the journal of old versions included, and in-app page data")
+    func sizeLimitWarningTellsWhoFillsTheStore() throws {
+        let pageDataName = "cloud.Mindbox.webview.localState"
+        let pageData = try #require(UserDefaults(suiteName: pageDataName))
+        let suiteName = "MBPersistenceStorageDateTests.sizeLog"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let originalDefaults = MBPersistenceStorage.defaults
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            pageData.removePersistentDomain(forName: pageDataName)
+            MBPersistenceStorage.defaults = originalDefaults
+        }
+        defaults.removePersistentDomain(forName: suiteName)
+        pageData.removePersistentDomain(forName: pageDataName)
+        defaults.set(7, forKey: "MBPersistenceStorage-userVisitCount")
+        defaults.set(Data(count: 20), forKey: "backgroundExecution")
+        defaults.set(String(repeating: "x", count: 1000), forKey: "notifications")
+        pageData.set("seen", forKey: "mb_custom.note")
+
+        let warning = try #require(try sizeWarnings(defaults: defaults, suiteName: suiteName, notifications: 1).first)
+
+        #expect(warning.message.contains(
+            "The SDK store takes 1164 bytes, SDK keys take 135 of them. The separate store for in-app page data takes 66 bytes."
+        ))
     }
 }
