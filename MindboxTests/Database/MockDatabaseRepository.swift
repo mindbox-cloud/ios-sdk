@@ -12,7 +12,7 @@ import CoreData
 
 extension DatabaseRepositoryProtocol {
     func erase() throws {
-        try erase(enqueuedBefore: .distantFuture, orOfTypes: [])
+        try erase(createdBefore: .distantFuture, orOfTypes: [])
     }
 }
 
@@ -79,7 +79,7 @@ final class RetryByTimerScriptedDatabaseRepository: MBDatabaseRepository {
         }
     }
     
-    override func erase(enqueuedBefore date: Date, orOfTypes types: [Event.Operation]) throws {
+    override func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws {
         let bg = persistentContainer.newBackgroundContext()
         try bg.mindboxPerformAndWait {
             let fetch: NSFetchRequest<CDEvent> = NSFetchRequest<CDEvent>(entityName: "CDEvent")

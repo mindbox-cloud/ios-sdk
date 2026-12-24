@@ -275,7 +275,7 @@ private final class SpyDatabaseRepository: DatabaseRepositoryProtocol {
     func query(fetchLimit: Int, retryDeadline: TimeInterval) throws -> [Event] { [] }
     func removeDeprecatedEventsIfNeeded() throws {}
     func countDeprecatedEvents() throws -> Int { 0 }
-    func erase(enqueuedBefore date: Date, orOfTypes types: [Event.Operation]) throws {}
+    func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws {}
     func countEvents() throws -> Int { 0 }
 }
 

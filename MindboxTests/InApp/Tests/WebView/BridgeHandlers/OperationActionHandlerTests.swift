@@ -506,7 +506,7 @@ private final class DatabaseRepositoryStub: DatabaseRepositoryProtocol {
     func query(fetchLimit: Int, retryDeadline: TimeInterval) throws -> [Event] { [] }
     func removeDeprecatedEventsIfNeeded() throws {}
     func countDeprecatedEvents() throws -> Int { 0 }
-    func erase(enqueuedBefore date: Date, orOfTypes types: [Event.Operation]) throws { created.removeAll() }
+    func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws { created.removeAll() }
     func countEvents() throws -> Int { created.count }
 }
 

@@ -32,6 +32,8 @@ struct Event: EventProtocol {
         case syncEvent = "MobilePush.SyncEvent"
         case trackVisit = "MobilePush.TrackVisit"
 
+        static let installations: [Operation] = [.installed, .installedWithoutCustomer]
+
         enum Request {
             case sdkOperation(String)
             case customAsyncOperation

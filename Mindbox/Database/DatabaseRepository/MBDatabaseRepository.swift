@@ -41,6 +41,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
     
     private var memoryWarningToken: NSObjectProtocol?
     private var isPruningOnWarning = false
+    private var creationTimes: [String: DispatchTime] = [:]
     
     // MARK: Initializer
 
@@ -138,29 +139,33 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
         guard fetchLimit > .zero else { return }
 
         let request: NSFetchRequest<CDEvent> = CDEvent.fetchRequestForDelete()
+        request.predicate = NSPredicate(format: "NOT (%K IN %@)", argumentArray: [#keyPath(CDEvent.type), Event.Operation.installations.map(\.rawValue)])
         request.fetchLimit = fetchLimit
         do {
-            try delete(by: request, withContext: context)
+            try delete(by: request, withContext: context).forEach { creationTimes[$0] = nil }
         } catch {
             Logger.common(message: "[MBDBRepo] Unable to remove elements", level: .error, category: .database)
         }
     }
 
-    private func delete(by request: NSFetchRequest<CDEvent>, withContext context: NSManagedObjectContext) throws {
+    @discardableResult
+    private func delete(by request: NSFetchRequest<CDEvent>, withContext context: NSManagedObjectContext) throws -> [String] {
         try context.executePerformAndWait {
             Logger.common(message: "[MBDBRepo] Finding elements to remove", level: .info, category: .database)
 
             let events = try context.fetch(request)
             guard !events.isEmpty else {
                 Logger.common(message: "[MBDBRepo] Elements to remove not found", level: .info, category: .database)
-                return
+                return []
             }
+            let transactionIds = events.compactMap(\.transactionId)
             events.forEach {
                 Logger.common(message: "[MBDBRepo] Remove element `\(String(describing: $0.type))` with transactionId: \(String(describing: $0.transactionId)) and timestamp: \(Date(timeIntervalSince1970: $0.timestamp))",
                               level: .info, category: .database)
                 context.delete($0)
             }
             try saveEvent(withContext: context)
+            return transactionIds
         }
     }
 
@@ -182,6 +187,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
             entity.body = event.body
             Logger.common(message: "[MBDBRepo] Creating event `\(event.type.rawValue)` with transactionId: \(event.transactionId)", level: .info, category: .database)
             try saveEvent(withContext: context)
+            creationTimes[event.transactionId] = .now()
         }
     }
     
@@ -213,6 +219,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
             }
             context.delete(entity)
             try saveEvent(withContext: context)
+            creationTimes[event.transactionId] = nil
         }
     }
     
@@ -277,47 +284,39 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
         }
     }
 
-    func erase(enqueuedBefore date: Date, orOfTypes types: [Event.Operation]) throws {
+    func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws {
+        try context.executePerformAndWait {
+            creationTimes = creationTimes.filter { $0.value >= time }
 
-        let entityName = "CDEvent"
-        let predicate = NSPredicate(
-            format: "%K < %@ OR %K IN %@",
-            argumentArray: [
-                #keyPath(CDEvent.timestamp), date.timeIntervalSince1970,
-                #keyPath(CDEvent.type), types.map(\.rawValue)
-            ]
-        )
+            let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: "CDEvent")
+            fetch.predicate = NSPredicate(
+                format: "NOT (%K IN %@) OR %K IN %@",
+                argumentArray: [
+                    #keyPath(CDEvent.transactionId), Array(creationTimes.keys),
+                    #keyPath(CDEvent.type), types.map(\.rawValue)
+                ]
+            )
 
-        if store.type == NSInMemoryStoreType {
-            let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
-            fetch.predicate = predicate
-            fetch.includesPropertyValues = false
-
-            try context.executePerformAndWait {
+            if store.type == NSInMemoryStoreType {
+                fetch.includesPropertyValues = false
                 let objects = try (context.fetch(fetch) as? [NSManagedObject]) ?? []
                 objects.forEach(context.delete)
 
                 if context.hasChanges {
                     try context.save()
                 }
-                context.reset()
-            }
-            return
-        }
+            } else {
+                let delete = NSBatchDeleteRequest(fetchRequest: fetch)
+                delete.resultType = .resultTypeObjectIDs
 
-        let fetch  = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
-        fetch.predicate = predicate
-        let delete = NSBatchDeleteRequest(fetchRequest: fetch)
-        delete.resultType = .resultTypeObjectIDs
-
-        try context.executePerformAndWait {
-            if let result = try context.execute(delete) as? NSBatchDeleteResult,
-               let ids    = result.result as? [NSManagedObjectID],
-               !ids.isEmpty {
-                NSManagedObjectContext.mergeChanges(
-                    fromRemoteContextSave: [NSDeletedObjectsKey: ids],
-                    into: [context]
-                )
+                if let result = try context.execute(delete) as? NSBatchDeleteResult,
+                   let ids    = result.result as? [NSManagedObjectID],
+                   !ids.isEmpty {
+                    NSManagedObjectContext.mergeChanges(
+                        fromRemoteContextSave: [NSDeletedObjectsKey: ids],
+                        into: [context]
+                    )
+                }
             }
             context.reset()
         }
