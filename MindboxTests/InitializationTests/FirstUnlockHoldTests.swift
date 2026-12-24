@@ -78,6 +78,26 @@ final class FirstUnlockHoldTests {
         #expect(body.version == 5)
     }
 
+    @Test("An app that becomes active before the unlock, as on an answered call, keeps waiting and continues the old installation after it")
+    func activeAppBeforeTheUnlockKeepsWaiting() async throws {
+        let controller = makeController()
+        controller.initialization(configuration: configuration)
+
+        becomeActive()
+        await settle()
+        #expect(!SessionTemporaryStorage.shared.isInitializationCalled)
+        #expect(!storage.isInstalled)
+
+        phone.isUnlocked = true
+        makeOldInstallationReadable()
+        Self.protectedDataBecomesAvailable()
+        await settle()
+
+        #expect(SessionTemporaryStorage.shared.isInitializationCalled)
+        #expect(storage.deviceUUID == "old-device")
+        #expect(try installationEventCount() == 0)
+    }
+
     @Test("A first installation launched before the unlock waits for the active app, registers once even when the token came first, and sends the operation made meanwhile after it")
     func firstInstallationWaitsForTheActiveApp() async throws {
         let controller = makeController()
