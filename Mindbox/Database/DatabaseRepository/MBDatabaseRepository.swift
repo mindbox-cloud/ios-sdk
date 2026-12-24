@@ -41,7 +41,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
     
     private var memoryWarningToken: NSObjectProtocol?
     private var isPruningOnWarning = false
-    private var creationTimes: [String: DispatchTime] = [:]
+    private var creationTimes = EventCreationTimes()
     
     // MARK: Initializer
 
@@ -142,7 +142,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
         request.predicate = NSPredicate(format: "NOT (%K IN %@)", argumentArray: [#keyPath(CDEvent.type), Event.Operation.installations.map(\.rawValue)])
         request.fetchLimit = fetchLimit
         do {
-            try delete(by: request, withContext: context).forEach { creationTimes[$0] = nil }
+            try delete(by: request, withContext: context).forEach { creationTimes.forget($0) }
         } catch {
             Logger.common(message: "[MBDBRepo] Unable to remove elements", level: .error, category: .database)
         }
@@ -187,7 +187,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
             entity.body = event.body
             Logger.common(message: "[MBDBRepo] Creating event `\(event.type.rawValue)` with transactionId: \(event.transactionId)", level: .info, category: .database)
             try saveEvent(withContext: context)
-            creationTimes[event.transactionId] = .now()
+            creationTimes.record(event.transactionId)
         }
     }
     
@@ -219,7 +219,7 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
             }
             context.delete(entity)
             try saveEvent(withContext: context)
-            creationTimes[event.transactionId] = nil
+            creationTimes.forget(event.transactionId)
         }
     }
     
@@ -286,13 +286,13 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
 
     func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws {
         try context.executePerformAndWait {
-            creationTimes = creationTimes.filter { $0.value >= time }
+            creationTimes.forgetEvents(createdBefore: time)
 
             let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: "CDEvent")
             fetch.predicate = NSPredicate(
                 format: "NOT (%K IN %@) OR %K IN %@",
                 argumentArray: [
-                    #keyPath(CDEvent.transactionId), Array(creationTimes.keys),
+                    #keyPath(CDEvent.transactionId), creationTimes.transactionIds,
                     #keyPath(CDEvent.type), types.map(\.rawValue)
                 ]
             )

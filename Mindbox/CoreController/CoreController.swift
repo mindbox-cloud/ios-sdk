@@ -27,9 +27,7 @@ final class CoreController {
 
     var controllerQueue: DispatchQueue
 
-    private let hasBeenUnlockedSinceBoot: () -> Bool
-    private let heldQueueLock = NSLock()
-    private var heldQueue: DispatchQueue?
+    private let firstUnlockHold: FirstUnlockHold
 
     func initialization(configuration: MBConfiguration) {
         let call = InitializationCall()
@@ -184,8 +182,7 @@ final class CoreController {
         dispatchPrecondition(condition: .onQueue(controllerQueue))
         persistenceStorage.eraseMetadata()
         trackingIdsChangeDetector.reset()
-        let previousInstallation = Event.Operation.installations + Constants.InfoUpdateVersions.allCases.map(\.operation)
-        try? databaseRepository.erase(createdBefore: call.time, orOfTypes: previousInstallation)
+        eraseEventsOfPreviousInstallation(before: call)
         
         guaranteedDeliveryManager.cancelAllOperations(restartsRequestedPass: true)
         guaranteedDeliveryManager.resetDeliveryPausesAndRetryDelay()
@@ -216,6 +213,11 @@ final class CoreController {
         } catch {
             Logger.common(message: "[Core] Installing mobile application failed with an error: \(error.localizedDescription)", level: .error, category: .general)
         }
+    }
+
+    private func eraseEventsOfPreviousInstallation(before call: InitializationCall) {
+        let descriptionsOfInstallation = Event.Operation.installations + Constants.InfoUpdateVersions.allCases.map(\.operation)
+        try? databaseRepository.erase(createdBefore: call.time, orOfTypes: descriptionsOfInstallation)
     }
 
     private func customerTimeZone(for config: MBConfiguration) -> String? {
@@ -302,12 +304,13 @@ final class CoreController {
         self.sessionManager = sessionManager
         self.userVisitManager = userVisitManager
         self.pushDeliveryConfirmationQueue = pushDeliveryConfirmationQueue
-        self.hasBeenUnlockedSinceBoot = hasBeenUnlockedSinceBoot
+        self.firstUnlockHold = FirstUnlockHold(queue: controllerQueue,
+                                               persistenceStorage: persistenceStorage,
+                                               hasBeenUnlockedSinceBoot: hasBeenUnlockedSinceBoot)
         
         registerPushTokenKeepaliveObserver()
         registerDidBecomeActiveObserver()
-        registerProtectedDataObserver()
-        holdQueueUntilFirstUnlock()
+        firstUnlockHold.holdIfNeeded()
 
         sessionManager.sessionHandler = { [weak self] isActive in
             if isActive && SessionTemporaryStorage.shared.isInitializationCalled {
@@ -335,7 +338,7 @@ private struct InitializationCall {
     let time = DispatchTime.now()
 }
 
-// MARK: - App activation
+// MARK: - Delivery confirmation queue
 
 private extension CoreController {
 
@@ -350,50 +353,7 @@ private extension CoreController {
 
     @objc
     func handleDidBecomeActive(_ notification: Notification) {
-        resumeHeldQueue(appBecameActive: true)
         pushDeliveryConfirmationQueue.wake()
-    }
-}
-
-// MARK: - Launch before the first unlock
-
-private extension CoreController {
-
-    func registerProtectedDataObserver() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleProtectedDataDidBecomeAvailable),
-            name: UIApplication.protectedDataDidBecomeAvailableNotification,
-            object: nil
-        )
-    }
-
-    @objc
-    func handleProtectedDataDidBecomeAvailable(_ notification: Notification) {
-        resumeHeldQueue(appBecameActive: false)
-    }
-
-    func holdQueueUntilFirstUnlock() {
-        heldQueueLock.lock()
-        defer { heldQueueLock.unlock() }
-        guard !persistenceStorage.isInstalled, !hasBeenUnlockedSinceBoot() else { return }
-        controllerQueue.suspend()
-        heldQueue = controllerQueue
-        Logger.common(message: "[Core] The phone has not been unlocked since the reboot and the storage is unreadable. The SDK start waits for the unlock", level: .info, category: .general)
-    }
-
-    func resumeHeldQueue(appBecameActive: Bool) {
-        heldQueueLock.lock()
-        defer { heldQueueLock.unlock() }
-        guard let queue = heldQueue else { return }
-        let isInstalled = persistenceStorage.isInstalled
-        guard isInstalled || (appBecameActive && hasBeenUnlockedSinceBoot()) else {
-            Logger.common(message: "[Core] The storage has no installation, the app became active: \(appBecameActive). The SDK start waits for an active app on an unlocked phone", level: .info, category: .general)
-            return
-        }
-        Logger.common(message: "[Core] The SDK start continues after the unlock, installed: \(isInstalled)", level: .info, category: .general)
-        heldQueue = nil
-        queue.resume()
     }
 }
 
