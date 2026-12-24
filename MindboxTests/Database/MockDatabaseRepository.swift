@@ -10,6 +10,12 @@ import Foundation
 import CoreData
 @testable import Mindbox
 
+extension DatabaseRepositoryProtocol {
+    func erase() throws {
+        try erase(createdBefore: .distantFuture, orOfTypes: [])
+    }
+}
+
 final class MockDatabaseRepository: MBDatabaseRepository {
 
     var createsDeprecated: Bool = false
@@ -73,7 +79,7 @@ final class RetryByTimerScriptedDatabaseRepository: MBDatabaseRepository {
         }
     }
     
-    override func erase() throws {
+    override func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws {
         let bg = persistentContainer.newBackgroundContext()
         try bg.mindboxPerformAndWait {
             let fetch: NSFetchRequest<CDEvent> = NSFetchRequest<CDEvent>(entityName: "CDEvent")

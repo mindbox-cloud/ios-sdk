@@ -23,7 +23,7 @@ protocol DatabaseRepositoryProtocol: AnyObject {
     func storedTransactionIds(among transactionIds: Set<String>) throws -> Set<String>
     func removeDeprecatedEventsIfNeeded() throws
     func countDeprecatedEvents() throws -> Int
-    func erase() throws
+    func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws
     
     @discardableResult
     func countEvents() throws -> Int

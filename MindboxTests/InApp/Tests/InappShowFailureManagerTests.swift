@@ -811,7 +811,7 @@ private final class InappShowFailureDatabaseRepositoryMock: DatabaseRepositoryPr
         0
     }
 
-    func erase() throws {
+    func erase(createdBefore time: DispatchTime, orOfTypes types: [Event.Operation]) throws {
         stateQueue.sync {
             _createdEvents.removeAll()
         }
