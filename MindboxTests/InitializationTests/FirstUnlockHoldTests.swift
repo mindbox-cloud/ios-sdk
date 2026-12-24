@@ -122,6 +122,56 @@ final class FirstUnlockHoldTests {
         #expect(events.last?.transactionId == operation.transactionId)
     }
 
+    @Test("A clock moved back before or during the held start does not decide which events a new endpoint erases")
+    func newEndpointKeepsOnlyTheOperationMadeAfterTheCallWhateverTheClock() async throws {
+        let databaseRepository = try makeDatabaseRepository(storeType: NSSQLiteStoreType)
+        let hour: TimeInterval = 3600
+        try databaseRepository.create(event: Event(type: .customEvent, body: "{}", enqueueDate: Date(timeIntervalSinceNow: hour)))
+        let controller = makeController(databaseRepository: databaseRepository, hasBeenUnlockedSinceBoot: { false })
+        controller.initialization(configuration: configuration)
+        let operation = Event(type: .customEvent, body: "{}", enqueueDate: Date(timeIntervalSinceNow: -hour))
+        try databaseRepository.create(event: operation)
+
+        makeOldInstallationReadable()
+        storage.configuration = try MBConfiguration(endpoint: "old-endpoint", domain: configuration.domain)
+        Self.protectedDataBecomesAvailable()
+        await settle()
+
+        let events = try databaseRepository.query(fetchLimit: 100)
+        #expect(events.filter { $0.type == .customEvent }.map(\.transactionId) == [operation.transactionId])
+        #expect(events.contains { $0.type == .installed })
+    }
+
+    @Test("Two endpoints given during the held start leave only the installation of the last one")
+    func lastEndpointOfTheHeldStartInstallsOnce() async throws {
+        let controller = makeController(hasBeenUnlockedSinceBoot: { false })
+        controller.initialization(configuration: try MBConfiguration(endpoint: "first-endpoint", domain: configuration.domain))
+        controller.initialization(configuration: configuration)
+
+        becomeActive()
+        await settle()
+
+        #expect(try installationEventCount() == 1)
+    }
+
+    @Test("A queue filled during the held start drops its oldest operation, not the installation")
+    func fullQueueKeepsTheInstallation() async throws {
+        databaseRepository.tempLimit = 2
+        let controller = makeController(hasBeenUnlockedSinceBoot: { false })
+        controller.initialization(configuration: configuration)
+        try databaseRepository.create(event: makeOperationRightAfterTheCall())
+        let newest = makeOperationRightAfterTheCall()
+        try databaseRepository.create(event: newest)
+
+        becomeActive()
+        await settle()
+        try databaseRepository.countEvents()
+
+        let events = try databaseRepository.query(fetchLimit: 100)
+        #expect(events.map(\.type) == [.installed, .customEvent])
+        #expect(events.last?.transactionId == newest.transactionId)
+    }
+
     @Test("A readable installation starts at once, without a check for the unlock: an ordinary locked screen")
     func readableInstallationStartsAtOnce() async {
         makeOldInstallationReadable()
