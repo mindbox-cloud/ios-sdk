@@ -88,13 +88,13 @@ extension DateFormatMigrationTests {
     func runConvertsLegacyInstallationDateAndKeepsIsInstalledStable() throws {
         userDefaults.set(legacyString(from: fixedDate), forKey: installationKey)
 
-        let storageBefore = MBPersistenceStorage(defaults: userDefaults)
+        let storageBefore = MBPersistenceStorage(defaults: userDefaults, suiteName: userDefaultsSuiteName)
         #expect(storageBefore.installationDate == nil)
         #expect(storageBefore.isInstalled)
 
         try migration.run()
 
-        let storageAfter = MBPersistenceStorage(defaults: userDefaults)
+        let storageAfter = MBPersistenceStorage(defaults: userDefaults, suiteName: userDefaultsSuiteName)
         #expect(storageAfter.installationDate != nil)
         #expect(storageAfter.isInstalled)
         #expect(
@@ -183,7 +183,7 @@ extension DateFormatMigrationTests {
     func isInstalledTrueForUnparseableInstallationDateWithoutMigration() {
         userDefaults.set("definitely not a parseable date", forKey: installationKey)
 
-        let storage = MBPersistenceStorage(defaults: userDefaults)
+        let storage = MBPersistenceStorage(defaults: userDefaults, suiteName: userDefaultsSuiteName)
 
         #expect(storage.installationDate == nil)
         #expect(storage.isInstalled)

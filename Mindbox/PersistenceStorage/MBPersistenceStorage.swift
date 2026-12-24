@@ -15,7 +15,9 @@ class MBPersistenceStorage: PersistenceStorage {
 
     // MARK: - Dependency
     static var defaults: UserDefaults = .standard
+    private let suiteName: String?
     private let notificationCenter: NotificationCenter
+    private let sizeLogQueue: DispatchQueue
 
     // MARK: - Property
     var isInstalled: Bool {
@@ -141,9 +143,16 @@ class MBPersistenceStorage: PersistenceStorage {
         }
     }
 
-    init(defaults: UserDefaults, notificationCenter: NotificationCenter = .default) {
+    init(
+        defaults: UserDefaults,
+        suiteName: String?,
+        notificationCenter: NotificationCenter = .default,
+        sizeLogQueue: DispatchQueue = .global(qos: .utility)
+    ) {
         MBPersistenceStorage.defaults = defaults
+        self.suiteName = suiteName
         self.notificationCenter = notificationCenter
+        self.sizeLogQueue = sizeLogQueue
         notificationCenter.addObserver(
             self,
             selector: #selector(handleSizeLimitWarning),
@@ -366,13 +375,33 @@ private extension MBPersistenceStorage {
     @objc
     func handleSizeLimitWarning() {
         notificationCenter.removeObserver(self, name: UserDefaults.sizeLimitExceededNotification, object: nil)
-        Logger.common(
-            message: "[PersistenceStorage] iOS warns that UserDefaults nears its 4 MB limit, in the SDK store or in the app's own. "
-                + "Once the SDK store is past the limit, its values can read as missing, and the SDK registers the install again "
-                + "with a new deviceUUID.",
-            level: .error,
-            category: .general
-        )
+        let domainName = suiteName ?? Bundle.main.bundleIdentifier
+        sizeLogQueue.async {
+            let store = Self.domain(named: domainName)
+            let sdkValues = store.filter { Self.isSDKKey($0.key) }
+            let pageData = Self.domain(named: Constants.WebViewLocalState.suiteName)
+            Logger.common(
+                message: "[PersistenceStorage] iOS warns that a UserDefaults store of the app nears its 4 MB limit, but not which one. "
+                    + "The SDK store takes \(Self.plistSize(of: store)) bytes, SDK keys take \(Self.plistSize(of: sdkValues)) of them. "
+                    + "The separate store for in-app page data takes \(Self.plistSize(of: pageData)) bytes. "
+                    + "Once the SDK store is past the limit, its values can read as missing, and the SDK registers the install again "
+                    + "with a new deviceUUID.",
+                level: .error,
+                category: .general
+            )
+        }
+    }
+
+    static func domain(named name: String?) -> [String: Any] {
+        name.flatMap(UserDefaults.standard.persistentDomain(forName:)) ?? [:]
+    }
+
+    static func isSDKKey(_ key: String) -> Bool {
+        key.hasPrefix("MBPersistenceStorage-") || key == RemoveBackgroundTaskDataMigration.backgroundExecutionKey
+    }
+
+    static func plistSize(of values: [String: Any]) -> Int {
+        (try? PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0).count) ?? 0
     }
 }
 

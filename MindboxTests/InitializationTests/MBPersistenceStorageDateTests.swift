@@ -79,18 +79,32 @@ struct MBPersistenceStorageDateTests {
         }
     }
 
+    private func sizeWarnings(defaults: UserDefaults, suiteName: String?, notifications: Int) throws -> [LogMessage] {
+        let notificationCenter = NotificationCenter()
+        let sizeLogQueue = DispatchQueue(label: "MBPersistenceStorageDateTests.sizeLog")
+        let start = Date()
+        let storage = MBPersistenceStorage(
+            defaults: defaults,
+            suiteName: suiteName,
+            notificationCenter: notificationCenter,
+            sizeLogQueue: sizeLogQueue
+        )
+
+        return try withExtendedLifetime(storage) {
+            for _ in 0..<notifications {
+                notificationCenter.post(name: UserDefaults.sizeLimitExceededNotification, object: nil)
+            }
+            sizeLogQueue.sync {}
+
+            return try MBLogStore.shared.fetchPeriod(start, .distantFuture)
+                .filter { $0.message.contains("nears its 4 MB limit") }
+        }
+    }
+
     @Test("A UserDefaults size warning, which iOS posts without an object on every write, is logged once per launch")
     func sizeLimitWarningLoggedOnce() throws {
-        let notificationCenter = NotificationCenter()
-        let start = Date()
+        let warnings = try sizeWarnings(defaults: MBPersistenceStorage.defaults, suiteName: nil, notifications: 2)
 
-        try withExtendedLifetime(MBPersistenceStorage(defaults: MBPersistenceStorage.defaults, notificationCenter: notificationCenter)) {
-            notificationCenter.post(name: UserDefaults.sizeLimitExceededNotification, object: nil)
-            notificationCenter.post(name: UserDefaults.sizeLimitExceededNotification, object: nil)
-
-            let warnings = try MBLogStore.shared.fetchPeriod(start, .distantFuture)
-                .filter { $0.message.contains("UserDefaults nears its 4 MB limit") }
-            #expect(warnings.map(\.level) == [.error])
-        }
+        #expect(warnings.map(\.level) == [.error])
     }
 }
