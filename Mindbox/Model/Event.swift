@@ -83,6 +83,8 @@ struct Event: EventProtocol {
     
     let body: String
 
+    var isConfidential = false
+
     init(type: Operation, body: String) {
         self.transactionId = UUID().uuidString
         self.enqueueTimeStamp = Date().timeIntervalSince1970

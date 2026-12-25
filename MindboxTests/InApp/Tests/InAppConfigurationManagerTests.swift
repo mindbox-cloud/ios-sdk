@@ -183,12 +183,13 @@ struct InAppConfigurationManagerTests {
                                     configWaitBudget: TimeInterval,
                                     repository: InAppConfigurationRepository = EmptyConfigRepository(),
                                     inappFilterService: InappFilterProtocol = DI.injectOrFail(InappFilterProtocol.self),
+                                    inappMapper: InappMapperProtocol = DI.injectOrFail(InappMapperProtocol.self),
                                     now: @escaping () -> TimeInterval = { CACurrentMediaTime() },
                                     notificationCenter: NotificationCenter = .default) -> InAppConfigurationManager {
         InAppConfigurationManager(
             inAppConfigAPI: api,
             inAppConfigRepository: repository,
-            inappMapper: DI.injectOrFail(InappMapperProtocol.self),
+            inappMapper: inappMapper,
             persistenceStorage: DI.injectOrFail(PersistenceStorage.self),
             featureToggleManager: DI.injectOrFail(FeatureToggleManager.self),
             webViewPrewarmService: DI.injectOrFail(InAppWebViewPrewarmServiceProtocol.self),
@@ -435,6 +436,47 @@ struct InAppConfigurationManagerTests {
         let answer = try #require(answers.first)
         #expect(answer.selection == .configUnavailable)
         #expect(answer.duration == 12.5)
+    }
+
+    private final class WaitingMapper: InappMapperProtocol {
+        let clock: TestClock
+
+        init(clock: TestClock) {
+            self.clock = clock
+        }
+
+        func handleInapps(_ event: ApplicationEvent?, _ candidates: ConfigCandidates, _ completion: @escaping (InAppFormData?) -> Void) {
+            completion(nil)
+        }
+
+        func selectInappForPlace(_ place: String,
+                                 trigger: ApplicationEvent?,
+                                 _ candidates: ConfigCandidates,
+                                 _ completion: @escaping (EmbeddedPlaceSelection, _ uncountedWait: TimeInterval) -> Void) {
+            clock.advance(16.5)
+            completion(.decided(nil), 15)
+        }
+
+        func getShowableInappIds(_ ids: [String], askedBy requesterInappId: String, _ candidates: ConfigCandidates, _ completion: @escaping ([String]) -> Void) {
+            completion([])
+        }
+    }
+
+    @Test("The processing time of a place leaves out the wait for the app to return")
+    func placeProcessingTimeLeavesOutTheAppReturnWait() async throws {
+        let clock = TestClock()
+        let waitingManager = Self.makeManager(api: api, configWaitBudget: 60, inappMapper: WaitingMapper(clock: clock), now: { clock.now })
+        waitingManager.prepareConfiguration()
+        try await waitUntil(api.isFetchPending)
+        api.deliver(.empty)
+
+        let durations = Answers<TimeInterval>()
+        waitingManager.selectInappForPlace("stories-list-container", trigger: nil) { _, processingDuration, _, _ in
+            durations.append(processingDuration)
+        }
+
+        try await waitUntil(!durations.isEmpty)
+        #expect(durations.all == [1.5])
     }
 
     @Test("An empty config from the server is a decided place, not an unavailable one")

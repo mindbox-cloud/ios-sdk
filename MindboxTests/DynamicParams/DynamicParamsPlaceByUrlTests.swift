@@ -34,11 +34,6 @@ struct DynamicParamsPlaceByUrlTests {
                   "segmentExternalId": "79ff415d-5bcf-45c8-ba78-bbf559083b5b", "$type": "segment" }], "$type": "and" }
     """
 
-    private static let byOperation = """
-    { "$type": "ByOperationLoadingStrategy", "operation": "Template.Personalize",
-      "ticket": { "required": true, "timeout": "00:00:02" } }
-    """
-
     private static func inapp(id: String,
                               strategy: String?,
                               layerParams: String = "{}",
@@ -208,25 +203,6 @@ struct DynamicParamsPlaceByUrlTests {
         #expect(downloads.urls.isEmpty)
     }
 
-    @Test("A by-operation candidate is skipped and the next one wins")
-    func byOperationIsSkipped() async throws {
-        let downloads = Downloads([:])
-
-        let result = try await select([Self.inapp(id: Id.first, strategy: Self.byOperation),
-                                       Self.inapp(id: Id.second, strategy: nil)],
-                                      downloads: downloads)
-
-        #expect(result.inapp?.inAppId == Id.second)
-        #expect(downloads.urls.isEmpty)
-    }
-
-    @Test("A by-operation candidate alone leaves the place empty, not failed")
-    func byOperationAloneIsEmpty() async throws {
-        let result = try await select([Self.inapp(id: Id.first, strategy: Self.byOperation)], downloads: Downloads([:]))
-
-        #expect(result == .decided(nil))
-    }
-
     @Test("A loaded by-url candidate wins with the file values")
     func byUrlWins() async throws {
         let downloads = Downloads([Self.urlFirst: .success(["html": .string("<b/>")])])
@@ -234,7 +210,7 @@ struct DynamicParamsPlaceByUrlTests {
         let result = try await select([Self.inapp(id: Id.first, strategy: Self.byUrl(Self.urlFirst))], downloads: downloads)
 
         #expect(result.inapp?.inAppId == Id.first)
-        guard case .decided(_, let loaded) = result else { Issue.record("not decided"); return }
+        guard case .decided(_, let loaded, _) = result else { Issue.record("not decided"); return }
         #expect(loaded == ["html": .string("<b/>")])
         #expect(downloads.urls == [Self.urlFirst])
     }
@@ -261,22 +237,21 @@ struct DynamicParamsPlaceByUrlTests {
                                        Self.inapp(id: Id.second, strategy: Self.byUrl(Self.urlSecond))],
                                       downloads: downloads)
 
-        guard case .decided(let inapp, let loaded) = result else { Issue.record("not decided"); return }
+        guard case .decided(let inapp, let loaded, _) = result else { Issue.record("not decided"); return }
         #expect(inapp?.inAppId == Id.second)
         #expect(loaded == ["b": .string("2")])
         #expect(downloads.urls == [Self.urlFirst, Self.urlSecond])
     }
 
-    @Test("A failed download falls through a by-operation candidate to a plain one")
+    @Test("A failed download falls to a plain candidate")
     func failedDownloadFallsToPlain() async throws {
         let downloads = Downloads([Self.urlFirst: failure()])
 
         let result = try await select([Self.inapp(id: Id.first, strategy: Self.byUrl(Self.urlFirst)),
-                                       Self.inapp(id: Id.second, strategy: Self.byOperation),
                                        Self.inapp(id: Id.third, strategy: nil)],
                                       downloads: downloads)
 
-        guard case .decided(let inapp, let loaded) = result else { Issue.record("not decided"); return }
+        guard case .decided(let inapp, let loaded, _) = result else { Issue.record("not decided"); return }
         #expect(inapp?.inAppId == Id.third)
         #expect(loaded.isEmpty)
     }
@@ -307,18 +282,6 @@ struct DynamicParamsPlaceByUrlTests {
         #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first, Id.second])
     }
 
-    @Test("A failed by-url candidate followed by only a by-operation one still fails the place")
-    func failedThenByOperationFails() async throws {
-        let downloads = Downloads([Self.urlFirst: failure("nope")])
-
-        let result = try await select([Self.inapp(id: Id.first, strategy: Self.byUrl(Self.urlFirst)),
-                                       Self.inapp(id: Id.second, strategy: Self.byOperation)],
-                                      downloads: downloads)
-
-        #expect(result == .dynamicParamsFailed(inAppId: Id.first, tags: nil, failure: DynamicParamsLoadFailure(kind: .network, details: "nope")))
-        #expect(facade.dynamicParamsFailures.map(\.inappId) == [Id.first])
-    }
-
     @Test("A failed by-url candidate, then a candidate cut by a targeting fetch failure, leaves the place unchecked")
     func failedThenFetchFailureIsTargetingUnavailable() async throws {
         facade.cutByFetchFailure = true
@@ -342,7 +305,7 @@ struct DynamicParamsPlaceByUrlTests {
                                        Self.inapp(id: Id.second, strategy: nil, targeting: Self.unmetSegment)],
                                       downloads: downloads)
 
-        guard case .decided(let inapp, let loaded) = result else { Issue.record("not decided: \(result)"); return }
+        guard case .decided(let inapp, let loaded, _) = result else { Issue.record("not decided: \(result)"); return }
         #expect(inapp?.inAppId == Id.first)
         #expect(loaded == ["a": .string("1")])
     }

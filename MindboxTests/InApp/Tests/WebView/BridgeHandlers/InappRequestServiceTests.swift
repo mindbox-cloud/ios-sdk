@@ -92,6 +92,25 @@ struct InappRequestServiceTests {
         #expect(durations == [0.25])
     }
 
+    @Test("A tap's processing time leaves out the wait for the app to return")
+    func tapProcessingTimeLeavesOutTheAppReturnWait() {
+        var ticks: [TimeInterval] = [10, 26.5]
+        var durations: [TimeInterval] = []
+        let service = InappRequestService(
+            fetchInappToShow: { id, _, completion in
+                var formData = Self.formData(id: id)
+                formData.uncountedWait = 15
+                completion(.success(formData))
+            },
+            showNow: { _, processingDuration, _, _ in durations.append(processingDuration) },
+            now: { ticks.removeFirst() }
+        )
+
+        service.showInapp(id: "story-1", params: [:], proceedIf: { true }) { _ in }
+
+        #expect(durations == [1.5])
+    }
+
     @Test("A tap that resolves to nothing schedules nothing and answers unknown_inapp")
     func tapResolvingToNothingAnswersUnknownInapp() {
         var shownCount = 0

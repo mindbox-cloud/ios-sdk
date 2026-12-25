@@ -61,7 +61,7 @@ class MBNetworkFetcher: NetworkFetcher {
             let startTime = CFAbsoluteTimeGetCurrent()
             session.dataTask(with: urlRequest) { data, response, error in
                 let networkTimeMs = Int((CFAbsoluteTimeGetCurrent() - startTime) * 1000)
-                self.handleResponse(data, response, error, needBaseResponse: needBaseResponse, networkTimeMs: networkTimeMs) { result in
+                self.handleResponse(data, response, error, route: route, needBaseResponse: needBaseResponse, networkTimeMs: networkTimeMs) { result in
                     switch result {
                     case let .success(response):
                         do {
@@ -74,7 +74,7 @@ class MBNetworkFetcher: NetworkFetcher {
                             completion(.failure(errorModel))
                         }
                     case let .failure(error):
-                        Logger.error(error.asLoggerError())
+                        self.logFailure(error, route: route)
                         completion(.failure(error))
                     }
                 }
@@ -106,12 +106,12 @@ class MBNetworkFetcher: NetworkFetcher {
             let startTime = CFAbsoluteTimeGetCurrent()
             session.dataTask(with: urlRequest) { [weak self] data, response, error in
                 let networkTimeMs = Int((CFAbsoluteTimeGetCurrent() - startTime) * 1000)
-                self?.handleResponse(data, response, error, emptyData: true, needBaseResponse: true, networkTimeMs: networkTimeMs, completion: { result in
+                self?.handleResponse(data, response, error, route: route, emptyData: true, needBaseResponse: true, networkTimeMs: networkTimeMs, completion: { result in
                     switch result {
                     case .success:
                         completion(.success(()))
                     case let .failure(error):
-                        Logger.error(error.asLoggerError())
+                        self?.logFailure(error, route: route)
                         completion(.failure(error))
                     }
                 })
@@ -144,12 +144,12 @@ class MBNetworkFetcher: NetworkFetcher {
             let startTime = CFAbsoluteTimeGetCurrent()
             session.dataTask(with: urlRequest) { data, response, error in
                 let networkTimeMs = Int((CFAbsoluteTimeGetCurrent() - startTime) * 1000)
-                self.handleResponse(data, response, error, needBaseResponse: false, networkTimeMs: networkTimeMs) { result in
+                self.handleResponse(data, response, error, route: route, needBaseResponse: false, networkTimeMs: networkTimeMs) { result in
                     switch result {
                     case let .success(data):
                         completion(.success(data))
                     case let .failure(error):
-                        Logger.error(error.asLoggerError())
+                        self.logFailure(error, route: route)
                         completion(.failure(error))
                     }
                 }
@@ -165,12 +165,13 @@ class MBNetworkFetcher: NetworkFetcher {
         _ data: Data?,
         _ response: URLResponse?,
         _ error: Error?,
+        route: Route,
         emptyData: Bool = false,
         needBaseResponse: Bool = false,
         networkTimeMs: Int = 0,
         completion: @escaping ((Result<Data, MindboxError>) -> Void)
     ) {
-        Logger.response(data: data, response: response, error: error)
+        Logger.response(data: route.isConfidential ? nil : data, response: response, error: error)
 
         guard let responseContext = makeResponseContext(response: response, error: error, networkTimeMs: networkTimeMs, completion: completion) else {
             return
@@ -413,6 +414,11 @@ class MBNetworkFetcher: NetworkFetcher {
         var loggable = urlRequest
         loggable.httpBody = route.loggableBody(from: urlRequest.httpBody)
         Logger.network(request: loggable, httpAdditionalHeaders: session.configuration.httpAdditionalHeaders)
+    }
+
+    private func logFailure(_ error: MindboxError, route: Route) {
+        guard !route.isConfidential else { return }
+        Logger.error(error.asLoggerError())
     }
 
     private func resolvedOperationsDomain(configuration: MBConfiguration) -> String? {

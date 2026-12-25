@@ -37,7 +37,7 @@ enum BridgeErrorCode: String, CaseIterable, Error {
     case operationFailed = "operation_failed"
     /// No in-app with the `showInApp` id can be shown over the screen, or its images did not load.
     case unknownInapp = "unknown_inapp"
-    /// The `showInApp` in-app did not appear: its data file did not load, the app is in the background, or presentation failed.
+    /// The `showInApp` in-app did not appear: its dynamic params did not load, the app is in the background, or presentation failed.
     case showFailed = "show_failed"
     /// The SDK could not handle a valid request.
     case internalError = "internal_error"

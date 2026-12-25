@@ -135,6 +135,10 @@ class MockInAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
         sendCollectedFailuresCalls += 1
     }
 
+    func takeCollectedFailures() -> [InAppShowFailure] { [] }
+
+    func restoreCollectedFailures(_ failures: [InAppShowFailure]) {}
+
     func reportDynamicParamsFailure(inappId: String,
                                     details: String,
                                     tags: [String: String]?,

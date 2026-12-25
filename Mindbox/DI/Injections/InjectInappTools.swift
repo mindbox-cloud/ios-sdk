@@ -123,8 +123,7 @@ extension MBContainer {
                 presentationManager: DI.injectOrFail(InAppPresentationManagerProtocol.self),
                 budget: DI.injectOrFail(InappShowBudgeting.self),
                 accountant: DI.injectOrFail(InappShowAccounting.self),
-                failureManager: DI.injectOrFail(InappShowFailureManagerProtocol.self),
-                ticketService: DI.injectOrFail(TicketServiceProtocol.self)
+                failureManager: DI.injectOrFail(InappShowFailureManagerProtocol.self)
             )
         }
 

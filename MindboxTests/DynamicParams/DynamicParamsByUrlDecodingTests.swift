@@ -71,7 +71,7 @@ struct DynamicParamsByUrlDecodingTests {
         let byUrl = try #require(strategy.byUrl)
         #expect(byUrl.url == URL(string: "https://example.com/params.json"))
         #expect(byUrl.params == ["html": "html", "title": "data.title"])
-        #expect(strategy.ticket == nil)
+        #expect(strategy.byOperation == nil)
     }
 
     @Test("A plain http url is accepted")
@@ -142,13 +142,11 @@ struct DynamicParamsByUrlDecodingTests {
         }
     }
 
-    @Test("By-operation parsing is unchanged and carries a ticket")
+    @Test("A by-operation strategy is parsed next to a by-url one and carries a ticket")
     func byOperationUnchanged() throws {
-        let json = #"{ "$type": "ByOperationLoadingStrategy", "operation": "Template.Personalize", "ticket": { "required": true, "timeout": "00:00:02" } }"#
+        let strategy = try decodeStrategy(ByOperationStub.json())
 
-        let strategy = try decodeStrategy(json)
-
-        #expect(strategy.ticket == .init(required: true, timeout: 2.0))
+        #expect(strategy.byOperation?.ticket == .init(required: true, timeout: 2.0))
         #expect(strategy.byUrl == nil)
     }
 
@@ -190,6 +188,6 @@ struct DynamicParamsByUrlDecodingTests {
 
         let variant = try #require(candidates.renderable.first?.form.variants.first(where: { $0.isOverlayPresentable }))
         #expect(variant.dynamicParamsLoadingStrategy?.byUrl?.url.absoluteString == "https://example.com/params.json")
-        #expect(variant.dynamicParamsLoadingStrategy?.ticket == nil)
+        #expect(variant.dynamicParamsLoadingStrategy?.byOperation == nil)
     }
 }

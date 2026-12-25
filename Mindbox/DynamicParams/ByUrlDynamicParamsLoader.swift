@@ -36,7 +36,7 @@ final class ByUrlDynamicParamsLoader: DynamicParamsLoader {
             let duration = ProcessInfo.processInfo.systemUptime - startedAt
             guard let self, !self.isCancelledNow else { return }
             Self.log(outcome, status: status, byteCount: byteCount, duration: duration)
-            completion(outcome.mapError { DynamicParamsLoadFailure(kind: $0.kind, details: "\($0.details), url: \(strategy.url.absoluteString)") })
+            completion(outcome.namingURL(strategy.url))
         }
 
         lock.lock()
@@ -92,16 +92,10 @@ final class ByUrlDynamicParamsLoader: DynamicParamsLoader {
     }
 
     private static func value(at path: String, in object: [String: JSONValue]) -> JSONValue? {
-        var current = JSONValue.object(object)
-        for key in path.split(separator: ".", omittingEmptySubsequences: false) {
-            guard case .object(let fields) = current, let next = fields[String(key)] else { return nil }
-            current = next
-        }
-
-        switch current {
+        switch object.value(at: path) {
         case .null: return nil
         case .string(let text) where text.isEmpty: return nil
-        default: return current
+        case let value: return value
         }
     }
 
@@ -118,5 +112,12 @@ final class ByUrlDynamicParamsLoader: DynamicParamsLoader {
             Logger.common(message: "[DynamicParams] Loading failed: \(failure.details)",
                           level: .error, category: .webViewInAppMessages)
         }
+    }
+}
+
+private extension DynamicParamsLoadResult {
+    func namingURL(_ url: URL) -> Self {
+        guard case .failure(let failure) = self else { return self }
+        return .failure(DynamicParamsLoadFailure(kind: failure.kind, details: "\(failure.details), url: \(url.absoluteString)"))
     }
 }

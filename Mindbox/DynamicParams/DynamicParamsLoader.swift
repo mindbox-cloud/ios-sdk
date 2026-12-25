@@ -19,9 +19,34 @@ struct DynamicParamsLoadFailure: Error, Equatable {
     let details: String
 }
 
-typealias DynamicParamsLoadResult = Result<[String: JSONValue], DynamicParamsLoadFailure>
+enum DynamicParamsLoadResult: Equatable {
+    case success([String: JSONValue], warnings: [InappShowWarning] = [])
+    case failure(DynamicParamsLoadFailure)
+}
 
 protocol DynamicParamsLoader: AnyObject {
+    var appReturnWait: TimeInterval { get }
     func load(completion: @escaping (DynamicParamsLoadResult) -> Void)
     func cancel()
+}
+
+extension DynamicParamsLoader {
+    var appReturnWait: TimeInterval { 0 }
+}
+
+extension [String: JSONValue] {
+    func value(at path: String) -> JSONValue? {
+        var current = JSONValue.object(self)
+        for key in path.split(separator: ".", omittingEmptySubsequences: false) {
+            guard case .object(let fields) = current, let next = fields[String(key)] else { return nil }
+            current = next
+        }
+        return current
+    }
+}
+
+extension String {
+    var isBlank: Bool {
+        allSatisfy(\.isWhitespace)
+    }
 }

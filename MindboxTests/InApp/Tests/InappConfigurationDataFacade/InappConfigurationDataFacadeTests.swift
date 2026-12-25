@@ -66,6 +66,10 @@ final class MockInappShowFailureManager: InappShowFailureManagerProtocol {
         clearFailuresCallCount += 1
     }
 
+    func takeFailures() -> [InAppShowFailure] { [] }
+
+    func restoreFailures(_ failures: [InAppShowFailure]) {}
+
     func sendWaitBudgetExceeded(place: String, waited: TimeInterval, phase: EmbeddedBlockShowFailure.Phase) {}
 }
 

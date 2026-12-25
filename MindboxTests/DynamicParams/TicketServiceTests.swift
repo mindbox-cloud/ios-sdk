@@ -52,8 +52,44 @@ struct TicketServiceTests {
         }
     }
 
-    private func makeService(state: StateBox = StateBox(.active), center: NotificationCenter = NotificationCenter()) -> TicketService {
-        TicketService(applicationState: { state.current }, notificationCenter: center)
+    private final class ClockBox {
+        private let lock = NSLock()
+        private var time: TimeInterval = 0
+
+        var now: TimeInterval {
+            lock.lock()
+            defer { lock.unlock() }
+            return time
+        }
+
+        func advance(_ seconds: TimeInterval) {
+            lock.lock()
+            time += seconds
+            lock.unlock()
+        }
+    }
+
+    private func makeService(state: StateBox = StateBox(.active),
+                             center: NotificationCenter = NotificationCenter(),
+                             clock: ClockBox = ClockBox()) -> TicketService {
+        TicketService(applicationState: { state.current }, notificationCenter: center, now: { clock.now })
+    }
+
+    private func requestWithWait(_ service: TicketService, timeout: TimeInterval = 0.3) async -> (outcome: TicketOutcome, appReturnWait: TimeInterval) {
+        await withCheckedContinuation { continuation in
+            service.requestTicket(timeout: timeout) { continuation.resume(returning: ($0, $1)) }
+        }
+    }
+
+    private func leave(_ box: StateBox, _ center: NotificationCenter) async {
+        box.current = .background
+        center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        await sleep(0.1)
+    }
+
+    private func comeBack(_ box: StateBox, _ center: NotificationCenter) {
+        box.current = .active
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     private func request(_ service: TicketService, timeout: TimeInterval = 0.3) async -> TicketOutcome {
@@ -149,6 +185,17 @@ struct TicketServiceTests {
         let service = makeService()
 
         #expect(await request(service) == .noProvider)
+    }
+
+    @Test("Without a provider the answer does not wait for the app to become active", arguments: [UIApplication.State.inactive, .background])
+    func noProviderDoesNotWaitForActivation(state: UIApplication.State) async {
+        let service = makeService(state: StateBox(state))
+        let outcomes = OutcomeBox()
+
+        service.requestTicket(timeout: 0.3, completion: outcomes.append)
+        await sleep(0.1)
+
+        #expect(outcomes.all == [.noProvider])
     }
 
     @Test("Provider that never answers times out not earlier than the timeout")
@@ -313,7 +360,220 @@ struct TicketServiceTests {
         #expect(await outcome == .ticket("abc"))
     }
 
-    @Test("The didBecomeActive observer is one-shot")
+    @Test("Going to the background during the provider call interrupts it, the provider is asked again after the return")
+    func backgroundDuringProviderCall() async {
+        let box = StateBox(.active)
+        let center = NotificationCenter()
+        let service = makeService(state: box, center: center)
+        let calls = Counter()
+        service.setProvider { request in
+            calls.increment()
+            if calls.count == 2 { request.resolve("abc") }
+        }
+
+        async let outcome = request(service, timeout: 0.4)
+        await sleep(0.1)
+        await leave(box, center)
+        #expect(calls.count == 1)
+        comeBack(box, center)
+
+        #expect(await outcome == .ticket("abc"))
+        #expect(calls.count == 2)
+    }
+
+    @Test("The answer to a call the background interrupted is ignored")
+    func answerToInterruptedCallIgnored() async {
+        let box = StateBox(.active)
+        let center = NotificationCenter()
+        let service = makeService(state: box, center: center)
+        let first = RequestBox()
+        service.setProvider { request in
+            guard first.value != nil else {
+                first.set(request)
+                return
+            }
+            request.resolve("new")
+        }
+
+        async let outcome = request(service, timeout: 0.4)
+        await sleep(0.1)
+        await leave(box, center)
+        first.value?.resolve("old")
+        await sleep(0.1)
+        comeBack(box, center)
+
+        #expect(await outcome == .ticket("new"))
+    }
+
+    @Test("The timeout of a call the background interrupted does not end the request")
+    func timeoutOfInterruptedCallIgnored() async {
+        let box = StateBox(.active)
+        let center = NotificationCenter()
+        let service = makeService(state: box, center: center)
+        let calls = Counter()
+        let outcomes = OutcomeBox()
+        service.setProvider { request in
+            calls.increment()
+            if calls.count == 2 { request.resolve("abc") }
+        }
+
+        service.requestTicket(timeout: 0.2, completion: outcomes.append)
+        await sleep(0.05)
+        await leave(box, center)
+        await sleep(0.3)
+        #expect(outcomes.all.isEmpty)
+
+        comeBack(box, center)
+        await sleep(0.1)
+
+        #expect(outcomes.all == [.ticket("abc")])
+    }
+
+    private final class HeldRequests {
+        private let lock = NSLock()
+        private var requests: [TicketRequest] = []
+
+        func append(_ request: TicketRequest) {
+            lock.lock()
+            requests.append(request)
+            lock.unlock()
+        }
+
+        var all: [TicketRequest] {
+            lock.lock()
+            defer { lock.unlock() }
+            return requests
+        }
+    }
+
+    @Test("The answer to an interrupted call does not answer the call made after the return")
+    func answerToInterruptedCallDoesNotAnswerTheNextCall() async {
+        let box = StateBox(.active)
+        let center = NotificationCenter()
+        let service = makeService(state: box, center: center)
+        let held = HeldRequests()
+        let outcomes = OutcomeBox()
+        service.setProvider { held.append($0) }
+
+        service.requestTicket(timeout: 2, completion: outcomes.append)
+        await sleep(0.1)
+        await leave(box, center)
+        comeBack(box, center)
+        await sleep(0.1)
+        #expect(held.all.count == 2)
+
+        held.all.first?.resolve("old")
+        await sleep(0.1)
+        #expect(outcomes.all.isEmpty)
+
+        held.all.last?.resolve("new")
+        await sleep(0.1)
+        #expect(outcomes.all == [.ticket("new")])
+    }
+
+    @Test("The call made after the return has a timeout of its own, the timeout of the interrupted call does not end it")
+    func callAfterReturnHasItsOwnTimeout() async {
+        let box = StateBox(.active)
+        let center = NotificationCenter()
+        let service = makeService(state: box, center: center)
+        let outcomes = OutcomeBox()
+        service.setProvider { _ in }
+
+        service.requestTicket(timeout: 1, completion: outcomes.append)
+        await sleep(0.1)
+        await leave(box, center)
+        await sleep(0.6)
+        comeBack(box, center)
+        await sleep(0.6)
+        #expect(outcomes.all.isEmpty)
+
+        await sleep(0.8)
+        #expect(outcomes.all == [.timedOut])
+    }
+
+    @Test("The app stays on screen: no wait for the return is reported")
+    func noWaitOnScreen() async {
+        let clock = ClockBox()
+        let service = makeService(clock: clock)
+        service.setProvider { request in
+            clock.advance(2)
+            request.resolve("abc")
+        }
+
+        let answer = await requestWithWait(service)
+
+        #expect(answer.outcome == .ticket("abc"))
+        #expect(answer.appReturnWait == 0)
+    }
+
+    @Test("The wait before the provider call is reported for the background and not for a system window", arguments: [
+        (UIApplication.State.background, 15.0),
+        (UIApplication.State.inactive, 0.0)
+    ])
+    func waitBeforeProviderCallReported(state: UIApplication.State, expected: TimeInterval) async {
+        let box = StateBox(state)
+        let center = NotificationCenter()
+        let clock = ClockBox()
+        let service = makeService(state: box, center: center, clock: clock)
+        service.setProvider { request in
+            clock.advance(2)
+            request.resolve("abc")
+        }
+
+        async let answer = requestWithWait(service)
+        await sleep(0.1)
+        clock.advance(15)
+        comeBack(box, center)
+
+        #expect(await answer.appReturnWait == expected)
+    }
+
+    @Test("A system window followed by the background: only the background part of the wait is reported")
+    func backgroundAfterSystemWindowReported() async {
+        let box = StateBox(.inactive)
+        let center = NotificationCenter()
+        let clock = ClockBox()
+        let service = makeService(state: box, center: center, clock: clock)
+        service.setProvider { $0.resolve("abc") }
+
+        async let answer = requestWithWait(service)
+        await sleep(0.1)
+        clock.advance(4)
+        await leave(box, center)
+        clock.advance(7)
+        comeBack(box, center)
+
+        #expect(await answer.outcome == .ticket("abc"))
+        #expect(await answer.appReturnWait == 7)
+    }
+
+    @Test("Every wait for the return is reported, the interrupted provider call is not a part of it")
+    func everyWaitReported() async {
+        let box = StateBox(.background)
+        let center = NotificationCenter()
+        let clock = ClockBox()
+        let service = makeService(state: box, center: center, clock: clock)
+        let calls = Counter()
+        service.setProvider { request in
+            calls.increment()
+            if calls.count == 2 { request.resolve("abc") }
+        }
+
+        async let answer = requestWithWait(service, timeout: 1)
+        await sleep(0.1)
+        clock.advance(10)
+        comeBack(box, center)
+        await sleep(0.1)
+        clock.advance(3)
+        await leave(box, center)
+        clock.advance(5)
+        comeBack(box, center)
+
+        #expect(await answer.outcome == .ticket("abc"))
+        #expect(await answer.appReturnWait == 15)
+    }
+
+    @Test("A second didBecomeActive does not call the provider again")
     func observerOneShot() async {
         let box = StateBox(.inactive)
         let center = NotificationCenter()
@@ -412,6 +672,53 @@ struct TicketServiceTests {
         }
 
         #expect(completions.count == 1)
+    }
+
+    private final class ObserverCountingCenter: NotificationCenter, @unchecked Sendable {
+        let added = Counter()
+        let removed = Counter()
+
+        override func addObserver(forName name: NSNotification.Name?,
+                                  object obj: Any?,
+                                  queue: OperationQueue?,
+                                  using block: @escaping @Sendable (Notification) -> Void) -> NSObjectProtocol {
+            added.increment()
+            return super.addObserver(forName: name, object: obj, queue: queue, using: block)
+        }
+
+        override func removeObserver(_ observer: Any) {
+            removed.increment()
+            super.removeObserver(observer)
+        }
+    }
+
+    @Test("A cancel off the main thread leaves no observer behind")
+    func cancelOffMainLeavesNoObserver() async {
+        let center = ObserverCountingCenter()
+        let service = makeService(state: StateBox(.inactive), center: center)
+        service.setProvider { $0.resolve("abc") }
+
+        for _ in 0..<2000 {
+            let cancellation = service.requestTicket(timeout: 1) { _ in }
+            DispatchQueue.global(qos: .userInitiated).async { cancellation.cancel() }
+        }
+        await sleep(0.5)
+
+        #expect(center.added.count == center.removed.count)
+    }
+
+    @Test("A request that ended leaves no observer behind", arguments: ["answered", "timedOut", "noProvider"])
+    func endedRequestLeavesNoObserver(ending: String) async {
+        let center = ObserverCountingCenter()
+        let service = makeService(center: center)
+        if ending == "answered" { service.setProvider { $0.resolve("abc") } }
+        if ending == "timedOut" { service.setProvider { _ in } }
+
+        _ = await request(service, timeout: 0.1)
+        await sleep(0.1)
+
+        #expect(center.added.count == 2)
+        #expect(center.removed.count == 2)
     }
 
     @Test("Completion is not delivered on the main thread")

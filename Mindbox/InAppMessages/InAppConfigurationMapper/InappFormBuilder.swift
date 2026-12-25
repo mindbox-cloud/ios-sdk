@@ -26,26 +26,37 @@ struct InappFormBuilder {
     // Blocks on image downloads and dynamic params loading: never call it on main or on a selection queue.
     func makeFormData(_ inapp: InAppTransitionData,
                       extraParams: [String: JSONValue]?,
-                      operation: (name: String, body: String)?) -> InAppFormData? {
-        try? resolveFormData(inapp, extraParams: extraParams, operation: operation).get()
+                      operation: (name: String, body: String)?,
+                      pass: InappPass? = nil) -> InAppFormData? {
+        try? resolveFormData(inapp, extraParams: extraParams, operation: operation, pass: pass).get()
     }
 
     func resolveFormData(_ inapp: InAppTransitionData,
                          extraParams: [String: JSONValue]?,
-                         operation: (name: String, body: String)?) -> Result<InAppFormData, RequestedInappFailure> {
+                         operation: (name: String, body: String)?,
+                         pass: InappPass? = nil,
+                         sessionEpoch: Int? = nil) -> Result<InAppFormData, RequestedInappFailure> {
         Logger.common(message: "[InappFormBuilder] Starting in-app processing. [ID]: \(inapp.inAppId)", level: .debug, category: .inAppMessages)
 
         if case .modal(let modal) = inapp.content,
            modal.content.background.layers.contains(where: { $0.layerType == .webview }) {
-            guard let strategy = inapp.content.dynamicParamsLoadingStrategy?.byUrl else {
+            guard let strategy = inapp.content.dynamicParamsLoadingStrategy else {
                 return .success(makeWebViewFormData(inapp, extraParams: extraParams, operation: operation))
             }
 
-            switch dynamicParamsPreloader.load(strategy) {
-            case .success(let loaded):
-                let merged = (extraParams ?? [:]).merging(loaded) { _, file in file }
-                return .success(makeWebViewFormData(inapp, extraParams: merged, operation: operation))
-            case .failure(let failure):
+            var appReturnWait: TimeInterval = 0
+            let preload = pass?.load(strategy, with: dynamicParamsPreloader)
+                ?? dynamicParamsPreloader.load(strategy, inSession: sessionEpoch) { appReturnWait = $0 }
+
+            switch preload {
+            case .loaded(let loaded, let warnings):
+                let merged = (extraParams ?? [:]).merging(loaded) { _, loaded in loaded }
+                var formData = makeWebViewFormData(inapp, extraParams: merged, operation: operation, warnings: warnings)
+                formData.uncountedWait = appReturnWait
+                return .success(formData)
+            case .sessionEnded:
+                return .failure(.dynamicParamsNotLoaded)
+            case .failed(let failure):
                 dataFacade.reportDynamicParamsFailure(inappId: inapp.inAppId,
                                                       details: failure.details,
                                                       tags: inapp.tags,
@@ -103,7 +114,8 @@ struct InappFormBuilder {
 
     private func makeWebViewFormData(_ inapp: InAppTransitionData,
                                      extraParams: [String: JSONValue]?,
-                                     operation: (name: String, body: String)?) -> InAppFormData {
+                                     operation: (name: String, body: String)?,
+                                     warnings: [InappShowWarning] = []) -> InAppFormData {
         InAppFormData(inAppId: inapp.inAppId,
                       isPriority: inapp.isPriority,
                       delayTime: inapp.delayTime,
@@ -113,6 +125,7 @@ struct InappFormBuilder {
                       frequency: inapp.frequency,
                       tags: inapp.tags,
                       operation: operation,
-                      extraParams: extraParams)
+                      extraParams: extraParams,
+                      warnings: warnings)
     }
 }

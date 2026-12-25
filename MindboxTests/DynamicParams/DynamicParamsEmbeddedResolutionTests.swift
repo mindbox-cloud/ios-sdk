@@ -46,6 +46,14 @@ struct DynamicParamsEmbeddedResolutionTests {
         #expect(resolution.content?.logsParamsLengthOnly == true)
     }
 
+    @Test("Content from a by-operation in-app logs params by length only")
+    func byOperationContentLogsLengthOnly() {
+        let inapp = Self.inapp(strategy: .byOperation(ByOperationStub.strategy()))
+        let resolution = EmbeddedBlockResolver.resolution(from: .decided(inapp, loaded: ["a": .string("personal")]), place: "place")
+
+        #expect(resolution.content?.logsParamsLengthOnly == true)
+    }
+
     @Test("Content from an in-app without a strategy logs as before and keeps the layer params")
     func plainContentLogsAsBefore() throws {
         let resolution = EmbeddedBlockResolver.resolution(from: .decided(Self.inapp(strategy: nil)), place: "place")

@@ -67,11 +67,9 @@ final class InappRequestService: InappRequestServing {
         let tappedAt = now()
         let answer = Self.onTheMainThread(completion)
         fetchInappToShow(id, params) { [showNow, now] result in
-            let processingDuration = now() - tappedAt
-
             switch result {
             case .success(let formData):
-                showNow(formData, processingDuration, requesterIsActive) { outcome in
+                showNow(formData, now() - tappedAt - formData.uncountedWait, requesterIsActive) { outcome in
                     answer(outcome.mapError(\.bridgeErrorCode))
                 }
             case .failure(.notFound):

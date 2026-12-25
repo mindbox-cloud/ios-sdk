@@ -19,12 +19,20 @@ enum DynamicParamsLoadingStrategy: Decodable, Equatable {
         let params: [String: String]
     }
 
-    case byOperation(ticket: Ticket)
+    struct ByOperation: Equatable {
+        let ticket: Ticket
+        let operation: String
+        let body: [String: JSONValue]
+        let successCondition: [String: JSONValue]
+        let params: [String: String]
+    }
+
+    case byOperation(ByOperation)
     case byUrl(ByUrl)
 
-    var ticket: Ticket? {
-        guard case .byOperation(let ticket) = self else { return nil }
-        return ticket
+    var byOperation: ByOperation? {
+        guard case .byOperation(let byOperation) = self else { return nil }
+        return byOperation
     }
 
     var byUrl: ByUrl? {
@@ -40,6 +48,10 @@ enum DynamicParamsLoadingStrategy: Decodable, Equatable {
         static let timeout = "dynamicParamsLoadingStrategy.ticket.timeout is missing or is not a positive TimeSpan"
         static let url = "dynamicParamsLoadingStrategy.url is missing or is not an absolute http(s) URL"
         static let params = "dynamicParamsLoadingStrategy.params is missing, is empty or has an empty or non-string key or value"
+        static let operation = "dynamicParamsLoadingStrategy.operation is missing or is blank"
+        static let body = "dynamicParamsLoadingStrategy.body is missing or is not an object"
+        static let successCondition = "dynamicParamsLoadingStrategy.successCondition is missing, is not an object or has a blank path"
+        static let paths = "dynamicParamsLoadingStrategy.params is missing, is empty or has a blank or non-string name or path"
     }
 
     private enum Keys: String, CodingKey {
@@ -49,6 +61,9 @@ enum DynamicParamsLoadingStrategy: Decodable, Equatable {
         case timeout
         case url
         case params
+        case operation
+        case body
+        case successCondition
     }
 
     private static let byOperationType = "ByOperationLoadingStrategy"
@@ -65,12 +80,39 @@ enum DynamicParamsLoadingStrategy: Decodable, Equatable {
 
         switch type {
         case Self.byOperationType:
-            self = .byOperation(ticket: try Self.decodeTicket(from: container))
+            self = .byOperation(try Self.decodeByOperation(from: container))
         case Self.byUrlType:
             self = .byUrl(try Self.decodeByUrl(from: container))
         default:
             throw DynamicParamsLoadingStrategyError(reason: Failure.unknownType)
         }
+    }
+
+    private static func decodeByOperation(from container: KeyedDecodingContainer<Keys>) throws -> ByOperation {
+        guard let operation = try? container.decode(String.self, forKey: .operation), !operation.isBlank else {
+            throw DynamicParamsLoadingStrategyError(reason: Failure.operation)
+        }
+
+        guard let body = try? container.decode([String: JSONValue].self, forKey: .body) else {
+            throw DynamicParamsLoadingStrategyError(reason: Failure.body)
+        }
+
+        guard let successCondition = try? container.decode([String: JSONValue].self, forKey: .successCondition),
+              !successCondition.keys.contains(where: \.isBlank) else {
+            throw DynamicParamsLoadingStrategyError(reason: Failure.successCondition)
+        }
+
+        guard let params = try? container.decode([String: String].self, forKey: .params),
+              !params.isEmpty,
+              !params.contains(where: { $0.key.isBlank || $0.value.isBlank }) else {
+            throw DynamicParamsLoadingStrategyError(reason: Failure.paths)
+        }
+
+        return ByOperation(ticket: try decodeTicket(from: container),
+                           operation: operation,
+                           body: body,
+                           successCondition: successCondition,
+                           params: params)
     }
 
     private static func decodeTicket(from container: KeyedDecodingContainer<Keys>) throws -> Ticket {
