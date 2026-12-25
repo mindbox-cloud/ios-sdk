@@ -16,7 +16,11 @@ struct InAppCoreManagerTests {
     private final class SchedulerStub: InappScheduleManagerProtocol {
         weak var delegate: InAppMessagesDelegate?
 
-        func scheduleInApp(_ inAppFormData: InAppFormData, processingDuration: TimeInterval) {}
+        private(set) var processingDurations: [TimeInterval] = []
+
+        func scheduleInApp(_ inAppFormData: InAppFormData, processingDuration: TimeInterval) {
+            processingDurations.append(processingDuration)
+        }
         func showInAppNow(_ inAppFormData: InAppFormData,
                           processingDuration: TimeInterval,
                           proceedIf requesterIsActive: @escaping () -> Bool,
@@ -87,5 +91,58 @@ struct InAppCoreManagerTests {
         queue.sync {}
 
         #expect(spy.events.isEmpty)
+    }
+
+    private static func formData(appReturnWait: TimeInterval) -> InAppFormData {
+        let modal = ModalFormVariant(content: InappFormVariantContent(background: ContentBackground(layers: []), elements: nil))
+        var formData = InAppFormData(inAppId: "in-app",
+                                     isPriority: false,
+                                     delayTime: nil,
+                                     imagesDict: [:],
+                                     firstImageValue: "",
+                                     content: .modal(modal),
+                                     frequency: .once(OnceFrequency(kind: .session)))
+        formData.uncountedWait = appReturnWait
+        return formData
+    }
+
+    @Test("The processing time of a trigger leaves out the wait for the app to return", arguments: [(0, 16.5), (15, 1.5)])
+    func processingTimeLeavesOutTheAppReturnWait(appReturnWait: TimeInterval, expected: TimeInterval) {
+        let configManager = InAppConfigurationManagerStub()
+        configManager.holdsInapps = true
+        let scheduler = SchedulerStub()
+        var time: TimeInterval = 100
+        let coreManager = InAppCoreManager(configManager: configManager, inappScheduler: scheduler, serialQueue: queue, now: { time })
+
+        coreManager.sendEvent(.start)
+        coreManager.didPreparedConfiguration()
+        queue.sync {}
+        time += 16.5
+        configManager.heldInapps.removeFirst()(Self.formData(appReturnWait: appReturnWait))
+
+        #expect(scheduler.processingDurations == [expected])
+    }
+
+    @Test("An answer that lands after the events were discarded does not start the queue before the new config")
+    func lateAnswerDoesNotStartTheNewQueue() {
+        let configManager = InAppConfigurationManagerStub()
+        configManager.holdsInapps = true
+        let coreManager = InAppCoreManager(configManager: configManager, inappScheduler: SchedulerStub(), serialQueue: queue)
+
+        coreManager.sendEvent(.start)
+        coreManager.didPreparedConfiguration()
+        queue.sync {}
+        #expect(configManager.heldInapps.count == 1)
+
+        coreManager.discardEvents()
+        coreManager.sendEvent(.start)
+        queue.sync {}
+        configManager.heldInapps.removeFirst()(nil)
+        queue.sync {}
+        #expect(configManager.heldInapps.isEmpty)
+
+        coreManager.didPreparedConfiguration()
+        queue.sync {}
+        #expect(configManager.heldInapps.count == 1)
     }
 }

@@ -15,6 +15,9 @@ protocol InappShowFailureManagerProtocol {
     func sendFailures()
     func clearFailures()
 
+    func takeFailures() -> [InAppShowFailure]
+    func restoreFailures(_ failures: [InAppShowFailure])
+
     func sendWaitBudgetExceeded(place: String, waited: TimeInterval, phase: EmbeddedBlockShowFailure.Phase)
 
     func sendBlockFailure(inappId: String, reason: InAppShowFailureReason, details: String?, tags: [String: String]?)
@@ -210,6 +213,19 @@ final class InappShowFailureManager: InappShowFailureManagerProtocol {
             Logger.common(message: "[InappShowFailureManager] Dropping \(failures.count) buffered failure(s): the pass showed something",
                           level: .debug, category: .inAppMessages)
             failures.removeAll()
+        }
+    }
+
+    func takeFailures() -> [InAppShowFailure] {
+        queue.sync {
+            defer { failures = [] }
+            return failures
+        }
+    }
+
+    func restoreFailures(_ taken: [InAppShowFailure]) {
+        queue.async { [self] in
+            failures.insert(contentsOf: taken, at: 0)
         }
     }
 

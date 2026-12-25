@@ -46,7 +46,7 @@ struct DynamicParamsFileAcceptanceTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [AcceptanceStubURLProtocol.self]
         let session = URLSession(configuration: configuration)
-        let preloader = DynamicParamsPreloader(timeout: 5) { ByUrlDynamicParamsLoader(strategy: $0, session: session) }
+        let preloader = DynamicParamsPreloader(timeout: 5, makeLoader: { ByUrlDynamicParamsLoader(strategy: $0, session: session) })
         return InappFormBuilder(dataFacade: facade, imageFailures: report, dynamicParamsPreloader: preloader)
     }
 

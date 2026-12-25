@@ -16,7 +16,7 @@ protocol InAppConfigurationDelegate: AnyObject {
 
 enum EmbeddedPlaceSelection: Equatable {
 
-    case decided(InAppTransitionData?, loaded: [String: JSONValue] = [:])
+    case decided(InAppTransitionData?, loaded: [String: JSONValue] = [:], warnings: [InappShowWarning] = [])
 
     case dynamicParamsFailed(inAppId: String, tags: [String: String]?, failure: DynamicParamsLoadFailure)
 
@@ -25,7 +25,7 @@ enum EmbeddedPlaceSelection: Equatable {
     case targetingUnavailable
 
     var inapp: InAppTransitionData? {
-        if case .decided(let inapp, _) = self { return inapp }
+        if case .decided(let inapp, _, _) = self { return inapp }
         return nil
     }
 }
@@ -162,8 +162,8 @@ class InAppConfigurationManager: InAppConfigurationManagerProtocol {
                 return
             }
 
-            inappMapper.selectInappForPlace(place, trigger: trigger, candidates) { [now] selection in
-                completion(selection, now() - requestedAt, sessionEpoch, version)
+            inappMapper.selectInappForPlace(place, trigger: trigger, candidates) { [now] selection, uncountedWait in
+                completion(selection, now() - requestedAt - uncountedWait, sessionEpoch, version)
             }
         }
     }

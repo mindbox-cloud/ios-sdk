@@ -98,7 +98,12 @@ struct EventRoute: Route {
         }
     }
 
+    var isConfidential: Bool {
+        wrapper.event.isConfidential
+    }
+
     func loggableBody(from body: Data?) -> Data? {
+        guard !isConfidential else { return nil }
         guard case .sdkOperation = request, let ids = wrapper.trackingIds else { return body }
         return ids.masking(body)
     }

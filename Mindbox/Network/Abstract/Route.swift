@@ -29,10 +29,14 @@ protocol Route {
     func loggableBody(from body: Data?) -> Data?
 
     var baseURLKind: RouteBaseURL { get }
+
+    var isConfidential: Bool { get }
 }
 
 extension Route {
     var baseURLKind: RouteBaseURL { .domain }
+
+    var isConfidential: Bool { false }
 
     func loggableBody(from body: Data?) -> Data? { body }
 }

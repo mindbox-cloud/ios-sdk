@@ -196,20 +196,6 @@ struct DynamicParamsFormBuilderTests {
         #expect(made.wrappedValue == 0)
         #expect(failures(of: id).isEmpty)
     }
-
-    @Test("A strategy with a ticket does not request the file")
-    func ticketStrategyMeansNoRequest() {
-        let made = Locked<Int>(wrappedValue: 0)
-        let sut = builder(report: .atOnce) { _ in
-            made.mutate { $0 += 1 }
-            return StubDynamicParamsLoader(result: nil)
-        }
-        let ticket = DynamicParamsLoadingStrategy.byOperation(ticket: .init(required: true, timeout: 2))
-
-        _ = sut.makeFormData(Self.transition(id: UUID().uuidString, strategy: ticket), extraParams: nil, operation: nil)
-
-        #expect(made.wrappedValue == 0)
-    }
 }
 
 final class StubDynamicParamsLoader: DynamicParamsLoader {

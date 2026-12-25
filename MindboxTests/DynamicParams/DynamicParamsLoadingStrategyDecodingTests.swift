@@ -8,7 +8,7 @@
 
 import Foundation
 import Testing
-@testable import Mindbox
+@_spi(Internal) @testable import Mindbox
 
 @Suite("Dynamic params strategy decoding")
 struct DynamicParamsLoadingStrategyDecodingTests {
@@ -19,11 +19,24 @@ struct DynamicParamsLoadingStrategyDecodingTests {
         static let ticket = "dynamicParamsLoadingStrategy.ticket is missing or is not an object"
         static let required = "dynamicParamsLoadingStrategy.ticket.required is missing or is not a boolean"
         static let timeout = "dynamicParamsLoadingStrategy.ticket.timeout is missing or is not a positive TimeSpan"
+        static let operation = "dynamicParamsLoadingStrategy.operation is missing or is blank"
+        static let body = "dynamicParamsLoadingStrategy.body is missing or is not an object"
+        static let successCondition = "dynamicParamsLoadingStrategy.successCondition is missing, is not an object or has a blank path"
+        static let params = "dynamicParamsLoadingStrategy.params is missing, is empty or has a blank or non-string name or path"
     }
 
+    private static let operationField = #""operation": "Template.Personalize""#
+    private static let bodyField = #""body": { "revisionId": "revision-id", "type": "inapps" }"#
+    private static let successConditionField = #""successCondition": { "personalizerResult.status": "Rendered" }"#
+    private static let paramsField = #""params": { "html": "personalizerResult.html" }"#
+
     private static func strategy(type: String = #""$type": "ByOperationLoadingStrategy","#,
-                                 ticket: String = #""ticket": { "required": true, "timeout": "00:00:02" }"#) -> String {
-        "{ \(type) \"operation\": \"Template.Personalize\", \(ticket) }"
+                                 ticket: String = #""ticket": { "required": true, "timeout": "00:00:02" }"#,
+                                 operation: String = operationField,
+                                 body: String = bodyField,
+                                 successCondition: String = successConditionField,
+                                 params: String = paramsField) -> String {
+        "{ \(type) \([ticket, operation, body, successCondition, params].filter { !$0.isEmpty }.joined(separator: ", ")) }"
     }
 
     private static func layer(strategy: String?) -> String {
@@ -69,9 +82,33 @@ struct DynamicParamsLoadingStrategyDecodingTests {
     func validStrategy() throws {
         let webview = try decodeLayer(Self.layer(strategy: Self.strategy()))
 
-        let ticket = try #require(webview.dynamicParamsLoadingStrategy?.ticket)
+        let ticket = try #require(webview.dynamicParamsLoadingStrategy?.byOperation?.ticket)
         #expect(ticket.required == true)
         #expect(ticket.timeout == 2.0)
+    }
+
+    @Test("A valid strategy gives the operation, its body, the success condition and the paths of the params")
+    func validOperation() throws {
+        let webview = try decodeLayer(Self.layer(strategy: Self.strategy(
+            body: #""body": { "revisionId": "r", "customer": { "ids": { "websiteId": 1 } } }"#,
+            successCondition: #""successCondition": { "personalizerResult.status": "Rendered", "count": 2, "error": null }"#,
+            params: #""params": { "html": "personalizerResult.html", "title": "title" }"#
+        )))
+
+        let strategy = try #require(webview.dynamicParamsLoadingStrategy?.byOperation)
+        #expect(strategy.operation == "Template.Personalize")
+        #expect(strategy.body == ["revisionId": .string("r"), "customer": .object(["ids": .object(["websiteId": .int(1)])])])
+        #expect(strategy.successCondition == ["personalizerResult.status": .string("Rendered"), "count": .int(2), "error": .null])
+        #expect(strategy.params == ["html": "personalizerResult.html", "title": "title"])
+    }
+
+    @Test("An empty body and an empty success condition are allowed")
+    func emptyBodyAndSuccessCondition() throws {
+        let webview = try decodeLayer(Self.layer(strategy: Self.strategy(body: #""body": {}"#, successCondition: #""successCondition": {}"#)))
+
+        let strategy = try #require(webview.dynamicParamsLoadingStrategy?.byOperation)
+        #expect(strategy.body.isEmpty)
+        #expect(strategy.successCondition.isEmpty)
     }
 
     @Test("required false and a fractional timeout are read as they are")
@@ -79,7 +116,7 @@ struct DynamicParamsLoadingStrategyDecodingTests {
         let strategy = Self.strategy(ticket: #""ticket": { "required": false, "timeout": "00:00:00.5" }"#)
         let webview = try decodeLayer(Self.layer(strategy: strategy))
 
-        let ticket = try #require(webview.dynamicParamsLoadingStrategy?.ticket)
+        let ticket = try #require(webview.dynamicParamsLoadingStrategy?.byOperation?.ticket)
         #expect(ticket.required == false)
         #expect(ticket.timeout == 0.5)
     }
@@ -117,7 +154,23 @@ struct DynamicParamsLoadingStrategyDecodingTests {
             (strategy(ticket: #""ticket": { "required": true, "timeout": "abc" }"#), Reason.timeout),
             (strategy(ticket: #""ticket": { "required": true, "timeout": "00:00:00" }"#), Reason.timeout),
             (strategy(ticket: #""ticket": { "required": true, "timeout": "-00:00:02" }"#), Reason.timeout),
-            (strategy(ticket: #""ticket": { "required": true, "timeout": null }"#), Reason.timeout)
+            (strategy(ticket: #""ticket": { "required": true, "timeout": null }"#), Reason.timeout),
+            (strategy(operation: ""), Reason.operation),
+            (strategy(operation: #""operation": null"#), Reason.operation),
+            (strategy(operation: #""operation": 5"#), Reason.operation),
+            (strategy(operation: #""operation": "  ""#), Reason.operation),
+            (strategy(body: ""), Reason.body),
+            (strategy(body: #""body": null"#), Reason.body),
+            (strategy(body: #""body": "{}""#), Reason.body),
+            (strategy(body: #""body": []"#), Reason.body),
+            (strategy(successCondition: ""), Reason.successCondition),
+            (strategy(successCondition: #""successCondition": "Rendered""#), Reason.successCondition),
+            (strategy(successCondition: #""successCondition": { " ": "Rendered" }"#), Reason.successCondition),
+            (strategy(params: ""), Reason.params),
+            (strategy(params: #""params": {}"#), Reason.params),
+            (strategy(params: #""params": { " ": "a" }"#), Reason.params),
+            (strategy(params: #""params": { "html": " " }"#), Reason.params),
+            (strategy(params: #""params": { "html": 1 }"#), Reason.params)
           ])
     func malformedStrategy(strategy: String, reason: String) {
         #expect(throws: DynamicParamsLoadingStrategyError(reason: reason)) {
@@ -132,7 +185,7 @@ struct DynamicParamsLoadingStrategyDecodingTests {
         )
         let webview = try decodeLayer(Self.layer(strategy: strategy))
 
-        #expect(webview.dynamicParamsLoadingStrategy?.ticket == .init(required: true, timeout: 2.0))
+        #expect(webview.dynamicParamsLoadingStrategy?.byOperation?.ticket == .init(required: true, timeout: 2.0))
     }
 
     @Test("An in-app with a malformed strategy is dropped, the next one stays")
@@ -153,7 +206,7 @@ struct DynamicParamsLoadingStrategyDecodingTests {
         let candidates = DI.injectOrFail(InappFilterProtocol.self).candidates(from: response)
 
         let variant = try #require(candidates.renderable.first?.form.variants.first(where: { $0.isOverlayPresentable }))
-        #expect(variant.dynamicParamsLoadingStrategy?.ticket?.required == true)
+        #expect(variant.dynamicParamsLoadingStrategy?.byOperation?.ticket.required == true)
     }
 
     @Test("A variant reports the strategy of its webview layer only")

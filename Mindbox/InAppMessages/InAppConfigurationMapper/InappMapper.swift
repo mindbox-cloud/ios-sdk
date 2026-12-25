@@ -8,6 +8,7 @@
 
 import UIKit
 import Foundation
+import QuartzCore
 import MindboxLogger
 
 protocol InappMapperProtocol {
@@ -17,7 +18,7 @@ protocol InappMapperProtocol {
     func selectInappForPlace(_ place: String,
                              trigger: ApplicationEvent?,
                              _ candidates: ConfigCandidates,
-                             _ completion: @escaping (EmbeddedPlaceSelection) -> Void)
+                             _ completion: @escaping (EmbeddedPlaceSelection, _ uncountedWait: TimeInterval) -> Void)
     func getShowableInappIds(_ ids: [String],
                              askedBy requesterInappId: String,
                              _ candidates: ConfigCandidates,
@@ -34,17 +35,19 @@ class InappMapper: InappMapperProtocol {
 
     @Locked private var shownInappIDWithHashValue: [String: Int] = [:]
 
-    private let passQueue = DispatchQueue(label: "com.Mindbox.inAppMapper.passQueue")
+    private let passes: InappPassQueue
     private let targetingQueue = DispatchQueue(label: "com.Mindbox.inAppMapper.targetingQueue")
 
     init(targetingChecker: InAppTargetingCheckerProtocol,
          inappFilterService: InappFilterProtocol,
          dataFacade: InAppConfigurationDataFacadeProtocol,
-         dynamicParamsPreloader: DynamicParamsPreloader = DynamicParamsPreloader()) {
+         dynamicParamsPreloader: DynamicParamsPreloader = DynamicParamsPreloader(),
+         now: @escaping () -> TimeInterval = { CACurrentMediaTime() }) {
         self.targetingChecker = targetingChecker
         self.inappFilterService = inappFilterService
         self.dataFacade = dataFacade
         self.dynamicParamsPreloader = dynamicParamsPreloader
+        self.passes = InappPassQueue(dataFacade: dataFacade, now: now)
         self.formBuilder = InappFormBuilder(dataFacade: dataFacade,
                                             imageFailures: .bufferedForThePass,
                                             dynamicParamsPreloader: dynamicParamsPreloader)
@@ -55,16 +58,22 @@ class InappMapper: InappMapperProtocol {
     func handleInapps(_ event: ApplicationEvent?,
                       _ candidates: ConfigCandidates,
                       _ completion: @escaping (InAppFormData?) -> Void) {
-        runPass("the trigger", event: event) { finish in
+        passes.runInTurn("the trigger", event: event, ifSessionEnded: completion) { pass in
             self.withTargeting(event) { release in
                 self.evaluate(self.triggerQuery(event, candidates), event: event) { verdict in
                     release()
-                    self.buildFirstShowable(verdict, event: event) { formData in
+                    self.buildFirstShowable(verdict, event: event, pass: pass) { formData in
+                        guard !pass.isCancelled else {
+                            pass.finish(selected: false)
+                            completion(nil)
+                            return
+                        }
+
                         self.withTargeting(event) { release in
                             self.evaluate(self.catchUpQuery(event, candidates), event: event) { catchUp in
                                 self.vouchCatchUp(catchUp, event: event)
                                 release()
-                                finish(formData != nil)
+                                pass.finish(selected: formData != nil)
                                 completion(formData)
                             }
                         }
@@ -77,18 +86,24 @@ class InappMapper: InappMapperProtocol {
     func selectInappForPlace(_ place: String,
                              trigger: ApplicationEvent?,
                              _ candidates: ConfigCandidates,
-                             _ completion: @escaping (EmbeddedPlaceSelection) -> Void) {
-        runPass("place '\(place)'", event: trigger) { finish in
+                             _ completion: @escaping (EmbeddedPlaceSelection, _ uncountedWait: TimeInterval) -> Void) {
+        passes.run("place '\(place)'", event: trigger) { pass in
             self.withTargeting(trigger) { release in
                 self.evaluate(self.placeQuery(place, candidates), event: trigger) { verdict, cutByFetchFailure in
                     self.evaluate(self.placeTargetingQuery(place, candidates), event: trigger) { targeted in
                         release()
 
                         DispatchQueue.global().async {
-                            let outcome = self.pickForPlace(from: verdict, at: place)
+                            let outcome = self.pickForPlace(from: verdict, at: place, pass: pass)
+                            guard !pass.isCancelled else {
+                                pass.finish(selected: false)
+                                completion(.decided(nil), pass.uncountedWait)
+                                return
+                            }
+
                             self.vouch(targeted, winner: outcome.winner, at: place)
-                            finish(outcome.winner != nil)
-                            completion(self.selection(for: outcome, cutByFetchFailure: cutByFetchFailure))
+                            pass.finish(selected: outcome.winner != nil)
+                            completion(self.selection(for: outcome, cutByFetchFailure: cutByFetchFailure), pass.uncountedWait)
                         }
                     }
                 }
@@ -107,62 +122,20 @@ class InappMapper: InappMapperProtocol {
                 self.evaluate(self.pageTargetingQuery(ids, candidates), event: nil) { offered in
                     self.vouchOffers(offered, by: requesterInappId)
                     release()
-                    completion(verdict.filter { !self.skipsDynamicParams($0) }.map(\.inAppId))
+                    completion(verdict.map(\.inAppId))
                 }
             }
         }
     }
 
-    // MARK: - The pass
-
-    private func runPass(_ label: String,
-                         event: ApplicationEvent?,
-                         _ body: @escaping (_ finish: @escaping (_ selected: Bool) -> Void) -> Void) {
-        passQueue.async {
-            Logger.common(message: "[InappMapper] Pass for \(label) by event: \(event?.name ?? "start")",
-                          level: .debug, category: .inAppMessages)
-
-            Self.hold("The pass for \(label)") { release in
-                let finished = Locked(wrappedValue: false)
-                body { selected in
-                    guard !finished.exchange(true) else {
-                        assertionFailure("[InappMapper] The pass for \(label) tried to finish twice")
-                        return
-                    }
-
-                    if selected {
-                        self.dataFacade.discardCollectedFailures()
-                    } else {
-                        self.dataFacade.sendCollectedFailures()
-                    }
-                    release()
-                }
-            }
-        }
-    }
+    // MARK: - Targeting
 
     private func withTargeting(_ event: ApplicationEvent?,
                                _ work: @escaping (_ release: @escaping () -> Void) -> Void) {
         targetingQueue.async {
             self.targetingChecker.event = event
-            Self.hold("The targeting for event \(event?.name ?? "start")", work)
+            InappPassQueue.hold("The targeting for event \(event?.name ?? "start")", work)
         }
-    }
-
-    private static func hold(_ label: String, _ work: (_ release: @escaping () -> Void) -> Void) {
-        let group = DispatchGroup()
-        group.enter()
-        let released = Locked(wrappedValue: false)
-
-        work {
-            guard !released.exchange(true) else {
-                assertionFailure("[InappMapper] \(label) was released twice")
-                return
-            }
-            group.leave()
-        }
-
-        group.wait()
     }
 
     private struct TargetingQuery {
@@ -327,6 +300,7 @@ class InappMapper: InappMapperProtocol {
 
     private func buildFirstShowable(_ inapps: [InAppTransitionData],
                                     event: ApplicationEvent?,
+                                    pass: InappPass,
                                     completion: @escaping (InAppFormData?) -> Void) {
         guard !inapps.isEmpty else {
             completion(nil)
@@ -337,9 +311,10 @@ class InappMapper: InappMapperProtocol {
 
         DispatchQueue.global().async {
             let operation = Self.operation(from: event)
-            for inapp in inapps where formData == nil {
-                formData = self.formBuilder.makeFormData(inapp, extraParams: nil, operation: operation)
+            for inapp in inapps where formData == nil && !pass.isCancelled {
+                formData = self.formBuilder.makeFormData(inapp, extraParams: nil, operation: operation, pass: pass)
             }
+            formData?.uncountedWait = pass.uncountedWait
 
             DispatchQueue.main.async { [weak self] in
                 if let id = formData?.inAppId {
@@ -352,21 +327,14 @@ class InappMapper: InappMapperProtocol {
         }
     }
 
-    private func skipsDynamicParams(_ inapp: InAppTransitionData) -> Bool {
-        guard inapp.content.dynamicParamsLoadingStrategy?.ticket != nil else { return false }
-
-        Logger.common(message: "[InappMapper] In-app \(inapp.inAppId) loads dynamic params, which is not supported yet",
-                      level: .info, category: .inAppMessages)
-        return true
-    }
-
     private struct PlacePick {
         var winner: InAppTransitionData?
         var loaded: [String: JSONValue] = [:]
+        var warnings: [InappShowWarning] = []
         var firstFailure: EmbeddedPlaceSelection?
     }
 
-    private func pickForPlace(from verdict: [InAppTransitionData], at place: String) -> PlacePick {
+    private func pickForPlace(from verdict: [InAppTransitionData], at place: String, pass: InappPass) -> PlacePick {
         var pick = PlacePick()
 
         for inapp in verdict {
@@ -374,19 +342,17 @@ class InappMapper: InappMapperProtocol {
                 pick.winner = inapp
                 break
             }
-            guard let byUrl = strategy.byUrl else {
-                Logger.common(message: "[InappMapper] Place '\(place)': in-app \(inapp.inAppId) loads dynamic params, which is not supported yet, skipping it",
-                              level: .info, category: .inAppMessages)
-                continue
-            }
 
-            switch dynamicParamsPreloader.load(byUrl) {
-            case .success(let loaded):
+            switch pass.load(strategy, with: dynamicParamsPreloader) {
+            case .loaded(let loaded, let warnings):
                 Logger.common(message: "[InappMapper] Place '\(place)': in-app \(inapp.inAppId) won with \(loaded.count) dynamic param(s)",
                               level: .debug, category: .inAppMessages)
                 pick.winner = inapp
                 pick.loaded = loaded
-            case .failure(let failure):
+                pick.warnings = warnings
+            case .sessionEnded:
+                break
+            case .failed(let failure):
                 Logger.common(message: "[InappMapper] Place '\(place)': dynamic params of in-app \(inapp.inAppId) failed, taking the next candidate. \(failure.details)",
                               level: .info, category: .inAppMessages)
                 dataFacade.reportDynamicParamsFailure(inappId: inapp.inAppId, details: failure.details, tags: inapp.tags, failureReport: .bufferedForThePass)
@@ -401,7 +367,7 @@ class InappMapper: InappMapperProtocol {
 
     private func selection(for pick: PlacePick, cutByFetchFailure: Bool) -> EmbeddedPlaceSelection {
         if let winner = pick.winner {
-            return .decided(winner, loaded: pick.loaded)
+            return .decided(winner, loaded: pick.loaded, warnings: pick.warnings)
         }
         if cutByFetchFailure {
             return .targetingUnavailable

@@ -61,11 +61,13 @@ final class InAppCoreManager: InAppCoreManagerProtocol {
     init(
         configManager: InAppConfigurationManagerProtocol,
         inappScheduler: InappScheduleManagerProtocol,
-        serialQueue: DispatchQueue = DispatchQueue(label: "com.Mindbox.InAppCoreManager.eventsQueue")
+        serialQueue: DispatchQueue = DispatchQueue(label: "com.Mindbox.InAppCoreManager.eventsQueue"),
+        now: @escaping () -> TimeInterval = { CACurrentMediaTime() }
     ) {
         self.configManager = configManager
         self.serialQueue = serialQueue
         self.inappScheduler = inappScheduler
+        self.now = now
     }
 
     weak var delegate: InAppMessagesDelegate?
@@ -75,6 +77,7 @@ final class InAppCoreManager: InAppCoreManagerProtocol {
     private var isConfigurationReady = false
     private var isInAppManagerLaunched: Bool = false
     private let serialQueue: DispatchQueue
+    private let now: () -> TimeInterval
     private var unhandledEvents: [InAppMessageTriggerEvent] = []
 
     func start() {
@@ -134,10 +137,10 @@ final class InAppCoreManager: InAppCoreManagerProtocol {
             NotificationCenter.default.post(name: .inAppOperationOccurred, object: applicationEvent)
         }
 
-        let triggerTimestamp = CACurrentMediaTime()
+        let triggerTimestamp = now()
 
         self.configManager.handleInapps(event: event.applicationEvent) { inapp in
-            let processingDuration = CACurrentMediaTime() - triggerTimestamp
+            let processingDuration = self.now() - triggerTimestamp - (inapp?.uncountedWait ?? 0)
             self.onReceivedInAppResponse(inapp: inapp, processingDuration: processingDuration) {
                 completion()
             }
@@ -168,7 +171,7 @@ final class InAppCoreManager: InAppCoreManagerProtocol {
     
     // handleEvent may complete on main or the config queue; unhandledEvents belongs to serialQueue.
     private func processNextEvent() {
-        guard !unhandledEvents.isEmpty else { return }
+        guard isConfigurationReady, !unhandledEvents.isEmpty else { return }
         let event = unhandledEvents.removeFirst()
         handleEvent(event) {
             self.serialQueue.async {

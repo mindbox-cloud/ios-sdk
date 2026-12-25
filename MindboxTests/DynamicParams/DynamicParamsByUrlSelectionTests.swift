@@ -21,7 +21,6 @@ struct DynamicParamsByUrlSelectionTests {
     }
 
     private let mapper: InappMapper
-    private let builder: RequestedInappBuilder
     private let filter: InappFilterProtocol
 
     init() {
@@ -34,15 +33,11 @@ struct DynamicParamsByUrlSelectionTests {
         mapper = InappMapper(targetingChecker: DI.injectOrFail(InAppTargetingCheckerProtocol.self),
                              inappFilterService: filter,
                              dataFacade: facade)
-        builder = RequestedInappBuilder(inappFilterService: filter, dataFacade: facade)
     }
 
     private static let byUrlStrategy = DynamicParamsByUrlDecodingTests.byUrl()
 
-    private static let byOperationStrategy = """
-    { "$type": "ByOperationLoadingStrategy", "operation": "Template.Personalize",
-      "ticket": { "required": true, "timeout": "00:00:02" } }
-    """
+    private static let byOperationStrategy = ByOperationStub.json()
 
     private static func inapp(id: String, strategy: String, embeddedAt place: String? = nil) -> String {
         let variant = place.map { #""$type": "embedded", "placeSystemName": "\#($0)""# }
@@ -70,20 +65,7 @@ struct DynamicParamsByUrlSelectionTests {
         return filter.candidates(from: response)
     }
 
-    private func build(_ id: String, _ config: ConfigCandidates) async -> InAppFormData? {
-        await withCheckedContinuation { continuation in
-            builder.build(id, params: [:], from: config) { continuation.resume(returning: try? $0.get()) }
-        }
-    }
-
-    @Test("Show by id still refuses an in-app with a by-operation strategy")
-    func showByIdRefusesByOperation() async throws {
-        let config = try candidates([Self.inapp(id: Id.byOperation, strategy: Self.byOperationStrategy)])
-
-        #expect(await build(Id.byOperation, config) == nil)
-    }
-
-    @Test("The showable answer keeps a by-url in-app and drops a by-operation one")
+    @Test("The showable answer keeps both a by-url in-app and a by-operation one")
     func showableAnswer() async throws {
         let config = try candidates([Self.inapp(id: Id.byUrl, strategy: Self.byUrlStrategy),
                                      Self.inapp(id: Id.byOperation, strategy: Self.byOperationStrategy)])
@@ -94,6 +76,6 @@ struct DynamicParamsByUrlSelectionTests {
             }
         }
 
-        #expect(ids == [Id.byUrl])
+        #expect(ids == [Id.byUrl, Id.byOperation])
     }
 }

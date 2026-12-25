@@ -527,9 +527,15 @@ final class InappRequestServiceMock: InappRequestServing {
 final class InAppConfigurationManagerStub: InAppConfigurationManagerProtocol {
     weak var delegate: InAppConfigurationDelegate?
     var hasConfig = false
+    var holdsInapps = false
+    var heldInapps: [(InAppFormData?) -> Void] = []
 
     func prepareConfiguration() {}
     func handleInapps(event: ApplicationEvent?, _ completion: @escaping (InAppFormData?) -> Void) {
+        guard !holdsInapps else {
+            heldInapps.append(completion)
+            return
+        }
         completion(nil)
     }
     func selectInappForPlace(_ place: String,

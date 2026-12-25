@@ -22,6 +22,10 @@ struct InAppFormData {
 
     let extraParams: [String: JSONValue]?
 
+    let warnings: [InappShowWarning]
+
+    var uncountedWait: TimeInterval = 0
+
     init(
         inAppId: String,
         isPriority: Bool,
@@ -32,7 +36,8 @@ struct InAppFormData {
         frequency: InappFrequency?,
         tags: [String: String]? = nil,
         operation: (name: String, body: String)? = nil,
-        extraParams: [String: JSONValue]? = nil
+        extraParams: [String: JSONValue]? = nil,
+        warnings: [InappShowWarning] = []
     ) {
         self.inAppId = inAppId
         self.isPriority = isPriority
@@ -44,6 +49,7 @@ struct InAppFormData {
         self.tags = tags
         self.operation = operation
         self.extraParams = extraParams
+        self.warnings = warnings
     }
 }
 

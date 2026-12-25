@@ -19,23 +19,37 @@ final class RequestedInappBuilder {
     private let inappFilterService: InappFilterProtocol
     private let formBuilder: InappFormBuilder
     private let queue = DispatchQueue(label: "com.Mindbox.requestedInappBuilder.queue")
+    private let loadingQueue = DispatchQueue(label: "com.Mindbox.requestedInappBuilder.loading", qos: .userInitiated, attributes: .concurrent)
 
-    init(inappFilterService: InappFilterProtocol, dataFacade: InAppConfigurationDataFacadeProtocol) {
+    init(inappFilterService: InappFilterProtocol,
+         dataFacade: InAppConfigurationDataFacadeProtocol,
+         dynamicParamsPreloader: DynamicParamsPreloader = DynamicParamsPreloader()) {
         self.inappFilterService = inappFilterService
-        self.formBuilder = InappFormBuilder(dataFacade: dataFacade, imageFailures: .atOnce)
+        self.formBuilder = InappFormBuilder(dataFacade: dataFacade,
+                                            imageFailures: .atOnce,
+                                            dynamicParamsPreloader: dynamicParamsPreloader)
     }
 
     func build(_ id: String,
                params: [String: JSONValue],
                from candidates: ConfigCandidates,
                _ completion: @escaping (Result<InAppFormData, RequestedInappFailure>) -> Void) {
-        queue.async {
-            let result = self.overlayTransition(forId: id, in: candidates).map {
-                self.formBuilder.resolveFormData($0, extraParams: params, operation: nil)
-            } ?? .failure(.notFound)
+        let sessionEpoch = SessionTemporaryStorage.shared.ledger.sessionEpoch
+        queue.async { [self] in
+            guard let inapp = overlayTransition(forId: id, in: candidates) else {
+                DispatchQueue.main.async { completion(.failure(.notFound)) }
+                return
+            }
 
-            DispatchQueue.main.async {
-                completion(result)
+            let resolve = { [formBuilder] in
+                let result = formBuilder.resolveFormData(inapp, extraParams: params, operation: nil, sessionEpoch: sessionEpoch)
+                DispatchQueue.main.async { completion(result) }
+            }
+
+            if inapp.content.dynamicParamsLoadingStrategy == nil {
+                resolve()
+            } else {
+                loadingQueue.async(execute: resolve)
             }
         }
     }
@@ -48,12 +62,6 @@ final class RequestedInappBuilder {
                 ? "has no variant left to render"
                 : "is drawn inside the host layout and cannot be shown over the screen"
             Logger.common(message: "[RequestedInappBuilder] In-app \(id) \(reason).", level: .error, category: .inAppMessages)
-            return nil
-        }
-
-        guard variant.dynamicParamsLoadingStrategy?.ticket == nil else {
-            Logger.common(message: "[RequestedInappBuilder] In-app \(id) loads dynamic params, which is not supported yet.",
-                          level: .error, category: .inAppMessages)
             return nil
         }
 

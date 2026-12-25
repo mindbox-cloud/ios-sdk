@@ -13,7 +13,7 @@ final class TicketServiceSpy: TicketServiceProtocol {
 
     private let lock = NSLock()
     private var recordedTimeouts: [TimeInterval] = []
-    private var completions: [(TicketOutcome) -> Void] = []
+    private var completions: [(TicketOutcome, TimeInterval) -> Void] = []
     private var cancellations = 0
 
     var timeouts: [TimeInterval] {
@@ -31,7 +31,8 @@ final class TicketServiceSpy: TicketServiceProtocol {
     }
 
     @discardableResult
-    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) -> TicketRequestCancellation {
+    func requestTicket(timeout: TimeInterval,
+                       completion: @escaping (TicketOutcome, _ appReturnWait: TimeInterval) -> Void) -> TicketRequestCancellation {
         lock.lock()
         recordedTimeouts.append(timeout)
         completions.append(completion)
@@ -43,18 +44,27 @@ final class TicketServiceSpy: TicketServiceProtocol {
         }
     }
 
-    func answerFirst(with outcome: TicketOutcome) {
-        lock.lock()
-        let first = completions.isEmpty ? nil : completions.removeFirst()
-        lock.unlock()
-        first?(outcome)
-    }
-
-    func answerAll(with outcome: TicketOutcome) {
+    func answerAll(with outcome: TicketOutcome, appReturnWait: TimeInterval = 0) {
         lock.lock()
         let pending = completions
         completions = []
         lock.unlock()
-        pending.forEach { $0(outcome) }
+        pending.forEach { $0(outcome, appReturnWait) }
+    }
+}
+
+extension TicketServiceProtocol {
+    @discardableResult
+    func requestTicket(timeout: TimeInterval, completion: @escaping (TicketOutcome) -> Void) -> TicketRequestCancellation {
+        requestTicket(timeout: timeout) { outcome, _ in completion(outcome) }
+    }
+}
+
+extension InappMapperProtocol {
+    func selectInappForPlace(_ place: String,
+                             trigger: ApplicationEvent?,
+                             _ candidates: ConfigCandidates,
+                             _ completion: @escaping (EmbeddedPlaceSelection) -> Void) {
+        selectInappForPlace(place, trigger: trigger, candidates) { selection, _ in completion(selection) }
     }
 }

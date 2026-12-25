@@ -33,6 +33,10 @@ protocol InAppConfigurationDataFacadeProtocol {
     func sendCollectedFailures()
 
     func discardCollectedFailures()
+
+    func takeCollectedFailures() -> [InAppShowFailure]
+
+    func restoreCollectedFailures(_ failures: [InAppShowFailure])
 }
 
 enum ImageFailureReport {
@@ -163,6 +167,14 @@ class InAppConfigurationDataFacade: InAppConfigurationDataFacadeProtocol {
 
     func discardCollectedFailures() {
         failureManager.clearFailures()
+    }
+
+    func takeCollectedFailures() -> [InAppShowFailure] {
+        failureManager.takeFailures()
+    }
+
+    func restoreCollectedFailures(_ failures: [InAppShowFailure]) {
+        failureManager.restoreFailures(failures)
     }
 }
 

@@ -51,7 +51,7 @@ struct ByUrlDynamicParamsLoaderTests {
     }
 
     private func values(_ result: DynamicParamsLoadResult) -> [String: JSONValue]? {
-        if case .success(let values) = result { return values }
+        if case .success(let values, _) = result { return values }
         return nil
     }
 
@@ -239,11 +239,12 @@ struct ByUrlDynamicParamsLoaderTests {
     func preloaderTimeoutKind() {
         let url = Self.uniqueUrl()
         DynamicParamsStubURLProtocol.register(url, .delayed(seconds: 1, status: 200, data: Data(#"{ "a": "b" }"#.utf8)))
-        let preloader = DynamicParamsPreloader(timeout: 0.05) { _ in makeLoader(url: url, params: ["a": "a"]) }
+        let preloader = DynamicParamsPreloader(timeout: 0.05, makeLoader: { _ in makeLoader(url: url, params: ["a": "a"]) })
 
-        let result = preloader.load(.init(url: url, params: ["a": "a"]))
+        let result = preloader.load(.byUrl(.init(url: url, params: ["a": "a"])), inSession: nil)
 
-        #expect(failureKind(result) == .network)
+        guard case .failed(let failure) = result else { Issue.record("not failed: \(result)"); return }
+        #expect(failure.kind == .network)
     }
 
     @Test("After cancel the completion is never called, even if the response comes later")
