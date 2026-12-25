@@ -22,10 +22,20 @@ final class InappPassQueue {
         self.now = now
     }
 
-    func runInTurn(_ label: String, event: ApplicationEvent?, _ body: @escaping (InappPass) -> Void) {
+    func runInTurn(_ label: String,
+                   event: ApplicationEvent?,
+                   ifSessionEnded completion: @escaping (InAppFormData?) -> Void,
+                   _ body: @escaping (InappPass) -> Void) {
         let sessionEpoch = SessionTemporaryStorage.shared.ledger.sessionEpoch
         let askedAt = now()
         turnQueue.async {
+            guard !SessionTemporaryStorage.shared.ledger.hasEnded(sessionEpoch) else {
+                Logger.common(message: "[InappMapper] Pass for \(label) by event: \(event?.name ?? "start") skipped: the session has ended",
+                              level: .debug, category: .inAppMessages)
+                completion(nil)
+                return
+            }
+
             Self.hold("The turn of \(label)") { release in
                 let pass = InappPass(label: label,
                                      sessionEpoch: sessionEpoch,

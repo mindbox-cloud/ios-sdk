@@ -58,7 +58,7 @@ class InappMapper: InappMapperProtocol {
     func handleInapps(_ event: ApplicationEvent?,
                       _ candidates: ConfigCandidates,
                       _ completion: @escaping (InAppFormData?) -> Void) {
-        passes.runInTurn("the trigger", event: event) { pass in
+        passes.runInTurn("the trigger", event: event, ifSessionEnded: completion) { pass in
             self.withTargeting(event) { release in
                 self.evaluate(self.triggerQuery(event, candidates), event: event) { verdict in
                     release()

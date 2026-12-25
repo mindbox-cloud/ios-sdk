@@ -375,6 +375,22 @@ struct DynamicParamsByOperationSelectionTests {
         #expect(answered.wrappedValue.map { $0?.uncountedWait } == [0, 20])
     }
 
+    @Test("A trigger that stood in line while the session ended selects nothing, an ordinary in-app included")
+    func queuedTriggerOfAnEndedSessionSelectsNothing() async throws {
+        let held = HeldDynamicParamsLoader()
+        let mapper = mapper(OperationLoaders(["Op": held]))
+        let answered = Locked<[InAppFormData?]>(wrappedValue: [])
+
+        mapper.handleInapps(nil, try candidates([Self.inapp(Id.first, operation: "Op")])) { formData in answered.mutate { $0.append(formData) } }
+        #expect(await waitUntilAsked(held))
+        mapper.handleInapps(nil, try candidates([Self.inapp(Id.second)])) { formData in answered.mutate { $0.append(formData) } }
+
+        endSession()
+        _ = await pollUntil(deadline: 5, value: { answered.wrappedValue.count }, condition: { $0 == 2 })
+
+        #expect(answered.wrappedValue.map { $0?.inAppId } == [nil, nil])
+    }
+
     @Test("A pass that waits keeps its failures apart from the passes that go ahead")
     func failuresStayWithTheirPass() async throws {
         let repository = InappShowFailureDatabaseRepositoryMock()
