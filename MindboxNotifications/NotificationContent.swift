@@ -77,7 +77,7 @@ private extension MindboxNotificationService {
 
     func createImageView(with imagePath: String, view: UIView?) {
         guard let view = view,
-              let data = FileManager.default.contents(atPath: imagePath) else {
+              let data = try? Data(contentsOf: URL(fileURLWithPath: imagePath), options: .mappedIfSafe) else {
             return
         }
 
