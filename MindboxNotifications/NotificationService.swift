@@ -60,8 +60,7 @@ extension MindboxNotificationService: MindboxNotificationServiceProtocol {
         logPushDelivered(request)
 
         let payload = parse(request: request)
-        let encodedImageURL = payload?.withImageURL?.imageUrl?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
-        let imageURL = encodedImageURL.flatMap { URL(string: $0) }
+        let imageURL = payload?.withImageURL?.imageUrl.flatMap(makeImageURL)
         let delivery = startDeliveryConfirmation(for: request)
 
         guard delivery != nil || imageURL != nil else {
@@ -147,6 +146,14 @@ private extension MindboxNotificationService {
     func logPushDelivered(_ request: UNNotificationRequest) {
         let message = "[NotificationService] pushDelivered(_:), request id: \(request.identifier)"
         print(message)
+    }
+
+    func makeImageURL(from link: String) -> URL? {
+        let escapedPercentOfReadyCode = "%25(?=[0-9A-Fa-f]{2})"
+        let escapedLink = link
+            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?
+            .replacingOccurrences(of: escapedPercentOfReadyCode, with: "%", options: .regularExpression)
+        return escapedLink.flatMap { URL(string: $0) }
     }
 
     func downloadImage(with url: URL, completion: @escaping () -> Void) {
