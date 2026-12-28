@@ -44,6 +44,20 @@ struct ImageFormatTests {
         #expect(ImageFormat(Data([0x89, 0xFF, 0x47, 0x00])) == .png)
     }
 
+    @Test("A WebP is animated only when its extended header has the animation flag", arguments: [
+        (container: "WEBP", chunk: "VP8X", flags: 0x02, expected: .animatedWebP),
+        (container: "WEBP", chunk: "VP8X", flags: 0x12, expected: .animatedWebP),
+        (container: "WEBP", chunk: "VP8X", flags: 0x10, expected: .stillWebP),
+        (container: "WEBP", chunk: "VP8L", flags: 0x02, expected: .stillWebP),
+        (container: "WAVE", chunk: "fmt ", flags: 0x02, expected: nil)
+    ] as [(container: String, chunk: String, flags: UInt8, expected: ImageFormat?)])
+    func detectsAnimatedWebP(container: String, chunk: String, flags: UInt8, expected: ImageFormat?) {
+        let size: [UInt8] = [0, 0, 0, 0]
+        let data = Data(Array("RIFF".utf8) + size + Array(container.utf8) + Array(chunk.utf8) + size + [flags])
+
+        #expect(ImageFormat(data) == expected)
+    }
+
     @Test("A WebP gets the extension of a format iOS accepts in a push, because iOS refuses its own", arguments: [
         ImageFormat.png: "png",
         .jpg: "jpg",

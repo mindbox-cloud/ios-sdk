@@ -154,6 +154,18 @@ enum NotificationTestFixtures {
         try makeAttachment(of: gifData(colors: colors, loopCount: loopCount, size: size), fileExtension: "gif")
     }
 
+    static func makeStillWebPAttachment(size: CGSize) throws -> UNNotificationAttachment {
+        try makeAttachment(of: stillWebPData(size: size), fileExtension: "png")
+    }
+
+    static func makeAnimatedWebPAttachment(
+        colors: [UIColor],
+        loopCount: Int = 0,
+        size: CGSize = CGSize(width: 2, height: 2)
+    ) throws -> UNNotificationAttachment {
+        try makeAttachment(of: animatedWebPData(colors: colors, loopCount: loopCount, size: size), fileExtension: "gif")
+    }
+
     private static func makeAttachment(of data: Data, fileExtension: String) throws -> UNNotificationAttachment {
         let fileURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("testImage_\(UUID().uuidString).\(fileExtension)")
@@ -184,6 +196,82 @@ enum NotificationTestFixtures {
         }
         try #require(CGImageDestinationFinalize(destination))
         return data as Data
+    }
+}
+
+// MARK: - WebP
+
+extension NotificationTestFixtures {
+
+    static func stillWebPData(size: CGSize = CGSize(width: 2, height: 2)) -> Data {
+        webPFile(chunks: losslessWebPChunk(color: .red, size: size))
+    }
+
+    static func animatedWebPData(
+        colors: [UIColor],
+        loopCount: Int = 0,
+        size: CGSize = CGSize(width: 2, height: 2)
+    ) -> Data {
+        let animationFlag = 0x02
+        let canvasSize = littleEndian(Int(size.width) - 1, byteCount: 3) + littleEndian(Int(size.height) - 1, byteCount: 3)
+        let header = webPChunk("VP8X", littleEndian(animationFlag, byteCount: 4) + canvasSize)
+        let animation = webPChunk("ANIM", littleEndian(0, byteCount: 4) + littleEndian(loopCount, byteCount: 2))
+        let frames = colors.map { color in
+            let position = littleEndian(0, byteCount: 6)
+            let duration = littleEndian(100, byteCount: 3)
+            let blending = littleEndian(0, byteCount: 1)
+            return webPChunk("ANMF", position + canvasSize + duration + blending + losslessWebPChunk(color: color, size: size))
+        }
+        return webPFile(chunks: header + animation + frames.reduce(Data(), +))
+    }
+
+    private static func webPFile(chunks: Data) -> Data {
+        webPChunk("RIFF", Data("WEBP".utf8) + chunks)
+    }
+
+    private static func webPChunk(_ name: String, _ content: Data) -> Data {
+        Data(name.utf8) + littleEndian(content.count, byteCount: 4) + content + Data(count: content.count % 2)
+    }
+
+    private static func losslessWebPChunk(color: UIColor, size: CGSize) -> Data {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        color.getRed(&red, green: &green, blue: &blue, alpha: nil)
+
+        var bits: [Bool] = []
+        func append(_ value: Int, bitCount: Int) {
+            bits += (0..<bitCount).map { value >> $0 & 1 == 1 }
+        }
+        func appendEmptyHeaderFields() {
+            append(0, bitCount: 7)
+        }
+        func appendCode(ofOnlySymbol symbol: Int) {
+            append(0b101, bitCount: 3)
+            append(symbol, bitCount: 8)
+        }
+        let alpha: CGFloat = 1
+        let distance: CGFloat = 0
+
+        append(Int(size.width) - 1, bitCount: 14)
+        append(Int(size.height) - 1, bitCount: 14)
+        appendEmptyHeaderFields()
+        for symbol in [green, red, blue, alpha, distance] {
+            appendCode(ofOnlySymbol: Int(symbol * 255))
+        }
+
+        let signature = Data([0x2F])
+        let stream = stride(from: 0, to: bits.count, by: 8).map { start in
+            bits[start..<min(start + 8, bits.count)].enumerated().reduce(UInt8(0)) { byte, bit in
+                bit.element ? byte | 1 << UInt8(bit.offset) : byte
+            }
+        }
+        let paddingImageIONeedsToOpenLargeSizes = Data(count: 500)
+        return webPChunk("VP8L", signature + Data(stream) + paddingImageIONeedsToOpenLargeSizes)
+    }
+
+    private static func littleEndian(_ value: Int, byteCount: Int) -> Data {
+        Data((0..<byteCount).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) })
     }
 }
 

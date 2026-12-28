@@ -74,19 +74,29 @@ struct MindboxNotificationContentTests {
         #expect(shownColors == Array(repeating: [.red, .blue], count: plays).flatMap { $0 })
     }
 
-    @Test("A GIF of 1920x1080 pixels animates, one row more keeps it on its first frame to spare extension memory")
-    func gifAnimatesOnlyUpToPixelLimit() async throws {
+    @Test("An animated WebP plays as many times as the file asks for and then stays on the last frame", arguments: [1, 2])
+    func webPFollowsLoopCountOfFile(plays: Int) async throws {
+        let endlessPush = Self()
+
+        try receive(NotificationTestFixtures.makeAnimatedWebPAttachment(colors: [.red, .blue], loopCount: plays))
+        try endlessPush.receive(NotificationTestFixtures.makeAnimatedWebPAttachment(colors: [.red, .blue], loopCount: 0))
+
+        let shownColors = try await colorsShown(whileLooping: endlessPush)
+        #expect(shownColors == Array(repeating: [.red, .blue], count: plays).flatMap { $0 })
+    }
+
+    @Test(
+        "An animation of 1920x1080 pixels plays, one row more keeps it on its first frame to spare extension memory",
+        arguments: [
+            { try NotificationTestFixtures.makeGIFAttachment(colors: [.red, .blue], loopCount: 0, size: $0) },
+            { try NotificationTestFixtures.makeAnimatedWebPAttachment(colors: [.red, .blue], loopCount: 0, size: $0) }
+        ] as [@Sendable (CGSize) throws -> UNNotificationAttachment]
+    )
+    func animatesOnlyUpToPixelLimit(makeAttachment: @Sendable (CGSize) throws -> UNNotificationAttachment) async throws {
         let pushAtLimit = Self()
 
-        try receive(NotificationTestFixtures.makeGIFAttachment(
-            colors: [.red, .blue],
-            size: CGSize(width: 1920, height: 1081)
-        ))
-        try pushAtLimit.receive(NotificationTestFixtures.makeGIFAttachment(
-            colors: [.red, .blue],
-            loopCount: 0,
-            size: CGSize(width: 1920, height: 1080)
-        ))
+        try receive(makeAttachment(CGSize(width: 1920, height: 1081)))
+        try pushAtLimit.receive(makeAttachment(CGSize(width: 1920, height: 1080)))
 
         try #require(await waitUntil { pushAtLimit.shownColor == .blue })
         try #require(await waitUntil { pushAtLimit.shownColor == .red })
@@ -119,6 +129,27 @@ struct MindboxNotificationContentTests {
 
         receive(tooLargeGIF, context: context)
         pushAtLimit.receive(gifAtLimit)
+
+        #expect(imageViews(in: viewController).isEmpty)
+        #expect(context.notificationActions.count == 2)
+        #expect(pushAtLimit.imageViews(in: pushAtLimit.viewController).first?.image != nil)
+    }
+
+    @Test(
+        "A WebP above 3600x3600 pixels, an animated one above 2400x2400, is left out: the push keeps its buttons and no blank area",
+        arguments: [(isAnimated: false, side: 3600), (isAnimated: true, side: 2400)]
+    )
+    func webPTooLargeForExtensionMemoryIsLeftOut(isAnimated: Bool, side: Int) throws {
+        let pushAtLimit = Self()
+        let context = MockExtensionContext()
+        let makeAttachment = { (size: CGSize) in
+            isAnimated
+                ? try NotificationTestFixtures.makeAnimatedWebPAttachment(colors: [.red, .blue], size: size)
+                : try NotificationTestFixtures.makeStillWebPAttachment(size: size)
+        }
+
+        try receive(makeAttachment(CGSize(width: side, height: side + 1)), context: context)
+        try pushAtLimit.receive(makeAttachment(CGSize(width: side, height: side)))
 
         #expect(imageViews(in: viewController).isEmpty)
         #expect(context.notificationActions.count == 2)
