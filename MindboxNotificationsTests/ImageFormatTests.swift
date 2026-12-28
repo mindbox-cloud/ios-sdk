@@ -44,13 +44,14 @@ struct ImageFormatTests {
         #expect(ImageFormat(Data([0x89, 0xFF, 0x47, 0x00])) == .png)
     }
 
-    @Test("extension equals the raw value", arguments: [
+    @Test("A WebP gets the extension of a format iOS accepts in a push, because iOS refuses its own", arguments: [
         ImageFormat.png: "png",
         .jpg: "jpg",
-        .gif: "gif"
+        .gif: "gif",
+        .stillWebP: "png",
+        .animatedWebP: "gif"
     ])
-    func extensionMatchesRawValue(format: ImageFormat, expected: String) {
+    func extensionIsAcceptedByNotifications(format: ImageFormat, expected: String) {
         #expect(format.extension == expected)
-        #expect(format.rawValue == expected)
     }
 }
