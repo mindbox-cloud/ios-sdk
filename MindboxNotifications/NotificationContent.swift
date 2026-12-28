@@ -27,6 +27,12 @@ extension MindboxNotificationService: MindboxNotificationContentProtocol {
 
     /// Call this method in `didReceive(_ notification: UNNotification)` of `NotificationViewController`
     public func didReceive(notification: UNNotification, viewController: UIViewController, extensionContext: NSExtensionContext?) {
+        let requestIdentifier = notification.request.identifier
+        let isAnotherPushOfThread = self.viewController === viewController && openRequestIdentifier != requestIdentifier
+        if isAnotherPushOfThread {
+            return
+        }
+        openRequestIdentifier = requestIdentifier
         context = extensionContext
         self.viewController = viewController
 
@@ -39,6 +45,7 @@ extension MindboxNotificationService: MindboxNotificationContentProtocol {
 private extension MindboxNotificationService {
 
     func createContent(for notification: UNNotification, extensionContext: NSExtensionContext?) {
+        pushImageView?.removeFromSuperview()
         let request = notification.request
         guard let payload = parse(request: request) else {
             return
@@ -86,6 +93,7 @@ private extension MindboxNotificationService {
         imageView.contentMode = .scaleAspectFit
         imageView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(imageView)
+        pushImageView = imageView
 
         let imageHeight = image?.size.height ?? 0
         let imageWidth = image?.size.width ?? 0

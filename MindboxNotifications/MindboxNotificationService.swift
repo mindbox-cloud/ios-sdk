@@ -22,6 +22,8 @@ public class MindboxNotificationService: NSObject {
 
     var context: NSExtensionContext?
     weak var viewController: UIViewController?
+    weak var pushImageView: UIImageView?
+    var openRequestIdentifier: String?
 
     var pushValidator: PushValidator?
     lazy var deliveryConfirmer = PushDeliveryConfirmer()
