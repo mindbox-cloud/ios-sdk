@@ -88,15 +88,15 @@ struct MindboxNotificationContentTests {
     @Test(
         "An animation of 1920x1080 pixels plays, one row more keeps it on its first frame to spare extension memory",
         arguments: [
-            { try NotificationTestFixtures.makeGIFAttachment(colors: [.red, .blue], loopCount: 0, size: $0) },
-            { try NotificationTestFixtures.makeAnimatedWebPAttachment(colors: [.red, .blue], loopCount: 0, size: $0) }
-        ] as [@Sendable (CGSize) throws -> UNNotificationAttachment]
+            { try NotificationTestFixtures.makeGIFAttachment(colors: [.red, .blue], loopCount: $0, size: $1) },
+            { try NotificationTestFixtures.makeAnimatedWebPAttachment(colors: [.red, .blue], loopCount: $0, size: $1) }
+        ] as [@Sendable (Int, CGSize) throws -> UNNotificationAttachment]
     )
-    func animatesOnlyUpToPixelLimit(makeAttachment: @Sendable (CGSize) throws -> UNNotificationAttachment) async throws {
+    func animatesOnlyUpToPixelLimit(makeAttachment: @Sendable (Int, CGSize) throws -> UNNotificationAttachment) async throws {
         let pushAtLimit = Self()
 
-        try receive(makeAttachment(CGSize(width: 1920, height: 1081)))
-        try pushAtLimit.receive(makeAttachment(CGSize(width: 1920, height: 1080)))
+        try receive(makeAttachment(1, CGSize(width: 1920, height: 1081)))
+        try pushAtLimit.receive(makeAttachment(0, CGSize(width: 1920, height: 1080)))
 
         try #require(await waitUntil { pushAtLimit.shownColor == .blue })
         try #require(await waitUntil { pushAtLimit.shownColor == .red })
