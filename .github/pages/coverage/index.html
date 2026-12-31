@@ -99,9 +99,11 @@ function drawSummary(version) {
 }
 
 const merge = point => {
-  const deploy = deploys.get(point.sha);
-  const others = !deploy?.others ? '' : deploy.others.length > 3 ? ` and ${deploy.others.length} more` : `, ${deploy.others.map(pull => `#${pull}`).join(', ')}`;
-  return deploy?.pr ? link(pullLink(deploy.pr), `#${deploy.pr} ${deploy.title}${others}`) : link(`${REPOSITORY}/commit/${point.sha}`, deploy?.title || point.sha);
+  const deploy = deploys.get(point.sha), previous = points[points.findIndex(({ sha }) => sha === point.sha) - 1];
+  if (!deploy?.pr) return link(`${REPOSITORY}/commit/${point.sha}`, deploy?.title || point.sha);
+  if (!deploy.others) return link(pullLink(deploy.pr), `#${deploy.pr} ${deploy.title}`);
+  const others = deploy.others.length > 3 ? ` and ${deploy.others.length} more` : `, ${deploy.others.map(pull => `#${pull}`).join(', ')}`;
+  return link(previous ? `${REPOSITORY}/compare/${previous.sha}...${point.sha}` : pullLink(deploy.pr), `#${deploy.pr} ${deploy.title}${others}`);
 };
 
 function drawTrend() {

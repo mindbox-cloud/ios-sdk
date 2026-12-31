@@ -38,7 +38,7 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 .changes .ticket { color: var(--muted); font-size: 13px; padding-top: 1px; }
 .changes .title { display: flex; gap: 12px; justify-content: space-between; }
 .changes .title a { flex: none; font-size: 13px; }
-@media (max-width: 820px) { .versions { grid-template-columns: 1fr; } .menu { position: static; display: flex; flex-wrap: wrap; max-height: 40vh; } .menu h3 { width: 100%; } .menu a span { display: none; } #durations, #growth, #steps { overflow-x: auto; } #durations svg, #growth svg, #steps svg { min-width: 680px; } .two { grid-template-columns: 1fr; } .changes > li { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { .versions { grid-template-columns: minmax(0, 1fr); } .menu { position: static; display: flex; flex-wrap: wrap; max-height: 40vh; } .menu h3 { width: 100%; } .menu a span { display: none; } #durations, #growth, #steps { overflow-x: auto; } #durations svg, #growth svg, #steps svg, .wide { min-width: 680px; } .two { grid-template-columns: 1fr; } .changes > li { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -472,10 +472,10 @@ function drawMission(box, mission) {
 }
 
 function failedJobs(release) {
-  const branches = [release.version, ...release.candidates.map(({ tag }) => tag)]
-    .map(version => history.filter(job => job.branch === `release/${version}` || job.release === version));
-  if (branches.some(jobs => !jobs.length)) return null;
-  return branches.flat().filter(job => !passed(job) && job.result !== 'cancelled').sort((a, b) => time(b.started) - time(a.started));
+  const versions = [release.version, ...release.candidates.map(({ tag }) => tag)];
+  if (versions.some(version => !history.some(job => job.branch === `release/${version}`))) return null;
+  const ofRelease = job => versions.some(version => job.branch === `release/${version}` || job.release === version);
+  return history.filter(job => ofRelease(job) && !passed(job) && job.result !== 'cancelled').sort((a, b) => time(b.started) - time(a.started));
 }
 
 function publishing(release) {
