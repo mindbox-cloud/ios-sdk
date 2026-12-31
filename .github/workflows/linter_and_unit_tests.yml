@@ -36,7 +36,10 @@ jobs:
       PULL_REQUEST: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Check out with the base commit
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 2
     - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: latest-stable
@@ -101,6 +104,17 @@ jobs:
       env:
         ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: echo "⬇️ [Download Mindbox.xcresult]($ART_URL) — open in Xcode for coverage & full logs" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Publish the coverage of the changed lines to the Artifacts tab
+      if: ${{ !cancelled() && env.CAN_PUBLISH_TO_PULL_REQUEST == 'true' }}
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_COMMIT: HEAD^1
+      run: |
+        python3 .github/scripts/changed_lines_coverage.py test_output/Mindbox.xcresult "$BASE_COMMIT" > "$RUNNER_TEMP/coverage.md"
+        cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+        .github/scripts/publish_pr_artifact.sh changed-lines-coverage "$RUNNER_TEMP/coverage.md"
 
     - name: Generate coverage site
       if: ${{ github.ref == 'refs/heads/develop' }}
