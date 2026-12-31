@@ -59,6 +59,16 @@ jobs:
           echo "$YEETD_SHA256  yeetd-normal.pkg" | shasum -a 256 -c -
           sudo installer -pkg yeetd-normal.pkg -target /
           yeetd &
+    - name: Install simslim
+      env:
+        SIMSLIM_VERSION: v0.19.2
+        SIMSLIM_SHA256: a9cc1429d03f6a26094ae8112bb4fc4b94c39e87ee6512729048f9ea95e11e06
+      run: |
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/simslim.tar.gz" "https://github.com/MobAI-App/simslim/releases/download/$SIMSLIM_VERSION/simslim-$SIMSLIM_VERSION-macos-arm64.tar.gz"
+        echo "$SIMSLIM_SHA256  $RUNNER_TEMP/simslim.tar.gz" | shasum -a 256 -c -
+        mkdir "$RUNNER_TEMP/simslim"
+        tar -xzf "$RUNNER_TEMP/simslim.tar.gz" -C "$RUNNER_TEMP/simslim" simslim
+        echo "$RUNNER_TEMP/simslim" >> "$GITHUB_PATH"
     - name: Build unit tests
       run: bundle exec fastlane buildUnitTestsLane
     - name: Boot the simulator

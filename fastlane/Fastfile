@@ -37,7 +37,9 @@ end
 
 desc "Boot the simulator for the unit tests"
 lane :bootSimulatorLane do
-  sh("xcrun", "simctl", "bootstatus", unit_test_simulator, "-b")
+  simulator = unit_test_simulator
+  sh("simslim", "on", simulator, "--no-boot") if is_ci
+  sh("xcrun", "simctl", "bootstatus", simulator, "-b")
 end
 
 desc "Run the unit tests that are already built"
