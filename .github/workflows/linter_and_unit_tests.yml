@@ -59,8 +59,12 @@ jobs:
           echo "$YEETD_SHA256  yeetd-normal.pkg" | shasum -a 256 -c -
           sudo installer -pkg yeetd-normal.pkg -target /
           yeetd &
+    - name: Build unit tests
+      run: bundle exec fastlane buildUnitTestsLane
+    - name: Boot the simulator
+      run: bundle exec fastlane bootSimulatorLane
     - name: Run unit tests
-      run: bundle exec fastlane unitTestLane
+      run: bundle exec fastlane runUnitTestsLane
 
     - name: Publish unit-test summary
       id: unit-tests-report
@@ -92,7 +96,7 @@ jobs:
         path: test_output/*.xcresult
 
     - name: Link xcresult in summary
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.xcresult.outputs.artifact-url }}
       env:
         ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: echo "⬇️ [Download Mindbox.xcresult]($ART_URL) — open in Xcode for coverage & full logs" >> "$GITHUB_STEP_SUMMARY"
