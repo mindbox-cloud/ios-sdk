@@ -108,9 +108,9 @@ def failed_tests(lines):
     if "Failing tests:" in texts:
         found = []
         for text in texts[texts.index("Failing tests:") + 1:]:
-            if not (match := re.match(r"-\[(.+)\]$", text)):
+            if not (match := re.match(r"-\[(.+)\]$|(?:.+[./])?(\w+)\.(\w+\(.*\))$", text)):
                 break
-            found.append(match[1])
+            found.append(match[1] or f"{match[2]} {match[3]}")
         return found
     return []
 
@@ -166,7 +166,7 @@ def matching_lines(pattern, commit, folders):
 def test_places(commit, tests):
     places = {}
     for test in tests:
-        suite, function = (re.fullmatch(r"(?:(\w+) )?(\w+)\(.*\)", test) or re.fullmatch(r"(\w+) (test\w+)", test) or re.match(r"()()", test)).groups()
+        suite, function = re.fullmatch(r"(?:(\w+) )?(\w+)\(.*\)|.*", test).groups()
         found = git("grep", "-nF", "-e", f'"{test}"', "-e", f"func {function or test}(", commit, "--", *TEST_SOURCES).stdout.splitlines()
         found = [place.split(":")[1:3] for place in found]
         in_suite = [place for place in found if suite and suite in place[0]]
