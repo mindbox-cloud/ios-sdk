@@ -2,6 +2,7 @@
 import csv
 import html
 import json
+import math
 import os
 import subprocess
 import sys
@@ -15,10 +16,17 @@ def pct(value):
 
 
 def bar(value):
-    width = round(value * 100, 1)
-    color = "#2da44e" if value >= 0.7 else "#d4a72c" if value >= 0.4 else "#cf222e"
-    return (f'<div class="track"><div style="background:{color};width:{width}%;'
-            f'height:10px;border-radius:3px"></div></div>')
+    color = "green" if value >= 0.7 else "orange" if value >= 0.4 else "bad"
+    return f'<div class="track"><div style="background:var(--{color});width:{value * 100:.1f}%"></div></div>'
+
+
+def tile(name, value, lines):
+    return (f'<div class="card"><div class="small">{html.escape(name)}</div><div class="value">{pct(value)}</div>'
+            f'{bar(value)}<div class="small">{lines} lines</div></div>')
+
+
+def day(point):
+    return datetime.fromisoformat(point["ts"]).strftime("%-d %b %Y")
 
 
 def load_history(path):
@@ -43,18 +51,20 @@ def repo_relative(path, repo):
 
 
 def trend_svg(history):
-    points = [p["coverage"] for p in history][-90:]
-    if len(points) < 2:
+    history = history[-90:]
+    if len(history) < 2:
         return "<p>Trend appears after the second deploy.</p>"
-    lo, hi = min(points), max(points)
-    pad = max((hi - lo) * 0.15, 0.5)
-    lo, hi = lo - pad, hi + pad
-    w, h = 640, 120
-    step = w / (len(points) - 1)
-    coords = " ".join(f"{i * step:.1f},{h - (v - lo) / (hi - lo) * h:.1f}" for i, v in enumerate(points))
-    return (f'<svg width="{w}" height="{h}" class="chart">'
-            f'<polyline fill="none" stroke="#2da44e" stroke-width="2" points="{coords}"/></svg>'
-            f'<p class="muted">last {len(points)} deploys, {points[0]:.1f}% &rarr; {points[-1]:.1f}%</p>')
+    points = [p["coverage"] for p in history]
+    low, high = math.floor(min(points) / 10) * 10, math.ceil(max(points) / 10) * 10
+    left, top, width, height = 44, 8, 946, 150
+    y = lambda value: top + (high - value) / max(high - low, 1) * height
+    grid = "".join(f'<line x1="{left}" x2="{left + width}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--grid)"/>'
+                   f'<text x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{v}%</text>' for v in range(low, high + 1, 10))
+    line = " ".join(f"{left + i * width / (len(points) - 1):.1f},{y(v):.1f}" for i, v in enumerate(points))
+    return (f'<svg viewBox="0 0 {left + width + 10} {top + height + 28}">{grid}'
+            f'<polyline fill="none" stroke="var(--blue)" stroke-width="2" points="{line}"/>'
+            f'<text x="{left}" y="{top + height + 22}">{day(history[0])}</text>'
+            f'<text x="{left + width}" y="{top + height + 22}" text-anchor="end">{day(history[-1])}</text></svg>')
 
 
 def most_uncovered_first(file):
@@ -107,9 +117,8 @@ def main():
         })
     history = history[-HISTORY_LIMIT:]
 
-    target_rows = "".join(
-        f"<tr><td>{html.escape(t['name'])}</td><td>{pct(t['lineCoverage'])}</td>"
-        f"<td>{bar(t['lineCoverage'])}</td><td>{t['coveredLines']}/{t['executableLines']}</td></tr>"
+    tiles = tile("All code", overall, f"{covered:,} of {executable:,}") + "".join(
+        tile(t["name"].removesuffix(".framework"), t["lineCoverage"], f"{t['coveredLines']:,} of {t['executableLines']:,}")
         for t in targets)
 
     file_sections = []
@@ -122,67 +131,49 @@ def main():
                     if rel else name)
             rows.append(
                 f'<tr data-file="{name.lower()}"><td title="{html.escape(f.get("path", ""))}">{cell}</td>'
-                f"<td><b>{f['executableLines'] - f['coveredLines']}</b></td>"
-                f"<td>{pct(f['lineCoverage'])}</td><td>{bar(f['lineCoverage'])}</td>"
-                f"<td>{f['coveredLines']}/{f['executableLines']}</td></tr>")
+                f"<td class=\"number\"><b>{f['executableLines'] - f['coveredLines']}</b></td>"
+                f"<td class=\"number\">{pct(f['lineCoverage'])}</td><td>{bar(f['lineCoverage'])}</td>"
+                f"<td class=\"number\">{f['coveredLines']}/{f['executableLines']}</td></tr>")
         file_sections.append(
-            f"<details><summary><b>{html.escape(t['name'])}</b> — {pct(t['lineCoverage'])}, "
-            f"{len(t.get('files', []))} files (most uncovered lines first)</summary>"
-            f"<table><tr><th>File</th><th>Uncovered</th><th>Coverage</th><th></th><th>Lines</th></tr>{''.join(rows)}</table></details>")
+            f"<details class=\"group\"><summary><b>{html.escape(t['name'].removesuffix('.framework'))}</b>, {pct(t['lineCoverage'])}, "
+            f"{len(t.get('files', []))} files</summary><div class=\"scroll\"><table><thead><tr><th>File</th><th class=\"number\">Uncovered</th>"
+            f"<th class=\"number\">Coverage</th><th></th><th class=\"number\">Lines</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div></details>")
 
     history_rows = "".join(
         f"<tr><td><span class=\"ts\" data-ts=\"{html.escape(p.get('ts', ''))}\">{html.escape(p['date'])}</span></td>"
         f"<td><a href=\"https://github.com/{repo}/commit/{html.escape(p['sha'])}\">{html.escape(p['sha'])}</a></td>"
-        f"<td>{p['coverage']:.2f}%</td></tr>"
+        f"<td class=\"number\">{p['coverage']:.2f}%</td></tr>"
         for p in reversed(history[-30:]))
 
-    page = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Mindbox iOS SDK — Code Coverage</title>
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-:root {{ --bg: #ffffff; --fg: #1f2328; --muted: #666; --line: #eee; --track: #eee; --chart-bg: #fafafa }}
-@media (prefers-color-scheme: dark) {{
-  :root {{ --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --line: #30363d; --track: #21262d; --chart-bg: #161b22 }}
-}}
-body {{ font: 14px -apple-system, sans-serif; margin: 2em auto; max-width: 880px; color: var(--fg); background: var(--bg) }}
-a {{ color: #4493f8 }}
-table {{ border-collapse: collapse; margin: 0.7em 0 }}
-td, th {{ padding: 4px 12px; border-bottom: 1px solid var(--line); text-align: left }}
-details {{ margin: 0.6em 0 }}
-summary {{ cursor: pointer }}
-input {{ font: inherit; padding: 5px 9px; width: 260px; border: 1px solid var(--line); border-radius: 6px;
-         background: var(--bg); color: var(--fg) }}
-button {{ font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
-          background: var(--bg); color: var(--fg); cursor: pointer }}
-.big {{ font-size: 42px; font-weight: 700 }}
-.muted {{ color: var(--muted) }}
-.track {{ background: var(--track); border-radius: 3px; width: 120px; display: inline-block }}
-.chart {{ background: var(--chart-bg); border: 1px solid var(--line) }}
-</style></head><body>
-<h1>Mindbox iOS SDK — Code Coverage</h1>
-<p class="big">{pct(overall)}</p>
-<p class="muted">{branch} @ <a href="https://github.com/{repo}/commit/{sha}">{sha}</a> &middot; <span class="ts" data-ts="{iso}">{date}</span> &middot; test bundles excluded</p>
-<p class="muted">Export: <a href="coverage.csv" download="coverage-{sha}.csv">per-file CSV</a> &middot; <a href="history.json" download="history-{sha}.json">trend JSON</a></p>
-<h2>Targets</h2>
-<table><tr><th>Target</th><th>Coverage</th><th></th><th>Lines</th></tr>{target_rows}</table>
-<h2>Trend</h2>
-{trend_svg(history)}
-<h2>Files</h2>
-<p>
-<input id="q" type="search" placeholder="Filter files&hellip;" oninput="filterFiles(this.value)">
-<button onclick="setAll(true)">Expand all</button>
-<button onclick="setAll(false)">Collapse all</button>
-</p>
-{''.join(file_sections)}
-<h2>Recent deploys</h2>
-<table><tr><th>Date</th><th>Commit</th><th>Total</th></tr>{history_rows}</table>
+<title>Test coverage · Mindbox iOS SDK</title>
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<main>
+<script src="../site.js"></script>
+<div class="head">
+<div><h1>Test coverage</h1><p>{branch} at <a href="https://github.com/{repo}/commit/{sha}">{sha}</a>, <span class="ts" data-ts="{iso}">{date}</span>. The tests themselves are not counted.</p></div>
+<p class="export">Export: <a href="coverage.csv" download="coverage-{sha}.csv">files CSV</a> · <a href="history.json" download="history-{sha}.json">trend JSON</a></p>
+</div>
+<div class="tiles{'' if (len(targets) + 1) % 4 else ' four'}">{tiles}</div>
+<div class="card"><h2>Trend</h2><p>Coverage after each of the last {min(len(history), 90)} deploys.</p>{trend_svg(history)}</div>
+<div class="card"><h2>Files</h2><p>The most uncovered lines first.</p>
+<div class="tools"><input id="q" type="search" placeholder="Filter files&hellip;" oninput="filterFiles(this.value)"><button onclick="setAll(true)">Expand all</button><button onclick="setAll(false)">Collapse all</button></div>
+{''.join(file_sections)}</div>
+<div class="card"><h2>Recent deploys</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Commit</th><th class="number">Coverage</th></tr></thead><tbody>{history_rows}</tbody></table></div></div>
+</main>
 <script>
 function setAll(open) {{
   document.querySelectorAll('details').forEach(d => d.open = open);
 }}
 document.querySelectorAll('.ts[data-ts]').forEach(el => {{
   const d = new Date(el.dataset.ts);
-  if (!isNaN(d)) {{ el.title = el.textContent + ' (UTC)'; el.textContent = d.toLocaleString(); }}
+  if (!isNaN(d)) {{ el.title = el.textContent + ' (UTC)'; el.textContent = d.toLocaleString('en-GB', {{ dateStyle: 'medium', timeStyle: 'short' }}); }}
 }});
 function filterFiles(query) {{
   const q = query.trim().toLowerCase();
