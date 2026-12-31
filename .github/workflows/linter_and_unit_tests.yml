@@ -51,9 +51,6 @@ jobs:
     - name: Run unit tests
       run: bundle exec fastlane unitTestLane
 
-    # trainer builds report.junit from the xcresult, so Swift Testing results
-    # survive regardless of the console formatter. Only failures are listed
-    # (include_passed: false), so the PR comment stays compact even on green runs.
     - name: Publish unit-test summary
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
       if: ${{ !cancelled() }}
@@ -84,16 +81,12 @@ jobs:
         name: unit-tests-xcresult
         path: test_output/*.xcresult
 
-    # Surface the artifact link in the job summary - GitHub otherwise only lists
-    # artifacts at the very bottom of the run page, easy to miss on failed runs.
     - name: Link xcresult in summary
       if: ${{ !cancelled() }}
       env:
         ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: echo "⬇️ [Download Mindbox.xcresult]($ART_URL) — open in Xcode for coverage & full logs" >> "$GITHUB_STEP_SUMMARY"
 
-    # Coverage site for GitHub Pages. The previously published history.json is
-    # carried forward so the trend survives full-site redeploys.
     - name: Generate coverage site
       if: ${{ github.ref == 'refs/heads/develop' }}
       run: |
@@ -236,8 +229,8 @@ jobs:
       continue-on-error: true
       uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-    # GitHub may not list a just uploaded artifact yet: https://github.com/actions/deploy-pages/issues/451
-    - name: Wait before the second attempt
+    # Workaround for https://github.com/actions/deploy-pages/issues/451
+    - name: Wait until GitHub lists the new artifact
       if: ${{ steps.deploy.outcome == 'failure' }}
       run: sleep 30
 
