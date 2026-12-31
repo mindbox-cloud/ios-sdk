@@ -35,6 +35,7 @@ jobs:
       env:
         BASELINE: ${{ inputs.baseline }}
         REPORT: ${{ runner.temp }}/public-api.md
+        CHANGES: ${{ runner.temp }}/public-api.diff
       run: .github/scripts/check_api_breakage.sh "$BASELINE"
     - name: Show the result in the pull request
       if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -43,4 +44,5 @@ jobs:
         PULL_REQUEST: ${{ github.event.pull_request.number }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         REPORT: ${{ runner.temp }}/public-api.md
+        CHANGES: ${{ runner.temp }}/public-api.diff
       run: .github/scripts/comment_api_breakage.sh
