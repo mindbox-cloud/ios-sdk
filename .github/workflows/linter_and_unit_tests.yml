@@ -52,13 +52,6 @@ jobs:
       with:
         ruby-version: "3.4"
         bundler-cache: true
-    - name: Install yeetd
-      run: |
-          YEETD_SHA256="adb04eb720581a32d94daef3ea61108c74494083a79f00836556a36214f354be"
-          wget -q https://github.com/biscuitehh/yeetd/releases/download/1.0/yeetd-normal.pkg
-          echo "$YEETD_SHA256  yeetd-normal.pkg" | shasum -a 256 -c -
-          sudo installer -pkg yeetd-normal.pkg -target /
-          yeetd &
     - name: Install simslim
       env:
         SIMSLIM_VERSION: v0.19.2
