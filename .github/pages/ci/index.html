@@ -7,7 +7,6 @@
 <link rel="stylesheet" href="../site.css">
 <style>
 .legend .dot { background: var(--blue); border-radius: 50%; }
-.cross { color: var(--bad); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .two > * { min-width: 0; }
 code { font-size: 13px; overflow-wrap: anywhere; }
@@ -34,10 +33,6 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 .changes .ticket { color: var(--muted); font-size: 13px; padding-top: 1px; }
 .changes .title { display: flex; gap: 12px; justify-content: space-between; }
 .changes .title a { flex: none; font-size: 13px; }
-#tip { position: fixed; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--grid); border-radius: 8px; box-shadow: 0 4px 20px #0004; padding: 8px 12px; font-size: 13px; display: none; z-index: 9; max-width: 340px; white-space: pre-line; }
-.hit { cursor: pointer; }
-.hit:hover, .hit:focus { opacity: .75; outline: none; }
-[hidden] { display: none !important; }
 @media (max-width: 820px) { .versions { grid-template-columns: 1fr; } .menu { position: static; display: flex; flex-wrap: wrap; max-height: 40vh; } .menu h3 { width: 100%; } .menu a span { display: none; } #durations, #growth, #steps { overflow-x: auto; } #durations svg, #growth svg, #steps svg { min-width: 680px; } .two { grid-template-columns: 1fr; } .changes > li { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -46,7 +41,7 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 <script src="../site.js"></script>
 <div class="head">
 <div><h1>CI and releases</h1><p id="updated">Loading…</p></div>
-<p class="export">Export: <a href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">jobs JSON</a> · <a href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/releases.json">releases JSON</a></p>
+<p class="export">Export: <a id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">jobs JSON</a> · <a id="releases-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/releases.json">releases JSON</a></p>
 </div>
 <nav class="tabs" id="tabs"></nav>
 <div class="filters" id="filters"><span class="choice" id="period"></span><span class="choice" id="where"></span></div>
@@ -55,7 +50,7 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 <div id="job-head"><a class="back" href="#jobs">← All jobs</a><div class="title-line"><h2 id="job-title"></h2><span class="small" id="job-workflow"></span></div></div>
 <div id="tiles"></div>
 <div class="card"><h2>How long it takes</h2><p id="durations-note"></p><div id="durations"></div>
-<div class="legend"><span><i class="dot"></i>Passed</span><span><b class="cross">✕</b> Failed</span></div></div>
+<div class="legend"><span><i class="dot"></i>Passed</span><span><b class="bad">✕</b> Failed</span></div></div>
 <div class="card" id="growth-card"><h2>Does the time grow with the code?</h2><p id="growth-note"></p><div id="growth"></div></div>
 <div class="card" id="steps-card"><h2>Which steps take the time</h2><p>The last 30 runs that passed, oldest on the left.</p><div id="steps"></div><div class="legend" id="step-names"></div></div>
 <div class="two" id="test-cards">
@@ -72,14 +67,12 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 </section>
 
 <section id="releases-page" class="versions" hidden><nav class="menu" id="menu"></nav><div id="version"></div></section>
+<p class="small">GitHub keeps runs for 7 days, this page keeps them for a year. Links of older runs open the pull request or the commit.</p>
 </main>
-<div id="tip"></div>
+<script src="../tools.js"></script>
 <script>
-const REPOSITORY = 'https://github.com/mindbox-cloud/ios-sdk';
-const DATA = 'https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/';
 const COVERAGE = 'https://mindbox-cloud.github.io/ios-sdk/coverage/';
 const TRACKER = 'https://tracker.yandex.ru/';
-const DAY = 864e5;
 const COMPARED_RUNS = 20;
 const ENOUGH_RUNS = 10;
 const SHOWN_RUNS = 30;
@@ -92,38 +85,20 @@ const MARKS = [['2026-12-31T21:38:16Z', '#915 build first, slim simulator']];
 const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
-const choice = { period: 'all', where: 'all' }, sorting = {};
+const [choice, choose] = choiceInAddress({ period: 'all', where: 'all' });
 let names, history = [], coverage = [], releases;
 
-const $ = id => document.getElementById(id);
-const add = (parent, name, attributes = {}, text) => {
-  const node = parent.namespaceURI.endsWith('svg') || name === 'svg'
-    ? document.createElementNS('http://www.w3.org/2000/svg', name) : document.createElement(name);
-  for (const key in attributes) node.setAttribute(key, attributes[key]);
-  if (text != null) node.textContent = text;
-  parent.append(node);
-  return node;
-};
-const time = value => Date.parse(value);
 const clock = seconds => seconds == null ? '–' : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
-const date = (value, format) => new Date(value).toLocaleDateString('en-GB', { ...format, timeZone: 'Europe/Moscow' }).replaceAll(' ', '\u00a0');
-const day = value => date(value, { day: 'numeric', month: 'short' });
-const fullDay = value => date(value, { day: 'numeric', month: 'short', year: 'numeric' });
-const number = value => value.toLocaleString('en-GB');
-const count = (value, one, many = `${one}s`) => `${number(value)} ${value === 1 ? one : many}`;
-const days = (from, to) => count(Math.round((time(to) - time(from)) / DAY), 'day');
 const median = values => {
   const sorted = [...values].sort((a, b) => a - b), size = sorted.length;
   return size ? (sorted[(size - 1) >> 1] + sorted[size >> 1]) / 2 : null;
 };
 const percentile90 = values => values.length ? [...values].sort((a, b) => a - b)[Math.ceil(values.length * .9) - 1] : null;
 const passed = job => job.result === 'success';
-const pullLink = pull => `${REPOSITORY}/pull/${pull}`;
 const jobLink = job => {
   if (time(job.started) > Date.now() - GITHUB_KEEPS_DAYS * DAY) return `${REPOSITORY}/actions/runs/${job.run}/job/${job.job}`;
   return job.pr ? pullLink(job.pr) : `${REPOSITORY}/commit/${job.sha}`;
 };
-const link = (href, text, sort) => ({ href, text: String(text), sort });
 const runLink = job => link(jobLink(job), day(job.started), time(job.started));
 const duration = seconds => ({ text: clock(seconds), sort: seconds ?? '' });
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
@@ -144,108 +119,33 @@ const workflowOf = key => key.split(' / ')[0];
 const nameOf = key => key === names.unitTests ? 'Unit tests' : key.split(' / ').at(-1);
 
 function describe(job) {
-  const lines = [`${clock(job.seconds)}  ${job.result}`, `${day(job.started)}, ${job.pr ? `#${job.pr} ` : ''}${job.title}`];
-  if (job.failed_step) lines.push(`Failed: ${job.failed_step}`);
-  for (const [name, seconds] of [...job.steps].sort((a, b) => b[1] - a[1]).slice(0, 4)) lines.push(`${clock(seconds)}  ${name}`);
-  if (job.queue > 30) lines.push(`${clock(job.queue)}  waited for a machine`);
-  if (job.to_compile) lines.push(`${clock(job.to_compile)}  until the first file compiles`);
-  if (job.to_test) lines.push(`${clock(job.to_test)}  until the first test ends`);
-  if (job.versions) lines.push(Object.entries(job.versions).map(([key, version]) => `${TOOLS[key]} ${version}`).join(', '));
-  return lines.join('\n');
+  const rows = [...job.steps].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, seconds]) => [clock(seconds), name]);
+  if (job.queue > 30) rows.push([clock(job.queue), 'waited for a machine']);
+  if (job.to_compile) rows.push([clock(job.to_compile), 'until the first file compiles']);
+  if (job.to_test) rows.push([clock(job.to_test), 'until the first test ends']);
+  return {
+    title: clock(job.seconds),
+    state: passed(job) ? null : 'bad',
+    note: `${day(job.started)}, ${job.pr ? `#${job.pr} ` : ''}${job.title}${job.failed_step ? `. Failed step: ${job.failed_step}` : ''}`,
+    rows,
+    foot: job.versions && Object.entries(job.versions).map(([key, version]) => `${TOOLS[key]} ${version}`).join(', '),
+  };
 }
 
-function showTip(event, text) {
-  const tip = $('tip');
-  tip.textContent = text;
-  tip.style.display = 'block';
-  const box = tip.getBoundingClientRect(), target = event.target.getBoundingClientRect();
-  const x = event.clientX || target.x, y = event.clientY || target.y;
-  tip.style.left = `${Math.max(8, Math.min(innerWidth - box.width - 8, x + 14))}px`;
-  tip.style.top = `${Math.max(8, y - box.height - 10)}px`;
-}
-
-function interactive(node, text, href) {
-  node.setAttribute('class', 'hit');
-  node.setAttribute('tabindex', 0);
-  node.setAttribute('aria-label', text);
-  for (const name of ['pointermove', 'focus']) node.addEventListener(name, event => showTip(event, text));
-  for (const name of ['pointerleave', 'blur']) node.addEventListener(name, () => { $('tip').style.display = 'none'; });
-  if (href) {
-    node.addEventListener('click', () => open(href));
-    node.addEventListener('keydown', event => { if (event.key === 'Enter') open(href); });
-  }
-}
-
-function fill(cell, value) {
-  if (Array.isArray(value)) value.forEach((item, index) => { if (index && !item?.code && !item?.log) add(cell, 'br'); fill(cell, item); });
-  else if (value?.href) add(cell, 'a', { href: value.href }, value.text);
-  else if (value?.code) add(cell, 'code', { title: value.code }, value.code);
-  else if (value?.log) {
-    const details = add(cell, 'details');
-    add(details, 'summary', { class: 'small' }, 'End of the log');
-    add(details, 'pre', {}, value.log);
-  } else if (value?.trend) drawTrend(cell, value.trend);
-  else if (value?.text != null) cell.append(value.text);
-  else cell.append(value ?? '');
-}
-
-const sortValue = value => Array.isArray(value) ? sortValue(value[0]) : value?.sort ?? value?.text ?? value?.code ?? value ?? '';
-
-function compare(a, b) {
-  const [first, second] = [sortValue(a), sortValue(b)];
-  if (first === '' || second === '') return (first === '') - (second === '');
-  return typeof first === 'number' && typeof second === 'number' ? first - second : String(first).localeCompare(String(second), 'en', { numeric: true });
-}
-
-function table(id, columns, rows, { empty = 'Nothing in this period.', targets, sort } = {}) {
-  const box = $(id), [sorted, descending] = sorting[id] || sort || [];
-  box.replaceChildren();
-  if (!rows.length) return add(box, 'p', { style: 'margin-top:10px' }, empty);
-  const root = add(box, 'table'), head = add(add(root, 'thead'), 'tr'), body = add(root, 'tbody');
-  const numeric = column => column.startsWith('#');
-  columns.forEach((column, index) => {
-    const isSorted = index === sorted, cell = add(head, 'th', { ...(numeric(column) && { class: 'number' }), ...(isSorted && { 'aria-sort': descending ? 'descending' : 'ascending' }) });
-    if (!column || rows.some(row => row[index]?.trend)) return cell.append(column);
-    add(cell, 'button', {}, `${column.replace('#', '')}${isSorted ? (descending ? ' ↓' : ' ↑') : ''}`).onclick = () => {
-      sorting[id] = [index, isSorted ? !descending : numeric(column) || rows.some(row => typeof row[index]?.sort === 'number')];
-      table(id, columns, rows, { empty, targets, sort });
-    };
-  });
-  const order = rows.map((row, position) => [row, targets?.[position]]);
-  if (sorted != null) order.sort(([a], [b]) => {
-    const isEmpty = [a, b].some(row => sortValue(row[sorted]) === '');
-    return compare(a[sorted], b[sorted]) * (descending && !isEmpty ? -1 : 1);
-  });
-  for (const [row, target] of order) {
-    const line = add(body, 'tr', target ? { class: 'row' } : {});
-    row.forEach((value, index) => fill(add(line, 'td', numeric(columns[index]) ? { class: 'number' } : {}), value));
-    if (target) line.addEventListener('click', event => { if (!event.target.closest('a')) location.hash = target; });
-  }
-}
-
-function drawTiles(box, tiles) {
-  box.replaceChildren();
-  box.className = tiles.length % 3 ? 'tiles four' : 'tiles';
-  for (const [name, value, note, href] of tiles) {
-    const tile = add(box, 'div', { class: 'card' }), title = add(tile, 'div', { class: 'small' }, href ? null : name);
-    if (href) add(title, 'a', { href }, name);
-    add(tile, 'div', { class: 'value' }, value);
-    add(tile, 'div', { class: 'small' }, note);
-  }
-}
-
-function jobTiles(runs, isUnitTests) {
-  const last = runs.slice(-COMPARED_RUNS), before = runs.slice(-2 * COMPARED_RUNS, -COMPARED_RUNS);
+function jobTiles(runs, runsBefore, isUnitTests) {
+  const isAllTime = choice.period === 'all';
+  const last = isAllTime ? runs.slice(-COMPARED_RUNS) : runs, before = isAllTime ? runs.slice(-2 * COMPARED_RUNS, -COMPARED_RUNS) : runsBefore;
+  const earlier = isAllTime ? `${before.length} runs before` : `${choice.period} days before`;
   const seconds = jobs => jobs.filter(passed).map(job => job.seconds);
   const measures = [
-    [`Median of the last ${last.length} runs`, jobs => clock(median(seconds(jobs)))],
+    [isAllTime ? `Median of the last ${last.length} runs` : `Median of ${count(last.length, 'run')}`, jobs => clock(median(seconds(jobs)))],
     ['90% of runs are faster than', jobs => clock(percentile90(seconds(jobs)))],
-    ['Passed', jobs => `${Math.round(100 * jobs.filter(passed).length / jobs.length)}%`],
+    ['Passed', jobs => `${Math.floor(100 * jobs.filter(passed).length / jobs.length)}%`],
     ['Longest wait for a machine', jobs => clock(Math.max(...jobs.map(job => job.queue || 0)))],
   ];
   if (isUnitTests) measures.splice(2, 0, ['Took over 15 minutes', jobs => String(jobs.filter(job => job.seconds > LONG_RUN).length)]);
   const tiles = measures.map(([name, measure]) => [name, last.length ? measure(last) : '–',
-    before.length >= ENOUGH_RUNS ? `${measure(before)} in the ${before.length} runs before` : 'too few runs to compare']);
+    before.length >= ENOUGH_RUNS ? `${measure(before)} in the ${earlier}` : isAllTime ? '' : `in the last ${choice.period} days`]);
   const points = coverage.filter(point => point.coverage), now = points.at(-1);
   if (isUnitTests && now) {
     const monthAgo = points.findLast(point => time(point.ts) < time(now.ts) - 30 * DAY);
@@ -270,30 +170,21 @@ function toolChanges(runs) {
   return [...found.values()].sort((a, b) => a.at - b.at);
 }
 
-function drawDays(chart, first, last, x, y) {
-  let previousDay = '';
-  for (let tick = 0; tick <= 7; tick++) {
-    const at = first + (last - first) * tick / 7;
-    if (day(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === 7 ? 'end' : 'middle' }, day(at));
-    previousDay = day(at);
-  }
-}
-
 function gaps(moments) {
   return moments.slice(1).map((to, index) => [moments[index], to]).filter(([from, to]) => to - from > 25 * DAY);
 }
 
-function byWeek(jobs) {
-  return [...Map.groupBy(jobs, job => Math.floor((time(job.started) / DAY + 3) / 7))].map(([week, group]) => ({
-    week, jobs: group, at: group.reduce((sum, job) => sum + time(job.started), 0) / group.length,
+const spanDays = () => choice.period === 'all' ? 7 : 1;
+const spanName = () => choice.period === 'all' ? 'week' : 'day';
+
+function bySpan(jobs) {
+  const size = spanDays();
+  return [...Map.groupBy(jobs, job => Math.floor((time(job.started) / DAY + (size === 7 ? 3 : 0)) / size))].map(([number, group]) => ({
+    number, jobs: group, at: group.reduce((sum, job) => sum + time(job.started), 0) / group.length,
   }));
 }
 
-const weekPath = (weeks, x, y) => weeks.map((week, index) => `${index && week.week - weeks[index - 1].week < 4 ? 'L' : 'M'}${x(week.at)} ${y(week)}`).join('');
-
-function niceStep(longest, steps) {
-  return steps.find(size => longest / size <= 5) || steps.at(-1);
-}
+const spanPath = (spans, x, y) => spans.map((span, index) => `${index && span.number - spans[index - 1].number < 4 ? 'L' : 'M'}${x(span.at)} ${y(span)}`).join('');
 
 function drawDurations(runs, changes) {
   const box = $('durations');
@@ -316,20 +207,9 @@ function drawDurations(runs, changes) {
   for (const [from, to] of gaps(runs.map(job => time(job.started)))) {
     add(chart, 'text', { x: (x(from) + x(to)) / 2, y: height / 2, 'text-anchor': 'middle' }, 'no runs saved');
   }
-  let labelStart = width + 20;
-  for (const change of changes.reverse()) {
-    const at = x(change.at);
-    if (at < left || at > width) continue;
-    const text = change.texts[0] + (change.texts.length > 1 ? ` and ${change.texts.length - 1} more` : ''), start = at - text.length * 6.4 - 4;
-    const mark = add(chart, 'g');
-    add(mark, 'line', { x1: at, x2: at, y1: top - 14, y2: height - bottom, stroke: 'var(--muted)', 'stroke-dasharray': '3 3' });
-    add(mark, 'line', { x1: at, x2: at, y1: top - 20, y2: top, stroke: 'transparent', 'stroke-width': 14 });
-    if (at < labelStart - 8 && start >= left) {
-      add(mark, 'text', { x: at - 5, y: top - 8, 'text-anchor': 'end' }, text);
-      labelStart = start;
-    }
-    interactive(mark, `${day(change.at)}\n${change.texts.join('\n')}`);
-  }
+  drawMarks(chart, changes.map(({ at, texts }) => ({
+    at, label: texts[0] + (texts.length > 1 ? ` and ${texts.length - 1} more` : ''), about: { title: day(at), rows: texts.map(text => ['', text]) },
+  })), { x, left, right: width, top, bottom: height - bottom });
   for (const job of runs) {
     const cx = x(time(job.started)), cy = y(job.seconds);
     if (passed(job)) {
@@ -341,7 +221,7 @@ function drawDurations(runs, changes) {
       interactive(cross, describe(job), jobLink(job));
     }
   }
-  add(chart, 'path', { d: weekPath(byWeek(runs.filter(passed)), x, week => y(median(week.jobs.map(job => job.seconds)))), fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'pointer-events': 'none' });
+  add(chart, 'path', { d: spanPath(bySpan(runs.filter(passed)), x, span => y(median(span.jobs.map(job => job.seconds)))), fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'pointer-events': 'none' });
 }
 
 const GROWTH = [
@@ -361,14 +241,14 @@ function drawGrowth(runs) {
   const first = measured.slice(0, COMPARED_RUNS), last = measured.slice(-COMPARED_RUNS);
   const change = read => {
     const percent = Math.round(100 * (median(last.map(read)) / median(first.map(read)) - 1));
-    return `${percent < 0 ? '−' : '+'}${Math.abs(percent)}%`;
+    return `${percent < 0 ? '−' : percent ? '+' : ''}${Math.abs(percent)}%`;
   };
-  $('growth-note').textContent = `Medians of a week. The changes on the right compare the last ${COMPARED_RUNS} runs with the first ${COMPARED_RUNS} of the period.`;
-  const weeks = byWeek(measured), width = 1000, left = 48, right = 170, row = 96, top = 24, bottom = 26, height = GROWTH.length * row + bottom;
+  $('growth-note').textContent = `Medians of a ${spanName()}. The changes on the right compare the last ${COMPARED_RUNS} runs with the first ${COMPARED_RUNS} of the period.`;
+  const spans = bySpan(measured), width = 1000, left = 48, right = 170, row = 96, top = 24, bottom = 26, height = GROWTH.length * row + bottom;
   const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Time of a run, number of tests and lines of code by week' });
-  const start = weeks[0].at, end = weeks.at(-1).at, x = at => left + 8 + (at - start) / (end - start || 1) * (width - left - right - 8);
+  const start = spans[0].at, end = spans.at(-1).at, x = at => left + 8 + (at - start) / (end - start || 1) * (width - left - right - 8);
   GROWTH.forEach(([name, read, color, format, steps], index) => {
-    const value = week => median(week.jobs.map(read)), longest = Math.max(...weeks.map(value));
+    const value = span => median(span.jobs.map(read)), longest = Math.max(...spans.map(value));
     const step = steps.find(size => longest / size <= 3) || steps.at(-1), limit = Math.ceil(longest / step) * step, base = index * row + row - 6;
     const y = amount => base - amount / limit * (row - top - 6);
     for (let amount = 0; amount <= limit; amount += step) {
@@ -376,15 +256,15 @@ function drawGrowth(runs) {
       if (!amount || amount === limit) add(chart, 'text', { x: left - 8, y: y(amount) + 4, 'text-anchor': 'end' }, format === clock ? amount / 60 : format(amount));
     }
     add(chart, 'text', { x: left, y: index * row + 12, style: 'fill:var(--fg);font-weight:600' }, name);
-    add(chart, 'path', { d: weekPath(weeks, x, week => y(value(week))), fill: 'none', stroke: `var(${color})`, 'stroke-width': 2, 'stroke-linejoin': 'round' });
-    for (const week of weeks) add(chart, 'circle', { cx: x(week.at), cy: y(value(week)), r: 2.5, fill: `var(${color})` });
+    add(chart, 'path', { d: spanPath(spans, x, span => y(value(span))), fill: 'none', stroke: `var(${color})`, 'stroke-width': 2, 'stroke-linejoin': 'round' });
+    for (const span of spans) add(chart, 'circle', { cx: x(span.at), cy: y(value(span)), r: 2.5, fill: `var(${color})` });
     add(chart, 'text', { x: width - right + 16, y: base - 34, style: 'fill:var(--fg);font-size:20px;font-weight:600' }, change(read));
     add(chart, 'text', { x: width - right + 16, y: base - 14 }, `${format(Math.round(median(first.map(read))))} → ${format(Math.round(median(last.map(read))))}`);
   });
-  weeks.forEach((week, index) => {
-    const from = index ? (x(weeks[index - 1].at) + x(week.at)) / 2 : left, to = index < weeks.length - 1 ? (x(week.at) + x(weeks[index + 1].at)) / 2 : width - right;
-    const lines = GROWTH.map(([name, read, , format]) => `${name}: ${format(Math.round(median(week.jobs.map(read))))}`);
-    interactive(add(chart, 'rect', { x: from, y: 0, width: to - from, height: height - bottom, fill: 'transparent' }), [`Week of ${day(week.at)}, ${count(week.jobs.length, 'run')}`, ...lines].join('\n'));
+  spans.forEach((span, index) => {
+    const from = index ? (x(spans[index - 1].at) + x(span.at)) / 2 : left, to = index < spans.length - 1 ? (x(span.at) + x(spans[index + 1].at)) / 2 : width - right;
+    const rows = GROWTH.map(([name, read, , format]) => [format(Math.round(median(span.jobs.map(read)))), name]);
+    interactive(add(chart, 'rect', { x: from, y: 0, width: to - from, height: height - bottom, fill: 'transparent' }), { title: `${choice.period === 'all' ? 'Week of ' : ''}${day(span.at)}, ${count(span.jobs.length, 'run')}`, rows });
   });
   drawDays(chart, start, end, x, height - 4);
 }
@@ -439,30 +319,36 @@ function drawSteps(runs) {
   }
 }
 
+function testCell(name, runs) {
+  const job = runs.findLast(job => job.places?.[name]);
+  return { code: name, source: job && `${REPOSITORY}/blob/${job.sha}/${job.places[name]}` };
+}
+
 function drawTests(runs) {
   const failing = {}, slow = {}, measured = runs.filter(job => job.slow);
   for (const job of runs) for (const test of job.failed_tests || []) (failing[test] ??= []).push(job);
   for (const job of measured) for (const [name, seconds] of job.slow) (slow[name] ??= []).push(seconds);
   table('failing', ['Test', '#Failed', '#Flaky', 'Last'], Object.entries(failing).sort((a, b) => b[1].length - a[1].length).slice(0, 10)
-    .map(([name, jobs]) => [{ code: name }, jobs.length, jobs.filter(passedOnRetry).length || '', runLink(jobs.at(-1))]), { sort: [1, true] });
+    .map(([name, jobs]) => [testCell(name, jobs), jobs.length, jobs.filter(passedOnRetry).length || '', runLink(jobs.at(-1))]), { sort: [1, true] });
   $('slowest-note').textContent = measured.length ? `In the last ${count(measured.length, 'run')}.` : '';
   table('slowest', ['Test', '#Median, s', '#Slowest, s'], Object.entries(slow).filter(([, values]) => values.length >= measured.length / 2)
     .map(([name, values]) => [name, median(values), Math.max(...values)]).sort((a, b) => b[1] - a[1]).slice(0, 10)
-    .map(([name, middle, slowest]) => [{ code: name }, { text: middle.toFixed(1), sort: middle }, { text: slowest.toFixed(1), sort: slowest }]), { sort: [1, true] });
+    .map(([name, middle, slowest]) => [testCell(name, measured), { text: middle.toFixed(1), sort: middle }, { text: slowest.toFixed(1), sort: slowest }]), { sort: [1, true] });
 }
 
 const failureErrors = job => {
-  const found = (job.failed_tests || job.errors || []).slice(0, SHOWN_ERRORS).map(error => ({ code: error }));
+  const all = job.failed_tests || job.errors || [], found = all.slice(0, SHOWN_ERRORS).map(error => job.failed_tests ? testCell(error, [job]) : { code: error });
+  if (all.length > SHOWN_ERRORS) found.push(`and ${all.length - SHOWN_ERRORS} more`);
   if (job.log) found.push({ log: [...(job.errors || []), '', ...job.log].join('\n').trim() });
   return found.length ? found : '–';
 };
 
-function drawJob(key, jobs) {
+function drawJob(key, jobs, jobsBefore) {
   const runs = jobs.filter(job => job.key === key), isUnitTests = key === names.unitTests;
   $('job-title').textContent = nameOf(key);
   $('job-workflow').textContent = workflowOf(key);
-  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of a week.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''}`;
-  drawTiles($('tiles'), jobTiles(runs, isUnitTests));
+  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of a ${spanName()}.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''}`;
+  drawTiles($('tiles'), jobTiles(runs, jobsBefore.filter(job => job.key === key), isUnitTests));
   drawDurations(runs, isUnitTests ? toolChanges(runs) : []);
   drawGrowth(runs);
   drawSteps(runs);
@@ -487,7 +373,7 @@ function drawJobs(jobs) {
   const quiet = key => end - time(latest[key].started) > QUIET_DAYS * DAY;
   const list = (id, entries) => table(id, ['Job', 'Workflow', 'Trend', '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
     const good = runs.filter(passed), seconds = good.map(job => job.seconds), failed = runs.length - good.length;
-    return [link(`#jobs/${encodeURIComponent(key)}`, nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { trend: good.slice(-SHOWN_RUNS) } : '',
+    return [link(`#jobs/${encodeURIComponent(key)}`, nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
       runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(Math.max(...runs.map(job => job.queue || 0))),
       failed || '', runLink(runs.at(-1))];
   }), { targets: entries.map(([key]) => `#jobs/${encodeURIComponent(key)}`), sort: [3, true] });
@@ -678,14 +564,11 @@ function drawReleases(selected) {
 
 function drawFilters() {
   const choices = {
-    period: [['all', 'All time'], [30, '30 days'], [7, '7 days']],
+    period: [['all', 'All time'], ['30', '30 days'], ['7', '7 days']],
     where: [['all', 'All runs'], ['develop', 'develop'], ['pr', 'Pull requests']],
   };
   for (const [name, options] of Object.entries(choices)) {
-    $(name).replaceChildren();
-    for (const [value, text] of options) {
-      add($(name), 'button', { 'aria-pressed': value === choice[name] }, text).onclick = () => { choice[name] = value; draw(); };
-    }
+    drawChoice($(name), options, choice[name], value => { choose(name, value); draw(); });
   }
 }
 
@@ -699,28 +582,26 @@ function draw() {
   for (const id of ['job', 'jobs', 'releases']) $(`${id}-page`).hidden = id !== section;
   $('job-head').hidden = current === 'tests';
   $('filters').hidden = section === 'releases';
-  $('tip').style.display = 'none';
+  hideTip();
   if (section === 'releases') return drawReleases(selected);
   drawFilters();
-  const from = choice.period === 'all' ? 0 : time(history.at(-1).started) - choice.period * DAY;
-  const jobs = history.filter(job => job.result !== 'cancelled' && time(job.started) >= from
+  const end = time(history.at(-1).started), length = choice.period === 'all' ? end : choice.period * DAY;
+  const finished = history.filter(job => job.result !== 'cancelled'
     && (choice.where === 'all' || (choice.where === 'develop' ? job.branch === 'develop' : job.event === 'pull_request')));
+  const between = (from, to) => finished.filter(job => time(job.started) > from && time(job.started) <= to);
+  const jobs = between(end - length, end);
   if (section === 'jobs') drawJobs(jobs);
-  else drawJob(key, jobs);
-}
-
-async function load(address) {
-  const answer = await fetch(address);
-  if (!answer.ok) throw new Error(`${address}: ${answer.status}`);
-  return answer.json();
+  else drawJob(key, jobs, between(end - 2 * length, end - length));
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
 Promise.all([load('names.json'), load(`${DATA}history.json`), load(`${DATA}releases.json`), load(`${COVERAGE}history.json`).catch(() => [])]).then(loaded => {
   [names, { jobs: history }, releases, coverage] = loaded;
+  offerDownload('jobs-data', 'jobs.json', JSON.stringify(loaded[1]));
+  offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   history.forEach(applyNames);
   draw();
-  $('updated').textContent = `Updated every night, last on ${new Date(loaded[1].updated).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })} Moscow time. GitHub keeps runs for ${GITHUB_KEEPS_DAYS} days, this page keeps them for a year. Links of older runs open the pull request or the commit.`;
+  $('updated').textContent = `Updated every night, last on ${new Date(loaded[1].updated).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>
 </body>

@@ -53,4 +53,13 @@ details.group { border-top: 1px solid var(--grid); padding: 8px 0; }
 .page { display: block; color: var(--muted); }
 .page:hover { text-decoration: none; }
 .page strong { display: block; font-size: 17px; color: var(--link); }
+#tip { position: fixed; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--grid); border-radius: 8px; box-shadow: 0 4px 20px #0004; padding: 8px 12px; font-size: 13px; display: none; z-index: 9; max-width: 360px; }
+#tip dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 6px 0; }
+#tip dt { text-align: right; font-variant-numeric: tabular-nums; }
+#tip dd { margin: 0; color: var(--muted); }
+.hit { cursor: pointer; }
+.hit:hover, .hit:focus { opacity: .75; outline: none; }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+[hidden] { display: none !important; }
 @media (max-width: 820px) { .tiles, .tiles.four { grid-template-columns: 1fr 1fr; } }
