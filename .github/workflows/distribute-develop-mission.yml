@@ -7,6 +7,10 @@ on:
     branches:
       - develop
       - mission/*
+    # List only what never gets into the app: a push with nothing else is not built.
+    paths-ignore:
+      - .github/**
+      - "**/*.md"
 
 permissions:
   contents: read
