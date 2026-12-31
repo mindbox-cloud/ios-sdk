@@ -31,8 +31,15 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
+    env:
+      CAN_PUBLISH_TO_PULL_REQUEST: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Check out with the base commit
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 2
     - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: latest-stable
@@ -51,16 +58,15 @@ jobs:
     - name: Run unit tests
       run: bundle exec fastlane unitTestLane
 
-    # trainer builds report.junit from the xcresult, so Swift Testing results
-    # survive regardless of the console formatter. Only failures are listed
-    # (include_passed: false), so the PR comment stays compact even on green runs.
     - name: Publish unit-test summary
+      id: unit-tests-report
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
       if: ${{ !cancelled() }}
       with:
         report_paths: test_output/report.junit
         check_name: Unit tests report
         detailed_summary: true
+        failed_summary_logs: true
         include_passed: false
         include_time_in_summary: true
         group_suite: true
@@ -72,9 +78,18 @@ jobs:
         require_tests: true
         fail_on_failure: true
         fail_on_parse_error: true
-        comment: ${{ github.event_name == 'pull_request' }}
-        updateComment: true
-        skip_comment_without_tests: true
+
+    - name: Publish the test results to the Artifacts tab
+      if: ${{ !cancelled() && env.CAN_PUBLISH_TO_PULL_REQUEST == 'true' && steps.unit-tests-report.outputs.summary }}
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOTALS: ${{ steps.unit-tests-report.outputs.summary }}
+        FAILED_TESTS: ${{ steps.unit-tests-report.outputs.detailed_summary }}
+        REPORT_URL: ${{ steps.unit-tests-report.outputs.report_url }}
+      run: |
+        printf '%s\n\n%s\n\n[View Unit tests report](%s)\n' "$TOTALS" "$FAILED_TESTS" "$REPORT_URL" > "$RUNNER_TEMP/tests.md"
+        .github/scripts/publish_pr_artifact.sh unit-tests "$RUNNER_TEMP/tests.md"
 
     - name: Upload xcresult bundle
       id: xcresult
@@ -84,16 +99,23 @@ jobs:
         name: unit-tests-xcresult
         path: test_output/*.xcresult
 
-    # Surface the artifact link in the job summary - GitHub otherwise only lists
-    # artifacts at the very bottom of the run page, easy to miss on failed runs.
     - name: Link xcresult in summary
       if: ${{ !cancelled() }}
       env:
         ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: echo "⬇️ [Download Mindbox.xcresult]($ART_URL) — open in Xcode for coverage & full logs" >> "$GITHUB_STEP_SUMMARY"
 
-    # Coverage site for GitHub Pages. The previously published history.json is
-    # carried forward so the trend survives full-site redeploys.
+    - name: Publish the coverage of the changed lines to the Artifacts tab
+      if: ${{ !cancelled() && env.CAN_PUBLISH_TO_PULL_REQUEST == 'true' }}
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_COMMIT: HEAD^1
+      run: |
+        python3 .github/scripts/changed_lines_coverage.py test_output/Mindbox.xcresult "$BASE_COMMIT" > "$RUNNER_TEMP/coverage.md"
+        cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+        .github/scripts/publish_pr_artifact.sh changed-lines-coverage "$RUNNER_TEMP/coverage.md"
+
     - name: Generate coverage site
       if: ${{ github.ref == 'refs/heads/develop' }}
       run: |
@@ -236,8 +258,8 @@ jobs:
       continue-on-error: true
       uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-    # GitHub may not list a just uploaded artifact yet: https://github.com/actions/deploy-pages/issues/451
-    - name: Wait before the second attempt
+    # Workaround for https://github.com/actions/deploy-pages/issues/451
+    - name: Wait until GitHub lists the new artifact
       if: ${{ steps.deploy.outcome == 'failure' }}
       run: sleep 30
 
