@@ -31,7 +31,7 @@ lane :buildUnitTestsLane do
     skip_package_dependencies_resolution: true,
     derived_data_path: "derivedData",
     xcodebuild_formatter: "xcbeautify -q",
-    xcargs: "CI=true ARCHS=arm64"
+    xcargs: "CI=true ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO"
   )
 end
 
