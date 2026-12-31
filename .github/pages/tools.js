@@ -149,8 +149,7 @@ async function load(address) {
   return answer.json();
 }
 
-function drawChoice(box, options, wanted, choose) {
-  const chosen = options.some(([value]) => value === wanted) ? wanted : options[0][0];
+function drawChoice(box, options, chosen, choose) {
   box.className = 'choice';
   box.replaceChildren();
   for (const [value, text] of options) {
