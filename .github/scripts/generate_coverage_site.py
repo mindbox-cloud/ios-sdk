@@ -21,16 +21,6 @@ def bar(value):
             f'height:10px;border-radius:3px"></div></div>')
 
 
-def add_missing_timestamps(history):
-    for point in history:
-        if "ts" not in point:
-            try:
-                parsed = datetime.strptime(point.get("date", ""), "%Y-%m-%d %H:%M UTC")
-                point["ts"] = parsed.replace(tzinfo=timezone.utc).isoformat(timespec="seconds")
-            except ValueError:
-                pass
-
-
 def load_history(path):
     if not path or not os.path.exists(path):
         return []
@@ -40,7 +30,6 @@ def load_history(path):
             return []
     except (json.JSONDecodeError, OSError):
         return []
-    add_missing_timestamps(history)
     return history
 
 
