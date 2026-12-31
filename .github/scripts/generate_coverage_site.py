@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Builds a static coverage site (index.html + history.json + coverage.csv) from an .xcresult.
-
-Usage: generate_coverage_site.py <path.xcresult> <output_dir> [previous_history.json]
-
-Coverage comes from `xcrun xccov view --report --json`; *.xctest bundles are
-excluded so the numbers reflect the shipped frameworks only. History is carried
-forward by the caller: the workflow downloads the currently published
-history.json from the live Pages site and passes it in; this script appends
-today's point and ships the merged file with the new site, so the trend
-survives even though every Pages deploy replaces the whole site.
-
-The page is fully self-contained: inline CSS/JS, no external resources.
-"""
 import csv
 import html
 import json
@@ -43,15 +30,6 @@ def load_history(path):
             return []
     except (json.JSONDecodeError, OSError):
         return []
-    # Points written before the ts field existed carry only the human-readable
-    # UTC string; synthesize ts from it so all dates render uniformly.
-    for point in history:
-        if "ts" not in point:
-            try:
-                parsed = datetime.strptime(point.get("date", ""), "%Y-%m-%d %H:%M UTC")
-                point["ts"] = parsed.replace(tzinfo=timezone.utc).isoformat(timespec="seconds")
-            except ValueError:
-                pass
     return history
 
 
@@ -77,6 +55,10 @@ def trend_svg(history):
     return (f'<svg width="{w}" height="{h}" class="chart">'
             f'<polyline fill="none" stroke="#2da44e" stroke-width="2" points="{coords}"/></svg>'
             f'<p class="muted">last {len(points)} deploys, {points[0]:.1f}% &rarr; {points[-1]:.1f}%</p>')
+
+
+def most_uncovered_first(file):
+    return file["coveredLines"] - file["executableLines"], file["lineCoverage"]
 
 
 def write_csv(path, targets, repo):
@@ -133,10 +115,7 @@ def main():
     file_sections = []
     for t in targets:
         rows = []
-        # Impact order: most uncovered lines first (size x (1 - coverage)),
-        # percentage as the tie-breaker.
-        for f in sorted(t.get("files", []),
-                        key=lambda f: (f["coveredLines"] - f["executableLines"], f["lineCoverage"])):
+        for f in sorted(t.get("files", []), key=most_uncovered_first):
             name = html.escape(f["name"])
             rel = repo_relative(f.get("path", ""), repo)
             cell = (f'<a href="https://github.com/{repo}/blob/{sha}/{html.escape(rel)}">{name}</a>'
