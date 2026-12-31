@@ -189,7 +189,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -233,4 +233,15 @@ jobs:
 
     - name: Deploy to GitHub Pages
       id: deploy
+      continue-on-error: true
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+    # GitHub may not list a just uploaded artifact yet: https://github.com/actions/deploy-pages/issues/451
+    - name: Wait before the second attempt
+      if: ${{ steps.deploy.outcome == 'failure' }}
+      run: sleep 30
+
+    - name: Deploy to GitHub Pages again
+      id: deploy-retry
+      if: ${{ steps.deploy.outcome == 'failure' }}
       uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
