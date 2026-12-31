@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from time import sleep
+
+REPOSITORY = os.environ["GITHUB_REPOSITORY"]
+GITHUB_FOLDER = Path(__file__).resolve().parents[1]
+NAMES = json.loads((GITHUB_FOLDER / "pages/ci/names.json").read_text())
+SKIPPED_BRANCHES = re.compile(r"^probe/|ci-probe|^test/failed-run-post$")
+RUNS_WITH_SLOW_TESTS = 30
+KEPT_DAYS = 365
+SLOW_TESTS = 20
+MOST_ERRORS = 10
+LOG_LINES = 40
+LOG_WIDTH = 300
+SDK_SOURCES = ("Mindbox", "MindboxLogger", "MindboxNotifications", "MindboxShared", "SDKVersionProvider")
+TEST_SOURCES = ("MindboxTests", "MindboxLoggerTests", "MindboxNotificationsTests")
+TEST_FUNCTION = r"^[[:space:]]*(@Test([^[:alnum:]_]|$)|([@[:alnum:]]+ )*func test[[:alnum:]_]*\()"
+
+ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |^\s*\[!\] |^\s*- ERROR|❌|leaks found|\.swift:\d+: .*failed", re.IGNORECASE)
+NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
+FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
+STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
+
+VERSIONS = {
+    "image": r"^Image: macos.*\n.*?Version: (\S+)",
+    "xcode": r"/Applications/Xcode_([\d.]+)\.app",
+    "fastlane": r"fastlane (\d\S*) \(Ruby",
+    "ruby": r"fastlane \d\S* \(Ruby ([\d.]+)",
+    "simslim": r"SIMSLIM_VERSION: v([\d.]+)",
+}
+
+
+def api(path):
+    for pause in (5, 20, 60, 0):
+        result = subprocess.run(["gh", "api", "--allow-escape-sequences", f"repos/{REPOSITORY}/{path}"],
+                                capture_output=True, text=True, errors="replace")
+        if result.returncode == 0:
+            return result.stdout
+        if "HTTP 404" in result.stderr or "HTTP 410" in result.stderr:
+            return None
+        sleep(pause)
+    raise SystemExit(f"{path}: {result.stderr.strip()}")
+
+
+def pages(path, key=None):
+    page = 1
+    while True:
+        answer = json.loads(api(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}") or "[]")
+        items = answer[key] if key and answer else answer
+        yield from items
+        if len(items) < 100:
+            return
+        page += 1
+
+
+def pull_of(run, pulls):
+    if run["event"] != "pull_request":
+        return next((pull for pull in pulls if pull["merge_commit_sha"] == run["head_sha"] and pull["merged_at"]), None)
+    repository = (run["head_repository"] or {}).get("full_name")
+    return max((pull for pull in pulls if pull["head"]["ref"] == run["head_branch"] and pull["created_at"] <= run["created_at"]
+                and (pull["head"]["repo"] or {}).get("full_name") == repository), key=lambda pull: pull["created_at"], default=None)
+
+
+def seconds(start, end):
+    return round((moment(end) - moment(start)).total_seconds()) if start and end else None
+
+
+def moment(text):
+    return datetime.fromisoformat(re.sub(r"\.\d+", "", text).replace("Z", "+00:00"))
+
+
+def log_lines(job_id):
+    log = api(f"actions/jobs/{job_id}/logs")
+    if not log:
+        return []
+    lines = []
+    for line in re.sub(r"\x1b\[[0-9;]*m", "", log).splitlines():
+        time, _, text = line.partition(" ")
+        if re.match(r"\d{4}-\d\d-\d\dT", time):
+            lines.append((time, re.sub(r"^\[[\d:]+\]: (▸ )?", "", text)))
+    return lines
+
+
+def job_key(workflow, name):
+    key = f"{NAMES['renamed']['workflows'].get(workflow, workflow)} / {name}"
+    return NAMES["renamed"]["jobs"].get(key, key)
+
+
+def check_unit_test_name():
+    workflow, name = NAMES["unitTests"].split(" / ", 1)
+    path = GITHUB_FOLDER / "workflows" / workflow
+    jobs = re.findall(r"^  ([\w-]+):[ ]*\n((?:(?:    .*)?\n)*)", path.read_text().partition("\njobs:\n")[2], re.MULTILINE) if path.exists() else []
+    shown = [display[1].strip("\"'") if (display := re.search(r"^    name: *(.+?) *$", body, re.MULTILINE)) else job for job, body in jobs]
+    if name not in shown:
+        raise SystemExit(f"No job {NAMES['unitTests']}: write its new name to .github/pages/ci/names.json")
+
+
+def failed_tests(lines):
+    texts = [text.strip() for _, text in lines]
+    if "Failing tests:" in texts:
+        found = []
+        for text in texts[texts.index("Failing tests:") + 1:]:
+            if not (match := re.match(r"-\[(.+)\]$", text)):
+                break
+            found.append(match[1])
+        return found
+    return []
+
+
+def annotations(job_id):
+    found = json.loads(api(f"check-runs/{job_id}/annotations?per_page=100") or "[]")
+    return [": ".join(filter(None, (note["title"], note["message"]))) for note in found if note["annotation_level"] != "notice"]
+
+
+def errors(notes, lines):
+    found = [note for note in notes if not note.startswith("Process completed with exit code")]
+    for _, text in lines:
+        if ERROR_LINE.search(text) and not NOT_AN_ERROR.search(text):
+            assertion = re.search(r"\w+\.swift:\d+: .*", text)
+            found.append(assertion[0] if assertion else text.strip())
+    return list(dict.fromkeys(text[:LOG_WIDTH] for text in found))[:MOST_ERRORS]
+
+
+def log_end(lines, step):
+    if step:
+        start, end = moment(step["started_at"]), moment(step["completed_at"])
+        lines = [(time, text) for time, text in lines if start <= moment(time) <= end]
+    texts = [text.rstrip() for _, text in lines]
+    cleanup = texts.index("Post job cleanup.") if "Post job cleanup." in texts else len(texts)
+    last = max((index for index, text in enumerate(texts) if text.startswith("##[error]")), default=cleanup - 1)
+    return [text[:LOG_WIDTH] for text in texts[:last + 1] if text and not FASTLANE_CHANGELOG.match(text)][-LOG_LINES:]
+
+
+def first_match(lines, steps, pattern):
+    time = next((time for time, text in lines if re.search(pattern, text)), None)
+    step = next((step for step in steps if time and moment(step["started_at"]) <= moment(time) <= moment(step["completed_at"])), None)
+    return step["name"] if step else None, seconds(step["started_at"], time) if step else None
+
+
+def slow_tests(lines):
+    tests = {}
+    for _, text in lines:
+        if match := re.match(r"\s*✔ (.+) \(([\d.]+) seconds\)", text):
+            name = match[1].strip('"')
+            tests[name] = max(tests.get(name, 0), float(match[2]))
+    return sorted(tests.items(), key=lambda test: -test[1])[:SLOW_TESTS]
+
+
+def git(*arguments):
+    return subprocess.run(["git", *arguments], capture_output=True, text=True)
+
+
+def matching_lines(pattern, commit, folders):
+    found = git("grep", "-cE", pattern, commit, "--", *[f"{folder}/*.swift" for folder in folders]).stdout
+    return sum(int(line.rsplit(":", 1)[1]) for line in found.splitlines())
+
+
+def code_size(commit):
+    if git("cat-file", "-e", commit).returncode and git("fetch", "--quiet", "origin", commit).returncode:
+        return None
+    return {
+        "tests": matching_lines(TEST_FUNCTION, commit, TEST_SOURCES),
+        "sdk_lines": matching_lines("", commit, SDK_SOURCES),
+        "test_lines": matching_lines("", commit, TEST_SOURCES),
+    }
+
+
+def unit_test_details(run, job, steps, lines):
+    log = "\n".join(text for _, text in lines)
+    build_step, to_compile = first_match(lines, steps, r"\bCompiling\b")
+    test_step, to_test = first_match(lines, steps, r"^\s*[✔✖] ")
+    return {
+        "whole_step": test_step if test_step == build_step else None,
+        "versions": {name: match[1] for name, pattern in VERSIONS.items()
+                     if (match := re.search(pattern, log, re.MULTILINE))},
+        "to_compile": to_compile,
+        "to_test": to_test if test_step != build_step else None,
+        "size": code_size(run["head_sha"]),
+        "slow": slow_tests(lines) if job["conclusion"] == "success" else None,
+        "failed_tests": failed_tests(lines),
+    }
+
+
+def record(run, job, pull=None):
+    workflow = Path(run["path"]).name
+    notes = annotations(job["id"]) if job["conclusion"] != "success" else []
+    stopped = job["conclusion"] == "cancelled" and any(STOPPED_BY_GITHUB.search(note) for note in notes)
+    failed = stopped or job["conclusion"] in ("failure", "timed_out", "startup_failure")
+    steps = [step for step in job["steps"] if step["started_at"] and step["completed_at"]]
+    failed_step = next((step for step in steps if step["conclusion"] in ("failure", "timed_out", "cancelled")), None) if failed else None
+    is_unit_tests = job_key(workflow, job["name"]) == NAMES["unitTests"]
+    lines = log_lines(job["id"]) if steps and (is_unit_tests or failed) else []
+    result = {
+        "run": run["id"],
+        "attempt": job["run_attempt"],
+        "job": job["id"],
+        "workflow": workflow,
+        "workflow_name": run["name"],
+        "name": job["name"],
+        "event": run["event"],
+        "branch": run["head_branch"],
+        "sha": run["head_sha"][:12],
+        "pr": pull["number"] if pull else None,
+        "title": pull["title"] if pull else run["display_title"],
+        "result": "timed_out" if stopped else job["conclusion"],
+        "started": job["started_at"],
+        "queue": max(0, seconds(job["created_at"], job["started_at"])),
+        "seconds": seconds(job["started_at"], job["completed_at"]),
+        "steps": [[step["name"], time] for step in steps if (time := seconds(step["started_at"], step["completed_at"]))],
+        "failed_step": failed_step and failed_step["name"],
+        "errors": errors(notes, lines) if failed else None,
+        "log": log_end(lines, failed_step) if failed else None,
+    }
+    if is_unit_tests:
+        result |= unit_test_details(run, job, steps, lines)
+    return {key: value for key, value in result.items() if value not in (None, [], {})}
+
+
+def finished_runs(since):
+    start = date.fromisoformat(since)
+    while start <= datetime.now(timezone.utc).date():
+        end = start + timedelta(days=6)
+        for run in pages(f"actions/runs?created={start}..{end}", "workflow_runs"):
+            if (run["status"] == "completed" and run["path"].startswith(".github/workflows/")
+                    and not SKIPPED_BRANCHES.search(run["head_branch"] or "")):
+                yield run
+        start = end + timedelta(days=1)
+
+
+def records(run, known, pulls):
+    jobs, seen, pull = [], set(), pull_of(run, pulls)
+    for job in sorted(pages(f"actions/runs/{run['id']}/jobs?filter=all", "jobs"), key=lambda job: job["run_attempt"]):
+        ran = job["conclusion"] != "skipped" and (job["completed_at"] or "") > (job["started_at"] or "")
+        carried_over = (job["name"], job["started_at"]) in seen
+        seen.add((job["name"], job["started_at"]))
+        if ran and not carried_over and (run["id"], job["run_attempt"]) not in known:
+            jobs.append(record(run, job, pull))
+    return jobs
+
+
+def main(path, since):
+    history = json.loads(Path(path).read_text())["jobs"] if Path(path).exists() else []
+    known = {(job["run"], job["attempt"]) for job in history}
+    pulls = list(pages("pulls?state=all"))
+    with ThreadPoolExecutor(8) as pool:
+        runs = {run["id"]: run for run in finished_runs(since) if (run["id"], run["run_attempt"]) not in known}.values()
+        added = [job for jobs in pool.map(lambda run: records(run, known, pulls), runs) for job in jobs]
+    oldest = (datetime.now(timezone.utc) - timedelta(days=KEPT_DAYS)).strftime("%Y-%m-%d")
+    history = sorted((job for job in history + added if job["started"] >= oldest),
+                     key=lambda job: (job["started"], job["job"]))
+    for job in [job for job in history if "slow" in job][:-RUNS_WITH_SLOW_TESTS]:
+        del job["slow"]
+    updated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    jobs = ",\n".join(json.dumps(job, ensure_ascii=False, separators=(",", ":")) for job in history)
+    Path(path).write_text(f'{{"updated":"{updated}","jobs":[\n{jobs}\n]}}\n')
+    print(f"{len(added)} new jobs, {len(history)} in total")
+
+
+if __name__ == "__main__":
+    check_unit_test_name()
+    recently = (datetime.now(timezone.utc) - timedelta(days=8)).strftime("%Y-%m-%d")
+    main(sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "") or recently)
