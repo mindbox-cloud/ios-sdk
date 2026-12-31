@@ -26,7 +26,7 @@ jobs:
 
   build:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       checks: write
@@ -37,10 +37,10 @@ jobs:
       with:
         xcode-version: latest-stable
 
-    - name: Update bundler
-      run: gem install bundler
-    - name: Install bundler dependencies
-      run: bundle install
+    - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+      with:
+        ruby-version: "3.4"
+        bundler-cache: true
     - name: Install yeetd
       run: |
           YEETD_SHA256="adb04eb720581a32d94daef3ea61108c74494083a79f00836556a36214f354be"
