@@ -9,6 +9,17 @@ on:
     paths-ignore:
       - .github/**
       - "**/*.md"
+      - MindboxTests/**
+      - MindboxLoggerTests/**
+      - MindboxNotificationsTests/**
+      - TestPlans/**
+      - Mindbox.xcodeproj/**
+      - Example/**
+      - fastlane/**
+      - Gemfile
+      - Gemfile.lock
+      - .swiftlint.yml
+      - .spi.yml
 
 permissions:
   contents: read
