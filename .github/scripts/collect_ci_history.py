@@ -26,6 +26,7 @@ TEST_FUNCTION = r"^[[:space:]]*(@Test([^[:alnum:]_]|$)|([@[:alnum:]]+ )*func tes
 ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |^\s*\[!\] |^\s*- ERROR|❌|leaks found|\.swift:\d+: .*failed", re.IGNORECASE)
 NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
 FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
+RELEASE_INPUT = re.compile(r"^\s*(?:RELEASE_VERSION|ref): (\d+\.\d+\.\d+(?:-rc)?)$")
 STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
 
 VERSIONS = {
@@ -229,6 +230,7 @@ def record(run, job, pull=None):
         "queue": max(0, seconds(job["created_at"], job["started_at"])),
         "seconds": seconds(job["started_at"], job["completed_at"]),
         "steps": [[step["name"], time] for step in steps if (time := seconds(step["started_at"], step["completed_at"]))],
+        "release": next((match[1] for _, text in lines if (match := RELEASE_INPUT.match(text))), None) if run["event"] == "workflow_dispatch" else None,
         "failed_step": failed_step and failed_step["name"],
         "errors": errors(notes, lines) if failed else None,
         "log": log_end(lines, failed_step) if failed else None,

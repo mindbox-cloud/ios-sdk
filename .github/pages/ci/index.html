@@ -14,10 +14,15 @@ pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6
 td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .facts { display: flex; gap: 2px 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 2px 0 0; }
 .versions { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
-.menu { display: grid; gap: 2px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 1px; }
+.menu, .menu details { display: grid; gap: 2px; }
+.menu { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; padding: 1px; }
+.menu summary { padding: 6px 10px; font-size: 13px; color: var(--muted); }
+.menu .state { justify-content: start; }
+.menu a.state { gap: 8px; }
+.menu a.state span { margin-left: auto; }
 .menu h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 16px 10px 4px; }
 .menu h3:first-child { margin-top: 0; }
-.menu a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; color: var(--fg); overflow-wrap: anywhere; }
+.menu a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: 15px; font-weight: 400; color: var(--fg); overflow-wrap: anywhere; }
 .menu a:hover { text-decoration: none; background: var(--grid); }
 .menu a[aria-current] { background: var(--card); font-weight: 600; box-shadow: 0 0 0 1px var(--grid); }
 .menu a span { flex: none; color: var(--muted); font-size: 13px; font-weight: 400; }
@@ -41,7 +46,7 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 <script src="../site.js"></script>
 <div class="head">
 <div><h1>CI and releases</h1><p id="updated">Loading…</p></div>
-<p class="export">Export: <a id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">jobs JSON</a> · <a id="releases-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/releases.json">releases JSON</a></p>
+<p class="export"><a class="button" data-icon="download" id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">Jobs JSON</a><a class="button" data-icon="download" id="releases-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/releases.json">Releases JSON</a></p>
 </div>
 <nav class="tabs" id="tabs"></nav>
 <div class="filters" id="filters"><span class="choice" id="period"></span><span class="choice" id="where"></span></div>
@@ -79,6 +84,7 @@ const SHOWN_RUNS = 30;
 const SHOWN_ERRORS = 3;
 const QUIET_DAYS = 60;
 const GITHUB_KEEPS_DAYS = 7;
+const SHOWN_MINORS = 8;
 const LONG_RUN = 15 * 60;
 const TABS = [['tests', 'Unit tests'], ['jobs', 'All jobs'], ['releases', 'Releases']];
 const MARKS = [['2026-12-31T21:38:16Z', '#915 build first, slim simulator']];
@@ -408,11 +414,10 @@ function changesCard(box, title, note, changes) {
 }
 
 function versionHead(box, title, links) {
-  const head = add(box, 'div', { class: 'title-line' }), side = add(head, 'span');
+  const head = add(box, 'div', { class: 'title-line' }), side = add(head, 'span', { class: 'export' });
   head.prepend(add(head, 'h2', {}, title));
-  links.forEach(([href, text], index) => {
-    if (index) side.append(' · ');
-    add(side, 'a', { href }, text);
+  links.forEach(([href, text]) => {
+    add(side, 'a', { class: 'button', href }, text).prepend(icon(text.startsWith('Compare') ? 'compare' : 'notes'));
   });
 }
 
@@ -444,6 +449,7 @@ function drawNext(box, next) {
     [`Since ${version}`, days(published, new Date().toISOString()), `published on ${fullDay(published)}`],
     ['Release candidate', candidate || 'none yet', candidate ? `published on ${fullDay(next.candidates.at(-1).published)}` : '', candidate && `#releases/${candidate}`],
     sdkTile(next),
+    ...(candidate && minorOf(candidate) !== minorOf(version) ? [['Support ends for', `${minorVersions(releases.releases)[1].minor}.x`, `when ${minorOf(candidate)}.0 comes out`]] : []),
   ]);
   const changes = inSdk(next);
   if (candidate) {
@@ -467,12 +473,9 @@ function drawMission(box, mission) {
 
 function failedJobs(release) {
   const branches = [release.version, ...release.candidates.map(({ tag }) => tag)]
-    .map(version => history.filter(job => job.branch === `release/${version}`));
+    .map(version => history.filter(job => job.branch === `release/${version}` || job.release === version));
   if (branches.some(jobs => !jobs.length)) return null;
-  const runs = branches.flat();
-  const failed = runs.filter(job => !passed(job) && job.result !== 'cancelled');
-  return Object.entries(Object.groupBy(failed, job => nameOf(job.key)))
-    .map(([name, jobs]) => [link(jobLink(jobs.at(-1)), name), jobs.length, fullDay(jobs.at(-1).started)]);
+  return branches.flat().filter(job => !passed(job) && job.result !== 'cancelled').sort((a, b) => time(b.started) - time(a.started));
 }
 
 function publishing(release) {
@@ -481,11 +484,20 @@ function publishing(release) {
   return spent < DAY ? `${Math.round(spent / 6e4)} min` : days(release.merged, release.published);
 }
 
+function supportNotice(box, release) {
+  const { endedBy, state } = supportOf(release, minorVersions(releases.releases)), latest = releases.releases[0].version;
+  const row = add(box, 'div', { class: `notice ${state}` });
+  stateBadge(row, state);
+  add(row, 'span', { class: 'small' }, endedBy ? `Support ended on ${fullDay(endedBy.published)}, when ${endedBy.version} came out. Update to ${latest}.`
+    : release.version === latest ? 'The latest version, fixes go into its next patch.' : `We answer questions about it, fixes go only into ${minorOf(latest)}.x.`);
+}
+
 function drawRelease(box, release) {
   versionHead(box, release.version, [
     [`${REPOSITORY}/releases/tag/${release.version}`, 'Release notes'],
     [`${REPOSITORY}/compare/${release.previous}...${release.version}`, `Compare with ${release.previous}`],
   ]);
+  supportNotice(box, release);
   stageSwitch(box, release, release.version);
   const previous = releases.releases.find(other => other.version === release.previous), failed = failedJobs(release);
   const candidate = release.candidates.at(-1);
@@ -494,16 +506,17 @@ function drawRelease(box, release) {
     ['Release candidate', candidate ? candidate.tag : 'none', candidate ? `${fullDay(candidate.published)}, ${days(candidate.published, release.published)} before the release` : '', candidate && `#releases/${candidate.tag}`],
     ['Release pull request', release.opened ? days(release.opened, release.merged) : '–', 'from opening to the merge', release.pr && pullLink(release.pr)],
     ['Publishing', publishing(release), 'from the merge to the release on GitHub'],
-    ['Failed jobs', failed ? failed.length || 'none' : '–', failed ? 'in the release branch' : 'the runs of this release are not saved'],
+    ['Failed jobs', failed ? failed.length || 'none' : '–', failed ? 'of this release and its candidates' : 'the runs of this release are not saved'],
     sdkTile(release),
   ]);
   changesCard(box, 'Changes in the SDK', `What a client gets with ${release.version}, by ticket.`, inSdk(release));
   if (failed?.length) {
     const card = add(box, 'div', { class: 'card' });
     add(card, 'h2', {}, 'Failed jobs');
-    add(card, 'p', {}, 'In the release branch. The release went out after they were run again or fixed.');
+    add(card, 'p', {}, 'In the branches of the release and its candidates. The release went out after they were run again or fixed.');
     add(card, 'div', { class: 'scroll', id: 'release-failures' });
-    table('release-failures', ['Job', '#Times', 'Last'], failed);
+    table('release-failures', ['When', 'Job', 'Step', 'Errors', ''], failed.map(job => [
+      runLink(job), link(`#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { sort: [0, true] });
   }
   otherChanges(box, release);
 }
@@ -525,13 +538,39 @@ function drawCandidate(box, candidate, release) {
   otherChanges(box, candidate);
 }
 
+function drawSupport(box) {
+  const minors = minorVersions(releases.releases), shown = minors.slice(0, SHOWN_MINORS), card = add(box, 'div', { class: 'card' });
+  add(card, 'h2', {}, 'How long a version is supported');
+  add(card, 'p', {}, 'We support the last two minor versions. A bar ends when the second next one comes out, a dot is a release.');
+  const width = 780, left = 44, right = 670, row = 28, top = 8, height = top + shown.length * row + 26;
+  const chart = add(add(card, 'div', { class: 'scroll' }), 'svg', { viewBox: `0 0 ${width} ${height}`, class: 'wide', role: 'img', 'aria-label': 'Support of the last minor versions' });
+  const start = time(shown.at(-1).first.published), end = Date.now(), x = at => left + 8 + (at - start) / (end - start) * (right - left - 8);
+  add(chart, 'line', { x1: x(end), x2: x(end), y1: top, y2: height - 24, stroke: 'var(--axis)', 'stroke-dasharray': '3 3' });
+  shown.forEach(({ minor, patches, first, endedBy }, index) => {
+    const from = time(first.published), to = endedBy ? time(endedBy.published) : end, y = top + index * row + row / 2;
+    const { state } = supportOf(patches[0], minors), span = days(first.published, new Date(to).toISOString());
+    add(chart, 'text', { x: left - 8, y: y + 4, 'text-anchor': 'end', style: 'fill:var(--fg);font-weight:600' }, minor);
+    interactive(add(chart, 'rect', { x: x(from), y: y - 8, width: Math.max(4, x(to) - x(from)), height: 16, rx: 5, fill: `var(--${state})`, 'fill-opacity': .32 }),
+      { title: `${minor}.x`, note: `${SUPPORT[state]}. ${fullDay(from)} – ${endedBy ? fullDay(to) : 'now'}, ${span}` }, `#releases/${patches[0].version}`);
+    add(chart, 'text', { x: right + 16, y: y + 4 }, `${span}${endedBy ? '' : ' so far'}`);
+    for (const release of patches) {
+      const dot = add(chart, 'circle', { cx: x(time(release.published)), cy: y, r: 4, fill: `var(--${state})`, stroke: 'var(--card)' });
+      interactive(dot, { title: release.version, note: `published on ${fullDay(release.published)}` }, `#releases/${release.version}`);
+    }
+  });
+  drawDays(chart, start, end, x, height - 4, monthYear);
+}
+
 function drawComparison(box) {
   versionHead(box, 'Releases compared', []);
+  drawSupport(box);
   const card = add(box, 'div', { class: 'card' });
+  const minors = minorVersions(releases.releases);
+  add(card, 'h2', {}, 'How a release goes');
   add(card, 'p', {}, 'How often we release and how long each stage takes.');
   add(card, 'div', { class: 'scroll', id: 'process' });
   table('process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', '#SDK changes', '#Failed jobs'], releases.releases.map((release, index, all) => [
-    link(`#releases/${release.version}`, release.version), { text: fullDay(release.published), sort: time(release.published) }, all[index + 1] ? daysCell(all[index + 1].published, release.published) : '',
+    { ...link(`#releases/${release.version}`, release.version), state: supportOf(release, minors).state }, { text: fullDay(release.published), sort: time(release.published) }, all[index + 1] ? daysCell(all[index + 1].published, release.published) : '',
     release.candidates.length ? daysCell(release.candidates.at(-1).published, release.published) : '', release.opened ? daysCell(release.opened, release.merged) : '',
     { text: publishing(release), sort: release.merged ? time(release.published) - time(release.merged) : '' }, inSdk(release).length, failedJobs(release)?.length ?? '–',
   ]), { targets: releases.releases.map(release => `#releases/${release.version}`), sort: [1, true] });
@@ -539,20 +578,24 @@ function drawComparison(box) {
 
 function drawReleases(selected) {
   const missions = releases.missions.filter(mission => mission.ahead);
+  const minors = minorVersions(releases.releases), stateOf = release => supportOf(release, minors).state;
+  const released = Map.groupBy(releases.releases, stateOf);
   const items = [
     ['Not released yet', [['next', 'Next release', '', box => drawNext(box, releases.next)], ...missions.map(mission => [mission.branch, mission.branch, '', box => drawMission(box, mission)])]],
     ['Overview', [['compare', 'Releases compared', '', drawComparison]]],
-    ['Released', releases.releases.map(release => [release.version, release.version, fullDay(release.published), box => drawRelease(box, release)])],
+    ...Object.keys(SUPPORT).filter(state => released.has(state)).map(state => [SUPPORT[state],
+      released.get(state).map(release => [release.version, release.version, fullDay(release.published), box => drawRelease(box, release)]), state]),
   ];
   const tested = [releases.next, ...releases.releases].find(release => release.candidates.some(({ tag }) => tag === selected));
   const page = tested ? tested.version || 'next' : selected;
   const all = items.flatMap(([, entries]) => entries), current = all.find(([id]) => id === page) || all[0];
   const scrolled = $('menu').scrollTop;
   $('menu').replaceChildren();
-  for (const [title, entries] of items) {
-    add($('menu'), 'h3', {}, title);
+  for (const [title, entries, state] of items) {
+    const isFolded = state === 'outdated', group = isFolded ? add($('menu'), 'details', entries.includes(current) ? { open: '' } : {}) : $('menu');
+    add(group, isFolded ? 'summary' : 'h3', {}, isFolded ? `${title}, over 2 years: ${entries.length}` : title);
     for (const [id, name, note] of entries) {
-      const item = add($('menu'), 'a', { href: `#releases/${encodeURIComponent(id)}`, ...(id === current[0] && { 'aria-current': 'page' }) }, name);
+      const item = add(group, 'a', { href: `#releases/${encodeURIComponent(id)}`, ...(state && { class: `state ${state}` }), ...(id === current[0] && { 'aria-current': 'page' }) }, name);
       if (note) add(item, 'span', {}, note);
     }
   }

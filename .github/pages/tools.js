@@ -14,12 +14,33 @@ const time = value => Date.parse(value);
 const date = (value, format) => new Date(value).toLocaleDateString('en-GB', { ...format, timeZone: 'Europe/Moscow' }).replaceAll(' ', '\u00a0');
 const day = value => date(value, { day: 'numeric', month: 'short' });
 const fullDay = value => date(value, { day: 'numeric', month: 'short', year: 'numeric' });
+const monthYear = value => date(value, { month: 'short', year: 'numeric' });
 const number = value => value.toLocaleString('en-GB');
 const count = (value, one, many = `${one}s`) => `${number(value)} ${value === 1 ? one : many}`;
 const days = (from, to) => count(Math.round((time(to) - time(from)) / DAY), 'day');
 const link = (href, text, sort) => ({ href, text: String(text), sort });
 const pullLink = pull => `${REPOSITORY}/pull/${pull}`;
 const sorting = {};
+document.querySelectorAll('[data-icon]').forEach(node => node.prepend(icon(node.dataset.icon)));
+
+const OUTDATED_AFTER = 2 * 365 * DAY;
+const SUPPORT = { supported: 'Supported', unsupported: 'Not supported', outdated: 'Outdated' };
+const minorOf = version => version.split('.').slice(0, 2).join('.');
+
+function minorVersions(releases) {
+  const minors = [...Map.groupBy(releases, release => minorOf(release.version))].sort(([a], [b]) => b.localeCompare(a, 'en', { numeric: true }));
+  return minors.map(([minor, patches], index) => {
+    const first = patches.reduce((a, b) => time(a.published) < time(b.published) ? a : b);
+    return { minor, patches, first, endedBy: index < 2 ? null : minors[index - 2][1].reduce((a, b) => time(a.published) < time(b.published) ? a : b) };
+  });
+}
+
+function supportOf(release, minors) {
+  const { endedBy } = minors.find(({ minor }) => minor === minorOf(release.version));
+  return { endedBy, state: !endedBy ? 'supported' : time(release.published) < Date.now() - OUTDATED_AFTER ? 'outdated' : 'unsupported' };
+}
+
+const stateBadge = (parent, state) => add(parent, 'span', { class: `state ${state}` }, SUPPORT[state]);
 
 const tip = document.createElement('div');
 tip.id = 'tip';
@@ -55,14 +76,14 @@ function interactive(node, about, href) {
   for (const name of ['pointermove', 'focus']) node.addEventListener(name, event => showTip(event, about));
   for (const name of ['pointerleave', 'blur']) node.addEventListener(name, hideTip);
   if (href) {
-    node.addEventListener('click', () => open(href));
-    node.addEventListener('keydown', event => { if (event.key === 'Enter') open(href); });
+    node.addEventListener('click', () => href.startsWith('#') ? location.assign(href) : open(href));
+    node.addEventListener('keydown', event => { if (event.key === 'Enter') node.dispatchEvent(new Event('click')); });
   }
 }
 
 function fill(cell, value) {
   if (Array.isArray(value)) value.forEach((item, index) => { if (index && !item?.code && !item?.log) add(cell, 'br'); fill(cell, item); });
-  else if (value?.href) add(cell, 'a', { href: value.href }, value.text);
+  else if (value?.href) add(cell, 'a', { href: value.href, ...(value.state && { class: `state ${value.state}`, title: SUPPORT[value.state] }) }, value.text);
   else if (value?.code) add(value.source ? add(cell, 'a', { href: value.source }) : cell, 'code', { title: value.code }, value.code);
   else if (value?.log) {
     const details = add(cell, 'details');
@@ -108,7 +129,7 @@ function table(id, columns, rows, { empty = 'Nothing in this period.', targets, 
 }
 
 function drawShare(parent, share) {
-  const color = share >= .7 ? 'green' : share >= .4 ? 'orange' : 'bad';
+  const color = share >= .7 ? 'supported' : share >= .4 ? 'unsupported' : 'outdated';
   add(add(parent, 'div', { class: 'track' }), 'div', { style: `background:var(--${color});width:${share * 100}%` });
 }
 
@@ -124,12 +145,12 @@ function drawTiles(box, tiles) {
   }
 }
 
-function drawDays(chart, first, last, x, y) {
+function drawDays(chart, first, last, x, y, format = day) {
   let previousDay = '';
   for (let tick = 0; tick <= 7; tick++) {
     const at = first + (last - first) * tick / 7;
-    if (day(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === 7 ? 'end' : 'middle' }, day(at));
-    previousDay = day(at);
+    if (format(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === 7 ? 'end' : 'middle' }, format(at));
+    previousDay = format(at);
   }
 }
 
