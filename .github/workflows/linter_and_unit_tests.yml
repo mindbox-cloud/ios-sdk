@@ -133,19 +133,19 @@ jobs:
         cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
         .github/scripts/publish_pr_artifact.sh changed-lines-coverage "$RUNNER_TEMP/coverage.md"
 
-    - name: Generate coverage site
-      if: ${{ github.ref == 'refs/heads/develop' }}
+    - name: Export coverage
+      if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
       run: |
         curl -fsSL "https://mindbox-cloud.github.io/ios-sdk/coverage/history.json" -o /tmp/prev-history.json || echo "[]" > /tmp/prev-history.json
-        python3 .github/scripts/generate_coverage_site.py test_output/Mindbox.xcresult coverage-site /tmp/prev-history.json
+        python3 .github/scripts/export_coverage.py test_output/Mindbox.xcresult coverage-site /tmp/prev-history.json
 
-    - name: Upload coverage site
-      if: ${{ github.ref == 'refs/heads/develop' }}
+    - name: Upload coverage
+      if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: coverage-site
         path: coverage-site
-        retention-days: 1
+        retention-days: 7
 
   spm-build:
     name: SPM build

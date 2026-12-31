@@ -26,6 +26,8 @@ TEST_FUNCTION = r"^[[:space:]]*(@Test([^[:alnum:]_]|$)|([@[:alnum:]]+ )*func tes
 ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |^\s*\[!\] |^\s*- ERROR|❌|leaks found|\.swift:\d+: .*failed", re.IGNORECASE)
 NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
 FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
+RELEASE_INPUT = re.compile(r"^\s*(?:RELEASE_VERSION|ref): (\d+\.\d+\.\d+(?:-rc)?)$")
+RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml")
 STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
 
 VERSIONS = {
@@ -107,9 +109,9 @@ def failed_tests(lines):
     if "Failing tests:" in texts:
         found = []
         for text in texts[texts.index("Failing tests:") + 1:]:
-            if not (match := re.match(r"-\[(.+)\]$", text)):
+            if not (match := re.match(r"-\[(.+)\]$|(?:.+[./])?(\w+)\.(\w+\(.*\))$", text)):
                 break
-            found.append(match[1])
+            found.append(match[1] or f"{match[2]} {match[3]}")
         return found
     return []
 
@@ -148,7 +150,7 @@ def slow_tests(lines):
     tests = {}
     for _, text in lines:
         if match := re.match(r"\s*✔ (.+) \(([\d.]+) seconds\)", text):
-            name = match[1].strip('"')
+            name = re.sub(r'" with \d+ test cases?$', "", match[1]).strip('"')
             tests[name] = max(tests.get(name, 0), float(match[2]))
     return sorted(tests.items(), key=lambda test: -test[1])[:SLOW_TESTS]
 
@@ -160,6 +162,18 @@ def git(*arguments):
 def matching_lines(pattern, commit, folders):
     found = git("grep", "-cE", pattern, commit, "--", *[f"{folder}/*.swift" for folder in folders]).stdout
     return sum(int(line.rsplit(":", 1)[1]) for line in found.splitlines())
+
+
+def test_places(commit, tests):
+    places = {}
+    for test in tests:
+        suite, function = re.fullmatch(r"(?:(\w+) )?(\w+)\(.*\)|.*", test).groups()
+        found = git("grep", "-nF", "-e", f'"{test}"', "-e", f"func {function or test}(", commit, "--", *TEST_SOURCES).stdout.splitlines()
+        found = [place.split(":")[1:3] for place in found]
+        in_suite = [place for place in found if suite and suite in place[0]]
+        if len(candidates := in_suite or found) == 1:
+            places[test] = "#L".join(candidates[0])
+    return places
 
 
 def code_size(commit):
@@ -176,15 +190,18 @@ def unit_test_details(run, job, steps, lines):
     log = "\n".join(text for _, text in lines)
     build_step, to_compile = first_match(lines, steps, r"\bCompiling\b")
     test_step, to_test = first_match(lines, steps, r"^\s*[✔✖] ")
+    size, failed = code_size(run["head_sha"]), failed_tests(lines)
+    slow = slow_tests(lines) if job["conclusion"] == "success" else []
     return {
         "whole_step": test_step if test_step == build_step else None,
         "versions": {name: match[1] for name, pattern in VERSIONS.items()
                      if (match := re.search(pattern, log, re.MULTILINE))},
         "to_compile": to_compile,
         "to_test": to_test if test_step != build_step else None,
-        "size": code_size(run["head_sha"]),
-        "slow": slow_tests(lines) if job["conclusion"] == "success" else None,
-        "failed_tests": failed_tests(lines),
+        "size": size,
+        "slow": slow,
+        "failed_tests": failed,
+        "places": test_places(run["head_sha"], [name for name, _ in slow] + failed) if size else None,
     }
 
 
@@ -214,6 +231,7 @@ def record(run, job, pull=None):
         "queue": max(0, seconds(job["created_at"], job["started_at"])),
         "seconds": seconds(job["started_at"], job["completed_at"]),
         "steps": [[step["name"], time] for step in steps if (time := seconds(step["started_at"], step["completed_at"]))],
+        "release": next((match[1] for _, text in lines if (match := RELEASE_INPUT.match(text))), None) if workflow in RELEASE_WORKFLOWS else None,
         "failed_step": failed_step and failed_step["name"],
         "errors": errors(notes, lines) if failed else None,
         "log": log_end(lines, failed_step) if failed else None,
@@ -257,6 +275,8 @@ def main(path, since):
                      key=lambda job: (job["started"], job["job"]))
     for job in [job for job in history if "slow" in job][:-RUNS_WITH_SLOW_TESTS]:
         del job["slow"]
+        if not job.get("failed_tests"):
+            job.pop("places", None)
     updated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     jobs = ",\n".join(json.dumps(job, ensure_ascii=False, separators=(",", ":")) for job in history)
     Path(path).write_text(f'{{"updated":"{updated}","jobs":[\n{jobs}\n]}}\n')
