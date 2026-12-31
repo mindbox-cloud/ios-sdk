@@ -58,7 +58,7 @@ lane :runUnitTestsLane do
     xcodebuild_formatter: "xcbeautify",
     result_bundle: true,
     disable_concurrent_testing: true,
-    xcargs: "CI=true"
+    xcargs: "CI=true -collect-test-diagnostics never"
   )
 end
 
@@ -89,7 +89,7 @@ lane :threadSanitizerLane do
     disable_concurrent_testing: true,
     skip_package_dependencies_resolution: true,
     test_without_building: false,
-    xcargs: "CI=true"
+    xcargs: "CI=true -collect-test-diagnostics never"
   )
 end
 
@@ -108,6 +108,6 @@ lane :addressSanitizerLane do
     disable_concurrent_testing: true,
     skip_package_dependencies_resolution: true,
     test_without_building: false,
-    xcargs: "CI=true"
+    xcargs: "CI=true -collect-test-diagnostics never"
   )
 end
