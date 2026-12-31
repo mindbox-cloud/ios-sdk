@@ -261,7 +261,7 @@ jobs:
 
     - name: Assemble site
       run: |
-        cp .github/pages/index.html site/
+        cp -R .github/pages/. site/
         [ -f api-reference.tar ] || { echo "::error::No API reference to deploy; the published site stays as it is"; exit 1; }
         mkdir site/api
         tar -xf api-reference.tar -C site/api
