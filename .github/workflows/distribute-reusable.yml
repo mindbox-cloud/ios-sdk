@@ -80,13 +80,8 @@ jobs:
           GITLAB_HOST: ${{ secrets.GITLAB_HOST }}
           APP_PROJECT_ID: "1021"
           DEFAULT_APP_REF: develop
-
-          # SDK branch (passed to GitLab as INPUT_BRANCH)
           SOURCE_BRANCH: ${{ inputs.branch }}
-
-          # Optional App ref override (manual)
           APP_REF_OVERRIDE: ${{ inputs.app_ref }}
-
           GITLAB_TRIGGER_TOKEN: ${{ secrets.GITLAB_TRIGGER_TOKEN }}
 
           INPUT_COMMITS: ${{ env.commits }}
@@ -94,18 +89,20 @@ jobs:
         run: |
           set -euo pipefail
 
+          readonly REF_NOT_FOUND=2
+
           if [[ -z "${GITLAB_HOST:-}" ]]; then
             echo "::error::Secret GITLAB_HOST is empty: set it to the GitLab host name, without https://"
             exit 1
           fi
 
-          # Trim override so "   " becomes empty
-          APP_REF_OVERRIDE="$(printf '%s' "${APP_REF_OVERRIDE:-}" | xargs)"
+          trim() {
+            printf '%s' "$1" | xargs
+          }
 
-          # Normalize commits:
-          # - CRLF -> LF
-          # - expand literal "\n" into real newlines
-          normalize_commits() {
+          APP_REF_OVERRIDE="$(trim "${APP_REF_OVERRIDE:-}")"
+
+          with_unix_newlines() {
             local raw="${1:-}"
             raw="$(printf '%s' "$raw" | tr -d '\r')"
             if [[ "$raw" == *"\\n"* ]]; then
@@ -114,7 +111,7 @@ jobs:
             printf '%s' "$raw"
           }
 
-          COMMITS_TO_SEND="$(normalize_commits "${INPUT_COMMITS:-}")"
+          COMMITS_TO_SEND="$(with_unix_newlines "${INPUT_COMMITS:-}")"
 
           echo "SDK branch (INPUT_BRANCH): $SOURCE_BRANCH"
           echo "Manual App ref override: ${APP_REF_OVERRIDE:-<empty>}"
@@ -167,10 +164,9 @@ jobs:
               return 1
             fi
 
-            # Missing ref: GitLab returns 400 + "Reference not found"
             if [[ "$code" == "400" || "$code" == "404" ]]; then
               if [[ "$body" == *"Reference not found"* ]]; then
-                return 2
+                return "$REF_NOT_FOUND"
               fi
               echo "Got HTTP $code but it's NOT 'Reference not found'."
               echo "This can happen if pipelines are blocked for triggers by workflow:rules or job rules when CI_PIPELINE_SOURCE == 'trigger'."
@@ -187,7 +183,6 @@ jobs:
             return 1
           }
 
-          # If override is provided: try ONLY override; if missing ref -> fail
           if [[ -n "$APP_REF_OVERRIDE" ]]; then
             echo "Override provided -> trying ONLY App ref: $APP_REF_OVERRIDE"
             trigger_pipeline "$APP_REF_OVERRIDE" || rc=$?
@@ -198,7 +193,7 @@ jobs:
               exit 0
             fi
 
-            if [[ "$rc" == "2" ]]; then
+            if [[ "$rc" == "$REF_NOT_FOUND" ]]; then
               echo "ERROR: App ref not found: $APP_REF_OVERRIDE (GitLab returned 'Reference not found')"
               exit 1
             fi
@@ -207,12 +202,8 @@ jobs:
             exit 1
           fi
 
-          # No override: same branch -> fallback develop
-          desired_ref="$SOURCE_BRANCH"
-          fallback_ref="$DEFAULT_APP_REF"
-
-          echo "No override -> trying App ref: $desired_ref"
-          trigger_pipeline "$desired_ref" || rc=$?
+          echo "No override -> trying App ref: $SOURCE_BRANCH"
+          trigger_pipeline "$SOURCE_BRANCH" || rc=$?
           rc="${rc:-0}"
 
           if [[ "$rc" == "0" ]]; then
@@ -220,9 +211,9 @@ jobs:
             exit 0
           fi
 
-          if [[ "$rc" == "2" ]]; then
-            echo "Same branch not found. Falling back to: $fallback_ref"
-            trigger_pipeline "$fallback_ref"
+          if [[ "$rc" == "$REF_NOT_FOUND" ]]; then
+            echo "Same branch not found. Falling back to: $DEFAULT_APP_REF"
+            trigger_pipeline "$DEFAULT_APP_REF"
             echo "Triggered on fallback ref."
             exit 0
           fi
