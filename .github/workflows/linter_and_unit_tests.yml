@@ -105,11 +105,13 @@ jobs:
         TOTALS: ${{ steps.unit-tests-report.outputs.summary }}
         FAILED_TESTS: ${{ steps.unit-tests-report.outputs.detailed_summary }}
         REPORT_URL: ${{ steps.unit-tests-report.outputs.report_url }}
+        XCRESULT_ID: ${{ steps.xcresult.outputs.artifact-id }}
         XCRESULT_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: |
         printf '%s\n\n%s\n\n[View Unit tests report](%s)\n' "$TOTALS" "$FAILED_TESTS" "$REPORT_URL" > "$RUNNER_TEMP/tests.md"
         if [ -n "$XCRESULT_URL" ]; then
-          printf '\n[<kbd>⬇️ Download xcresult</kbd>](%s)\n' "$XCRESULT_URL" >> "$RUNNER_TEMP/tests.md"
+          size=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$XCRESULT_ID" --jq '", \(.size_in_bytes / 1048576 | round) MB"') || size=""
+          printf '\n[<kbd>⬇️ Download xcresult%s</kbd>](%s)\n' "$size" "$XCRESULT_URL" >> "$RUNNER_TEMP/tests.md"
         fi
         .github/scripts/publish_pr_artifact.sh unit-tests "$RUNNER_TEMP/tests.md"
 
