@@ -52,15 +52,22 @@ jobs:
       with:
         ruby-version: "3.4"
         bundler-cache: true
-    - name: Install yeetd
+    - name: Install simslim
+      env:
+        SIMSLIM_VERSION: v0.19.2
+        SIMSLIM_SHA256: a9cc1429d03f6a26094ae8112bb4fc4b94c39e87ee6512729048f9ea95e11e06
       run: |
-          YEETD_SHA256="adb04eb720581a32d94daef3ea61108c74494083a79f00836556a36214f354be"
-          wget -q https://github.com/biscuitehh/yeetd/releases/download/1.0/yeetd-normal.pkg
-          echo "$YEETD_SHA256  yeetd-normal.pkg" | shasum -a 256 -c -
-          sudo installer -pkg yeetd-normal.pkg -target /
-          yeetd &
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/simslim.tar.gz" "https://github.com/MobAI-App/simslim/releases/download/$SIMSLIM_VERSION/simslim-$SIMSLIM_VERSION-macos-arm64.tar.gz"
+        echo "$SIMSLIM_SHA256  $RUNNER_TEMP/simslim.tar.gz" | shasum -a 256 -c -
+        mkdir "$RUNNER_TEMP/simslim"
+        tar -xzf "$RUNNER_TEMP/simslim.tar.gz" -C "$RUNNER_TEMP/simslim" simslim
+        echo "$RUNNER_TEMP/simslim" >> "$GITHUB_PATH"
+    - name: Build unit tests
+      run: bundle exec fastlane buildUnitTestsLane
+    - name: Boot the simulator
+      run: bundle exec fastlane bootSimulatorLane
     - name: Run unit tests
-      run: bundle exec fastlane unitTestLane
+      run: bundle exec fastlane runUnitTestsLane
 
     - name: Publish unit-test summary
       id: unit-tests-report
@@ -92,7 +99,7 @@ jobs:
         path: test_output/*.xcresult
 
     - name: Link xcresult in summary
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.xcresult.outputs.artifact-url }}
       env:
         ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: echo "⬇️ [Download Mindbox.xcresult]($ART_URL) — open in Xcode for coverage & full logs" >> "$GITHUB_STEP_SUMMARY"
