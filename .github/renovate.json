@@ -19,5 +19,17 @@
       "schedule:monthly"
     ]
   },
-  "timezone": "Europe/Moscow"
+  "timezone": "Europe/Moscow",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "simslim: the version and the checksum of its archive",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": [
+        "SIMSLIM_VERSION: (?<currentValue>v[\\d.]+)\\s+SIMSLIM_SHA256: (?<currentDigest>[a-f0-9]{64})"
+      ],
+      "depNameTemplate": "MobAI-App/simslim",
+      "datasourceTemplate": "github-release-attachments"
+    }
+  ]
 }
