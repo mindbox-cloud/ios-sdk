@@ -31,6 +31,10 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
+    env:
+      CAN_PUBLISH_TO_PULL_REQUEST: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
@@ -52,12 +56,14 @@ jobs:
       run: bundle exec fastlane unitTestLane
 
     - name: Publish unit-test summary
+      id: unit-tests-report
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
       if: ${{ !cancelled() }}
       with:
         report_paths: test_output/report.junit
         check_name: Unit tests report
         detailed_summary: true
+        failed_summary_logs: true
         include_passed: false
         include_time_in_summary: true
         group_suite: true
@@ -69,9 +75,18 @@ jobs:
         require_tests: true
         fail_on_failure: true
         fail_on_parse_error: true
-        comment: ${{ github.event_name == 'pull_request' }}
-        updateComment: true
-        skip_comment_without_tests: true
+
+    - name: Publish the test results to the Artifacts tab
+      if: ${{ !cancelled() && env.CAN_PUBLISH_TO_PULL_REQUEST == 'true' && steps.unit-tests-report.outputs.summary }}
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOTALS: ${{ steps.unit-tests-report.outputs.summary }}
+        FAILED_TESTS: ${{ steps.unit-tests-report.outputs.detailed_summary }}
+        REPORT_URL: ${{ steps.unit-tests-report.outputs.report_url }}
+      run: |
+        printf '%s\n\n%s\n\n[View Unit tests report](%s)\n' "$TOTALS" "$FAILED_TESTS" "$REPORT_URL" > "$RUNNER_TEMP/tests.md"
+        .github/scripts/publish_pr_artifact.sh unit-tests "$RUNNER_TEMP/tests.md"
 
     - name: Upload xcresult bundle
       id: xcresult
