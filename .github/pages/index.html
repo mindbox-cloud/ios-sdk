@@ -50,7 +50,7 @@ const shareOf = files => { const lines = Object.values(files); return 100 * line
 function drawAttention({ releases, next }, { points, releases: measured }, { updated }) {
   const found = [], notice = (state, text, href, page) => found.push([state, text, href, page]), [latest] = releases, candidate = next.candidates.at(-1);
   if (!isRecent(updated, STALE_DAYS)) notice('outdated', `The data is old: it was last updated on ${fullDay(updated)}`, `${REPOSITORY}/actions/workflows/ci-history.yml`, 'CI history');
-  const onDevelop = history.filter(job => job.branch === 'develop' && job.result !== 'cancelled' && !names.delivery.includes(workflowOf(job.key)) && !names.upkeep.includes(workflowOf(job.key)));
+  const onDevelop = history.filter(job => job.branch === 'develop' && job.result !== 'cancelled' && !names.delivery.includes(workflowOf(job.key)) && !isUpkeep(job.key));
   for (const last of new Map(onDevelop.map(job => [job.key, job])).values()) {
     const isStillRun = names.required.includes(last.key) || time(last.started) > time(onDevelop.findLast(job => job.event === 'push')?.started) - RECENT_DAYS * DAY;
     if (isStillRun && !passed(last)) notice('outdated', `${nameOf(last.key)} failed on develop on ${fullDay(last.started)}`, jobLink(last), 'The run');

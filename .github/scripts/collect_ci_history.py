@@ -41,6 +41,7 @@ VERSIONS = {
     "fastlane": r"fastlane (\d\S*) \(Ruby",
     "ruby": r"fastlane \d\S* \(Ruby ([\d.]+)",
     "simslim": r"SIMSLIM_VERSION: v([\d.]+)",
+    "simulator": r"^Simulator: (.+, iOS [\d.]+)$",
 }
 
 
@@ -276,8 +277,12 @@ def code_size(commit):
     }
 
 
-def unit_test_details(run, job, steps, lines, watched):
+def tool_versions(lines):
     log = "\n".join(text for _, text in lines)
+    return {name: match[1] for name, pattern in VERSIONS.items() if (match := re.search(pattern, log, re.MULTILINE))}
+
+
+def unit_test_details(run, job, steps, lines, watched):
     build_step, to_compile = first_match(lines, steps, r"\bCompiling\b")
     test_step, to_test = first_match(lines, steps, r"^\s*[✔✖] ")
     size, crashed = code_size(run["head_sha"]), tests_after("Was running during a crash", lines)
@@ -285,8 +290,7 @@ def unit_test_details(run, job, steps, lines, watched):
     slow = slow_tests(lines, watched) if job["conclusion"] == "success" else []
     return {
         "whole_step": test_step if test_step == build_step else None,
-        "versions": {name: match[1] for name, pattern in VERSIONS.items()
-                     if (match := re.search(pattern, log, re.MULTILINE))},
+        "versions": tool_versions(lines),
         "to_compile": to_compile,
         "to_test": to_test if test_step != build_step else None,
         "size": size,
@@ -307,8 +311,10 @@ def record(run, job, pull=None, watched=frozenset()):
     failed = stopped or job["conclusion"] in ("failure", "timed_out", "startup_failure")
     steps = [step for step in job["steps"] if step["started_at"] and step["completed_at"]]
     failed_step = next((step for step in steps if step["conclusion"] in ("failure", "timed_out", "cancelled")), None) if failed else None
-    is_unit_tests = job_key(workflow, job["name"]) == NAMES["unitTests"]
-    lines = log_lines(job["id"]) if steps and (is_unit_tests or failed) else []
+    key = job_key(workflow, job["name"])
+    is_unit_tests = key == NAMES["unitTests"]
+    is_extended = key in NAMES["extended"]
+    lines = log_lines(job["id"]) if steps and (is_unit_tests or is_extended or failed) else []
     result = {
         "run": run["id"],
         "attempt": job["run_attempt"],
@@ -333,6 +339,9 @@ def record(run, job, pull=None, watched=frozenset()):
     }
     if is_unit_tests:
         result |= unit_test_details(run, job, steps, lines, watched)
+    elif is_extended:
+        tests = failed_tests(lines)
+        result |= {"versions": tool_versions(lines), "failed_tests": tests, "places": test_places(run["head_sha"], tests)}
     return {key: value for key, value in result.items() if value not in (None, [], {})}
 
 
