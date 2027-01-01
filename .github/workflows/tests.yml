@@ -72,6 +72,7 @@ jobs:
         report_paths: test_output/report.junit
         check_name: Unit tests
         annotate_only: true
+        check_title_template: '{{TEST_NAME}}'
         detailed_summary: true
         failed_summary_logs: true
         include_passed: false
