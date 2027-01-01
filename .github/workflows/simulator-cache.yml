@@ -1,0 +1,72 @@
+name: Simulator cache
+
+on:
+  schedule:
+    - cron: '47 0 * * *'
+  push:
+    branches:
+      - develop
+    paths:
+      - .github/workflows/simulator-cache.yml
+      - .github/actions/install-simslim/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulator-cache
+  cancel-in-progress: false
+
+jobs:
+  simulator-cache:
+    name: Simulator cache
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the image version
+        id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Look for a saved simulator
+        id: saved
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: simulator.tar.zst
+          key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('.github/actions/install-simslim/action.yml') }}
+          lookup-only: true
+
+      - name: Select Xcode
+        if: ${{ steps.saved.outputs.cache-hit != 'true' }}
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Set up Ruby
+        if: ${{ steps.saved.outputs.cache-hit != 'true' }}
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      - name: Install simslim
+        if: ${{ steps.saved.outputs.cache-hit != 'true' }}
+        uses: ./.github/actions/install-simslim
+
+      - name: Boot the simulator
+        if: ${{ steps.saved.outputs.cache-hit != 'true' }}
+        run: bundle exec fastlane bootSimulatorLane
+
+      - name: Pack the simulator
+        if: ${{ steps.saved.outputs.cache-hit != 'true' }}
+        run: bundle exec fastlane packSimulatorLane
+
+      - name: Save the simulator
+        if: ${{ steps.saved.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: simulator.tar.zst
+          key: ${{ steps.saved.outputs.cache-primary-key }}
