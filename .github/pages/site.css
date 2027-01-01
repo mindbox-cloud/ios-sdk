@@ -14,6 +14,7 @@ a:hover { text-decoration: underline; }
 .card { background: var(--card); border-radius: 14px; padding: 18px 20px; margin-bottom: 12px; box-shadow: 0 0 0 1px var(--line), 0 1px 3px #0000000a; }
 .tiles .card { margin: 0; padding: 14px 16px; }
 .value { font-size: 26px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.change { margin-left: 8px; font-size: 14px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
 .small { font-size: 13px; color: var(--muted); }
 svg { display: block; width: 100%; height: auto; margin-top: 12px; overflow: visible; }
 svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -71,6 +72,8 @@ details.group { border-top: 1px solid var(--grid); padding: 8px 0; }
 #tip dd { margin: 0; color: var(--muted); }
 .hit { cursor: pointer; }
 .hit:hover, .hit:focus { opacity: .75; outline: none; }
+.selectable { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.selection { fill: var(--blue); fill-opacity: .18; pointer-events: none; }
 .bad { color: var(--bad); }
 .good { color: var(--good); }
 [hidden] { display: none !important; }

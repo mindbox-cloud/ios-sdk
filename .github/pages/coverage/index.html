@@ -88,9 +88,9 @@ function drawSummary(version) {
     return [module, files.filter(inModule), old?.filter(inModule), value];
   })];
   drawTiles($('tiles'), tiles.map(([name, list, before, value]) => {
-    const difference = before?.length ? value - 100 * share(total(before)) : null;
-    const change = difference == null ? '' : `, ${Number(difference.toFixed(1)) ? `${signed(difference, 1)} points` : 'no change'} since ${version}`;
-    return [name, percent(value), `${number(uncovered(total(list)))} lines without a test${change}`, null, value / 100];
+    const earlier = before?.length ? 100 * share(total(before)) : null;
+    return [name, percent(value), `${number(uncovered(total(list)))} lines without a test${earlier == null ? '' : `, ${percent(earlier)} in ${version}`}`,
+      null, value / 100, earlier == null ? null : changeOf(value, earlier, 'points', true)];
   }));
 }
 

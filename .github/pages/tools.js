@@ -133,13 +133,21 @@ function drawShare(parent, share) {
   add(add(parent, 'div', { class: 'track' }), 'div', { style: `background:var(--${color});width:${share * 100}%` });
 }
 
+function changeOf(now, before, unit, moreIsBetter) {
+  const amount = Number((unit === '%' ? 100 * (now / before - 1) : now - before).toFixed(unit === 'points' ? 1 : 0));
+  if (!Number.isFinite(amount)) return null;
+  const sign = amount < 0 ? '−' : amount ? '+' : '', state = !amount || moreIsBetter == null ? 'small' : amount > 0 === moreIsBetter ? 'good' : 'bad';
+  return { amount, text: `${sign}${Math.abs(amount)}${unit === 'points' ? ' points' : unit}`, state };
+}
+
 function drawTiles(box, tiles) {
   box.replaceChildren();
   box.className = tiles.length % 3 ? 'tiles four' : 'tiles';
-  for (const [name, value, note, href, share] of tiles) {
+  for (const [name, value, note, href, share, change] of tiles) {
     const tile = add(box, 'div', { class: 'card' }), title = add(tile, 'div', { class: 'small' }, href ? null : name);
     if (href) add(title, 'a', { href }, name);
-    add(tile, 'div', { class: 'value' }, value);
+    const shown = add(tile, 'div', { class: 'value' }, value);
+    if (change?.amount) add(shown, 'span', { class: `change ${change.state}` }, change.text);
     if (share != null) drawShare(tile, share);
     add(tile, 'div', { class: 'small' }, note);
   }
@@ -152,6 +160,38 @@ function drawDays(chart, first, last, x, y, format = day) {
     if (format(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === 7 ? 'end' : 'middle' }, format(at));
     previousDay = format(at);
   }
+}
+
+function selectable(chart, { left, right, top, bottom, choose }) {
+  const place = event => {
+    const box = chart.getBoundingClientRect();
+    return Math.min(right, Math.max(left, (event.clientX - box.x) / box.width * chart.viewBox.baseVal.width));
+  };
+  chart.classList.add('selectable');
+  chart.addEventListener('pointerdown', pressed => {
+    if (pressed.pointerType === 'touch' || pressed.button) return;
+    const start = place(pressed), watched = new AbortController(), { signal } = watched;
+    let area;
+    addEventListener('pointermove', event => {
+      const end = place(event);
+      if (!area && Math.abs(end - start) < 8) return;
+      hideTip();
+      area ??= add(chart, 'rect', { class: 'selection', y: top, height: bottom - top });
+      area.setAttribute('x', Math.min(start, end));
+      area.setAttribute('width', Math.abs(end - start));
+    }, { signal });
+    addEventListener('pointercancel', () => { watched.abort(); area?.remove(); }, { signal });
+    addEventListener('pointerup', event => {
+      watched.abort();
+      if (!area) return;
+      area.remove();
+      const ignoreClick = click => { click.stopPropagation(); click.preventDefault(); };
+      addEventListener('click', ignoreClick, true);
+      setTimeout(() => removeEventListener('click', ignoreClick, true));
+      const end = place(event);
+      choose(Math.min(start, end), Math.max(start, end));
+    }, { signal });
+  });
 }
 
 function niceStep(longest, steps) {
