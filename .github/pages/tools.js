@@ -137,7 +137,7 @@ function changeOf(now, before, unit, moreIsBetter) {
   const amount = Number((unit === '%' ? 100 * (now / before - 1) : now - before).toFixed(unit === 'points' ? 1 : 0));
   if (!Number.isFinite(amount)) return null;
   const sign = amount < 0 ? '−' : amount ? '+' : '', state = !amount || moreIsBetter == null ? 'small' : amount > 0 === moreIsBetter ? 'good' : 'bad';
-  return { amount, text: `${sign}${Math.abs(amount)}${unit === 'points' ? ' points' : unit}`, state };
+  return { amount, text: `${sign}${number(Math.abs(amount))}${unit === 'points' ? ' points' : unit}`, state };
 }
 
 function drawTiles(box, tiles) {

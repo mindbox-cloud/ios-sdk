@@ -22,7 +22,7 @@ LOG_LINES = 40
 LOG_WIDTH = 300
 SDK_SOURCES = ("Mindbox", "MindboxLogger", "MindboxNotifications", "MindboxShared", "SDKVersionProvider")
 TEST_SOURCES = ("MindboxTests", "MindboxLoggerTests", "MindboxNotificationsTests")
-TEST_FUNCTION = r"^[[:space:]]*(@Test([^[:alnum:]_]|$)|([@[:alnum:]]+ )*func test[[:alnum:]_]*\()"
+TEST_OR_FUNCTION = r"@Test([^[:alnum:]_]|$)|func [[:alnum:]_]+"
 
 ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |^\s*\[!\] |^\s*- ERROR|❌|leaks found|\.swift:\d+: .*failed", re.IGNORECASE)
 NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
@@ -192,9 +192,30 @@ def git(*arguments):
     return subprocess.run(["git", *arguments], capture_output=True, text=True, env=os.environ | {"TZ": "UTC"})
 
 
+def swift_files(folders):
+    return [f"{folder}/*.swift" for folder in folders]
+
+
 def matching_lines(pattern, commit, folders):
-    found = git("grep", "-cE", pattern, commit, "--", *[f"{folder}/*.swift" for folder in folders]).stdout
+    found = git("grep", "-cE", pattern, commit, "--", *swift_files(folders)).stdout
     return sum(int(line.rsplit(":", 1)[1]) for line in found.splitlines())
+
+
+def count_tests(commit):
+    swift_testing = xctest = 0
+    is_marked = False
+    for line in git("grep", "-hE", TEST_OR_FUNCTION, commit, "--", *swift_files(TEST_SOURCES)).stdout.splitlines():
+        if line.lstrip().startswith("//"):
+            continue
+        has_mark = re.search(r"(^|\s)@Test\b", line)
+        function = re.search(r"\bfunc (\w+)(\(\))?", line)
+        swift_testing += bool(has_mark)
+        if function:
+            xctest += function[1].startswith("test") and bool(function[2]) and not has_mark and not is_marked
+            is_marked = False
+        elif has_mark:
+            is_marked = True
+    return swift_testing, xctest
 
 
 def current_branches(pulls):
@@ -224,7 +245,7 @@ def code_size(commit):
     if git("cat-file", "-e", commit).returncode and git("fetch", "--quiet", "origin", commit).returncode:
         return None
     return {
-        "tests": matching_lines(TEST_FUNCTION, commit, TEST_SOURCES),
+        "tests": sum(count_tests(commit)),
         "sdk_lines": matching_lines("", commit, SDK_SOURCES),
         "test_lines": matching_lines("", commit, TEST_SOURCES),
     }
