@@ -1,0 +1,37 @@
+name: SPM build
+
+on:
+  push:
+    branches:
+      - develop
+      - mission/*
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spm-build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  spm-build:
+    name: SPM build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+    - name: Check out the code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+      with:
+        xcode-version: latest-stable
+    - name: Build the Swift package
+      run: |
+        rm -rf Mindbox.xcodeproj
+        xcodebuild build -quiet -scheme Mindbox-Package -destination 'generic/platform=iOS Simulator'

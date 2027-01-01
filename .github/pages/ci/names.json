@@ -8,7 +8,8 @@
     },
     "jobs": {
       "linter_and_unit_tests.yml / build": "tests.yml / Unit tests",
-      "linter_and_unit_tests.yml / SPM build": "tests.yml / SPM build",
+      "linter_and_unit_tests.yml / SPM build": "spm-build.yml / SPM build",
+      "tests.yml / SPM build": "spm-build.yml / SPM build",
       "linter_and_unit_tests.yml / SwiftLint": "swiftlint.yml / SwiftLint",
       "linter_and_unit_tests.yml / api-reference-version": "github-pages.yml / Changes",
       "linter_and_unit_tests.yml / api-reference": "github-pages.yml / API reference",

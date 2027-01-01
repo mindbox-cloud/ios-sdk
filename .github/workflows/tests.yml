@@ -26,7 +26,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      checks: write
       pull-requests: write
     env:
       CAN_PUBLISH_TO_PULL_REQUEST: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -71,7 +70,9 @@ jobs:
       if: ${{ !cancelled() }}
       with:
         report_paths: test_output/report.junit
-        check_name: Unit tests report
+        check_name: Unit tests
+        annotate_only: true
+        check_title_template: '{{TEST_NAME}}'
         detailed_summary: true
         failed_summary_logs: true
         include_passed: false
@@ -107,11 +108,11 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         TOTALS: ${{ steps.unit-tests-report.outputs.summary }}
         FAILED_TESTS: ${{ steps.unit-tests-report.outputs.detailed_summary }}
-        REPORT_URL: ${{ steps.unit-tests-report.outputs.report_url }}
+        REPORT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         XCRESULT_ID: ${{ steps.xcresult.outputs.artifact-id }}
         XCRESULT_URL: ${{ steps.xcresult.outputs.artifact-url }}
       run: |
-        printf '%s\n\n%s\n\n[View Unit tests report](%s)\n' "$TOTALS" "$FAILED_TESTS" "$REPORT_URL" > "$RUNNER_TEMP/tests.md"
+        printf '%s\n\n%s\n\n[View the full report](%s)\n' "$TOTALS" "$FAILED_TESTS" "$REPORT_URL" > "$RUNNER_TEMP/tests.md"
         if [ -n "$XCRESULT_URL" ]; then
           size=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$XCRESULT_ID" --jq '", \(.size_in_bytes / 1048576 | round) MB"') || size=""
           printf '\n[<kbd>⬇️ Download xcresult%s</kbd>](%s)\n' "$size" "$XCRESULT_URL" >> "$RUNNER_TEMP/tests.md"
@@ -144,19 +145,3 @@ jobs:
       with:
         name: coverage-report
         path: coverage.json
-
-  spm-build:
-    name: SPM build
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-    - name: Check out the code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Select Xcode
-      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-      with:
-        xcode-version: latest-stable
-    - name: Build the Swift package
-      run: |
-        rm -rf Mindbox.xcodeproj
-        xcodebuild build -quiet -scheme Mindbox-Package -destination 'generic/platform=iOS Simulator'
