@@ -1,19 +1,33 @@
-name: Distribute PushOk (Develop / Mission push)
+name: PushOk build (develop, mission)
 
-# A merged stack lands as one push but closes every PR in it, so a pull_request
-# trigger would build the same branch tip once per PR.
+# Not pull_request: a merged stack closes every PR in it but lands as one push
 on:
   push:
     branches:
       - develop
       - mission/*
+    paths-ignore:
+      - .github/**
+      - "**/*.md"
+      - MindboxTests/**
+      - MindboxLoggerTests/**
+      - MindboxNotificationsTests/**
+      - TestPlans/**
+      - Mindbox.xcodeproj/**
+      - Example/**
+      - fastlane/**
+      - Gemfile
+      - Gemfile.lock
+      - .gitleaks.toml
+      - .swiftlint.yml
+      - .spi.yml
 
 permissions:
   contents: read
 
 jobs:
   call-reusable:
-    # Creating a mission branch is a push too, with nothing new to distribute.
+    name: PushOk
     if: ${{ !github.event.created }}
     uses: ./.github/workflows/distribute-reusable.yml
     with:

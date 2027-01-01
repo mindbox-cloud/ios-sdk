@@ -108,7 +108,7 @@ breakages=${breakages%$'\n'}
   fi
   printf '\n<details open><summary>All changes of public declarations</summary>\n\n'
   printf "The check above does not see an added \`@MainActor\`, a lost \`@objc\` or a raised minimum iOS version. Look for them here.\n\n~~~diff\n"
-  diff -U0 "$work/old/signatures.txt" "$work/new/signatures.txt" | grep -vE '^(---|\+\+\+|@@)' || true
+  diff -U0 "$work/old/signatures.txt" "$work/new/signatures.txt" | grep -vE '^(---|\+\+\+|@@)' | tee "${CHANGES:-/dev/null}" || true
   printf '~~~\n\n</details>\n'
 } | report
 
