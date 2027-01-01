@@ -11,6 +11,8 @@ import UIKit
 import WebKit
 @_spi(Internal) @testable import Mindbox
 
+@MainActor private let bridgelessNavigationFactory = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+
 @Suite("MindboxWebBridge release", .tags(.webView))
 @MainActor
 struct MindboxWebBridgeReleaseTests {
@@ -77,7 +79,6 @@ struct MindboxWebBridgeStalenessTests {
     private let webView: WKWebView
     private let bridge: MindboxWebBridge
     private let spy: DelegateSpy
-    private let bridgelessNavigationFactory = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
 
     init() {
         webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
@@ -222,7 +223,6 @@ struct MindboxWebBridgeMessageGateTests {
     private let webView: WKWebView
     private let bridge: MindboxWebBridge
     private let spy: MessageSpy
-    private let bridgelessNavigationFactory = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
 
     init() {
         webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
@@ -714,7 +714,6 @@ private final class AnswerBed {
     private(set) var dataPushConfirmations = 0
 
     private let webView: EvaluationSpyWebView
-    private let bridgelessNavigationFactory = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
     private var host: WebBridgeHost?
 
     var overlay: TransparentView? { host as? TransparentView }

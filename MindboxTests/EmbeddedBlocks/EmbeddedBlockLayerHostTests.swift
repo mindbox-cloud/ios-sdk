@@ -274,6 +274,7 @@ struct EmbeddedBlockLayerHostTests {
         let host = EmbeddedBlockLayerHost(container: container, coveredContent: { covered })
         let content = UIView()
         let field = UITextField()
+        field.inputView = UIView()
         content.addSubview(field)
         host.show(content)
         try #require(field.becomeFirstResponder())
