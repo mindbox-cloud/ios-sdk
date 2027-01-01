@@ -56,11 +56,11 @@ jobs:
       - name: Compare with the published site
         id: published
         env:
-          KEY: ${{ steps.release.outputs.key }}
+          VERSION: ${{ steps.release.outputs.key }} ${{ hashFiles('.github/pages/**') }}
         run: |
           published=$(curl -fsSL --retry 3 https://mindbox-cloud.github.io/ios-sdk/api/version.txt || true)
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$published" = "$KEY" ]; then
-            echo "The site already has this API reference"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$published" = "$VERSION" ]; then
+            echo "The site already has these pages and this API reference"
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -140,13 +140,13 @@ jobs:
 
       - name: Assemble the site
         env:
-          KEY: ${{ steps.cached.outputs.cache-matched-key || needs.check.outputs.key }}
+          VERSION: ${{ steps.cached.outputs.cache-matched-key || needs.check.outputs.key }} ${{ hashFiles('.github/pages/**') }}
         run: |
           cp -R .github/pages site
           [ -f api-reference.tar ] || { echo "::error::No API reference to deploy; the published site stays as it is"; exit 1; }
           mkdir site/api
           tar -xf api-reference.tar -C site/api
-          printf '%s' "$KEY" > site/api/version.txt
+          printf '%s' "$VERSION" > site/api/version.txt
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

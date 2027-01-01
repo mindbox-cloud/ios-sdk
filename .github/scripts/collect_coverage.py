@@ -47,9 +47,9 @@ def files_of(targets):
                              for file in target["files"]} for target in targets}
 
 
-def point_of(sha, artifact, targets):
+def point_of(sha, targets):
     covered, executable = (sum(target[lines] for target in targets) for lines in ("coveredLines", "executableLines"))
-    return {"ts": artifact["created_at"], "sha": sha, "coverage": round(100 * covered / executable, 2),
+    return {"ts": git("log", "-1", "--format=%cI", sha).stdout.strip(), "sha": sha, "coverage": round(100 * covered / executable, 2),
             "targets": {target["name"]: round(100 * target["lineCoverage"], 2) for target in targets}}
 
 
@@ -78,7 +78,7 @@ def add_points(data, artifacts):
         place, targets = older[-1] + 1 if older else 0, report(added[sha])
         if place == len(points):
             data["files"] = files_of(targets)
-        points.insert(place, point_of(sha, added[sha], targets))
+        points.insert(place, point_of(sha, targets))
     if added:
         merges(points, added)
     data["points"] = points[-KEPT_POINTS:]

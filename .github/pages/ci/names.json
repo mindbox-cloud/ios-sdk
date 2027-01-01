@@ -7,6 +7,14 @@
       "linter_and_unit_tests.yml / api-reference": "site.yml / Build the API reference",
       "linter_and_unit_tests.yml / pages": "site.yml / Publish the site"
     },
-    "steps": {}
+    "steps": {
+      "Look up the built API reference": "Look for the built API reference",
+      "Download API reference": "Download the new API reference",
+      "Cache API reference": "Keep the new API reference in the cache",
+      "Restore API reference": "Take the API reference from the cache",
+      "Assemble site": "Assemble the site",
+      "Run actions/upload-pages-artifact": "Upload the site",
+      "Collect the coverage of releases": "Collect the coverage"
+    }
   }
 }
