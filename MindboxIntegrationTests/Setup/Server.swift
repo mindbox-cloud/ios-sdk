@@ -14,6 +14,7 @@ struct ServerRequest: Sendable {
     fileprivate let data: Data
 
     var body: [String: Any] { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
+    var bodyText: String { JSONText.of(data, uuidsHidden: true) }
 
     var name: String { parameter("operation") ?? url.deletingPathExtension().lastPathComponent }
     var endpoint: String? { parameter("endpointId") ?? body["endpointId"] as? String }
@@ -135,9 +136,7 @@ final class Network: URLProtocol, @unchecked Sendable {
         let endpoint = received.isConfig ? received.name : received.endpoint ?? ""
         guard received.isConfig || received.isOperation,
               let server = Self.servers.withLock({ $0[endpoint] }) else {
-            Issue.record("A request no server answers: \(url)")
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
-            return
+            fatalError("A request no server answers: \(url)")
         }
         server.receive(received) { status, json in
             guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else { return }
