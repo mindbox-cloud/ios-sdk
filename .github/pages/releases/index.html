@@ -163,7 +163,8 @@ const notIn = (candidate, changes) => changes.filter(change => !candidate.change
 
 function stageSwitch(box, release, current) {
   if (!release.candidates.length) return;
-  const stages = [[release.version || 'next', release.version || 'develop'], ...release.candidates.toReversed().map(({ tag }) => [tag, tag])];
+  const nameOf = tag => release.candidates.length > 1 || release.version && tag !== `${release.version}-rc` ? `Release candidate ${tag}` : 'Release candidate';
+  const stages = [[release.version || 'next', release.version ? 'Stable' : 'develop'], ...release.candidates.toReversed().map(({ tag }) => [tag, nameOf(tag)])];
   const root = add(box, 'nav', { class: 'choice stages' });
   for (const [id, name] of stages) add(root, 'a', { href: `#${id}`, ...(id === current && { 'aria-current': 'page' }) }, name);
 }
