@@ -52,6 +52,12 @@
          <TestPlanReference
             reference = "container:TestPlans/AddressSanitizer.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:TestPlans/MemoryAndCoreData.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:TestPlans/SaudiArabia.xctestplan">
+         </TestPlanReference>
       </TestPlans>
       <Testables>
          <TestableReference
