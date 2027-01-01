@@ -1,4 +1,4 @@
-name: Mindbox spec repo
+name: Publish podspecs
 
 on:
   workflow_call:

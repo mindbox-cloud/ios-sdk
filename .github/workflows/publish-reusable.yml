@@ -1,4 +1,4 @@
-name: SDK release (reusable)
+name: Publish SDK (reusable)
 
 on:
   workflow_call:

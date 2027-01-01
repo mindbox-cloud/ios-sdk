@@ -1,4 +1,4 @@
-name: Release branch
+name: Prepare release
 
 on:
   workflow_dispatch:

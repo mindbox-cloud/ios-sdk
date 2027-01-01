@@ -1,4 +1,4 @@
-name: PushOk build (manual)
+name: Build PushOk (manual)
 
 on:
   workflow_dispatch:

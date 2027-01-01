@@ -56,6 +56,8 @@ struct PushDeliveryConfirmerTests {
         #expect(PushDeliveryConfirmationStub.requests(to: target).count == 1)
     }
 
+    // FIXME: Takes 6 s of real time. Let PushDeliveryConfirmationSender.init build its URLSessionConfiguration
+    // in an internal static function, then check timeoutIntervalForResource here instead of waiting for it.
     @Test("The time limit covers the whole redirect chain, the redirect hop gets no fresh time")
     func timeoutCoversRedirectChain() async throws {
         let target = PushDeliveryConfirmationStub.makeHost(answering: .silence)
@@ -297,6 +299,8 @@ struct PushDeliveryConfirmerTests {
         #expect(elapsed >= 0.9)
     }
 
+    // FIXME: Takes 5 s of real time. Inject the clock and the pause of PushDeliveryConfirmer (wait(until:), monotonicTime())
+    // through its init, the way now is, then move the time by hand here.
     @Test("After an attempt that used up its time the next one goes at once")
     func slowFailureDoesNotAddPause() async throws {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .sequence([.delayedStatus(500, after: 5.1), .status(200)]))
@@ -322,7 +326,7 @@ struct PushDeliveryConfirmerTests {
 
     @Test("Every attempt recomputes dateTimeOffset from the receive time")
     func offsetGrows() async throws {
-        let host = PushDeliveryConfirmationStub.makeHost(answering: .delayedStatus(500, after: 0.2))
+        let host = PushDeliveryConfirmationStub.makeHost(answering: .delayedStatus(500, after: 0.05))
         let confirmer = PushDeliveryConfirmer(sender: .stubbed(), store: PushDeliveryConfirmationStore.temporary(), attemptInterval: 0)
 
         await confirmer.start(try confirmation(host: host, receivedAt: Date().addingTimeInterval(-5))).value
@@ -330,7 +334,7 @@ struct PushDeliveryConfirmerTests {
         let offsets = offsets(to: host)
         try #require(offsets.count == 3)
         #expect(offsets[0] >= 5000)
-        #expect(offsets[2] >= offsets[0] + 300)
+        #expect(offsets[2] >= offsets[0] + 90)
     }
 
     @Test("Without a store the confirmer still tries three times")
@@ -465,7 +469,7 @@ struct PushDeliveryConfirmerTests {
         let host = PushDeliveryConfirmationStub.makeHost(answering: .silence)
         let store = PushDeliveryConfirmationStore.temporary()
 
-        let content = await show(userInfo: userInfo(host: host), confirmer: PushDeliveryConfirmer(sender: .stubbed(timeout: 0.3), store: store, attemptInterval: 0))
+        let content = await show(userInfo: userInfo(host: host), confirmer: PushDeliveryConfirmer(sender: .stubbed(timeout: 0.05), store: store, attemptInterval: 0))
 
         #expect(store.fileExtensions == ["json"])
         #expect(content.categoryIdentifier == Constants.categoryIdentifier)

@@ -1,4 +1,4 @@
-name: SDK release (manual)
+name: Publish SDK (manual)
 
 on:
   workflow_dispatch:
