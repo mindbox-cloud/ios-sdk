@@ -35,6 +35,7 @@ jobs:
             echo "Extracted SDK version: $SDK_VERSION"
       - name: Create the tag
         run: |
+            set -o pipefail
             TAGGED=$(git ls-remote --tags origin "refs/tags/$SDK_VERSION" "refs/tags/$SDK_VERSION^{}" | tail -1 | cut -c1-9)
             if [ -n "$TAGGED" ]; then
               echo "::error::Tag $SDK_VERSION already exists on commit $TAGGED. To finish its release, use \"Re-run failed jobs\" in the run that made the tag. To release this commit, delete the tag first."
