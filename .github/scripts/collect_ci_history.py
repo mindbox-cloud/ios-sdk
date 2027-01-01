@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from functools import cache
@@ -17,6 +18,8 @@ SKIPPED_BRANCHES = re.compile(r"^probe/|ci-probe|^test/failed-run-post$")
 RUNS_WITH_SLOW_TESTS = 30
 KEPT_DAYS = 365
 SLOW_TESTS = 20
+SLOW_SECONDS = 1
+SLOW_RUNS_TO_WATCH = 5
 MOST_ERRORS = 10
 LOG_LINES = 40
 LOG_WIDTH = 300
@@ -184,13 +187,30 @@ def first_match(lines, steps, pattern):
     return step["name"] if step else None, seconds(step["started_at"], time) if step else None
 
 
-def slow_tests(lines):
+def slow_tests(lines, watched):
     tests = {}
     for _, text in lines:
         if match := re.match(r"\s*✔ (.+) \(([\d.]+) seconds\)", text):
             name = re.sub(r'" with \d+ test cases?$', "", match[1]).strip('"')
             tests[name] = max(tests.get(name, 0), float(match[2]))
-    return sorted(tests.items(), key=lambda test: -test[1])[:SLOW_TESTS]
+    ordered = sorted(tests.items(), key=lambda test: -test[1])
+    return ordered[:SLOW_TESTS] + [(name, time) for name, time in ordered[SLOW_TESTS:] if name in watched]
+
+
+def tests_to_watch(times, history):
+    slow = Counter(name for job in history for name, time in job.get("slow", []) if time >= SLOW_SECONDS)
+    return set(times) | {name for name, runs in slow.items() if runs >= SLOW_RUNS_TO_WATCH}
+
+
+def develop_test_times(times, history):
+    watched, kept = tests_to_watch(times, history), {str(job["job"]) for job in history}
+    times = {name: {job: time for job, time in times.get(name, {}).items() if job in kept} for name in sorted(watched)}
+    for job in history:
+        if job["branch"] == "develop" and job["event"] != "pull_request":
+            for name, time in job.get("slow", []):
+                if name in watched:
+                    times[name][str(job["job"])] = time
+    return {name: jobs for name, jobs in times.items() if jobs}
 
 
 def git(*arguments):
@@ -256,13 +276,13 @@ def code_size(commit):
     }
 
 
-def unit_test_details(run, job, steps, lines):
+def unit_test_details(run, job, steps, lines, watched):
     log = "\n".join(text for _, text in lines)
     build_step, to_compile = first_match(lines, steps, r"\bCompiling\b")
     test_step, to_test = first_match(lines, steps, r"^\s*[✔✖] ")
     size, crashed = code_size(run["head_sha"]), tests_after("Was running during a crash", lines)
     failed = [test for test in failed_tests(lines) if test not in crashed]
-    slow = slow_tests(lines) if job["conclusion"] == "success" else []
+    slow = slow_tests(lines, watched) if job["conclusion"] == "success" else []
     return {
         "whole_step": test_step if test_step == build_step else None,
         "versions": {name: match[1] for name, pattern in VERSIONS.items()
@@ -280,7 +300,7 @@ def unit_test_details(run, job, steps, lines):
     }
 
 
-def record(run, job, pull=None):
+def record(run, job, pull=None, watched=frozenset()):
     workflow = Path(run["path"]).name
     notes = annotations(job["id"]) if job["conclusion"] != "success" else []
     stopped = job["conclusion"] == "cancelled" and any(STOPPED_BY_GITHUB.search(note) for note in notes)
@@ -312,7 +332,7 @@ def record(run, job, pull=None):
         "log": log_end(lines, failed_step) if failed else None,
     }
     if is_unit_tests:
-        result |= unit_test_details(run, job, steps, lines)
+        result |= unit_test_details(run, job, steps, lines, watched)
     return {key: value for key, value in result.items() if value not in (None, [], {})}
 
 
@@ -327,27 +347,30 @@ def finished_runs(since):
         start = end + timedelta(days=1)
 
 
-def records(run, known, pulls):
+def records(run, known, pulls, watched):
     jobs, seen, pull = [], set(), pull_of(run, pulls)
     for job in sorted(pages(f"actions/runs/{run['id']}/jobs?filter=all", "jobs"), key=lambda job: job["run_attempt"]):
         ran = job["conclusion"] != "skipped" and (job["completed_at"] or "") > (job["started_at"] or "")
         carried_over = (job["name"], job["started_at"]) in seen
         seen.add((job["name"], job["started_at"]))
         if ran and not carried_over and (run["id"], job["run_attempt"]) not in known:
-            jobs.append(record(run, job, pull))
+            jobs.append(record(run, job, pull, watched))
     return jobs
 
 
 def main(path, since):
-    history = json.loads(Path(path).read_text())["jobs"] if Path(path).exists() else []
+    saved = json.loads(Path(path).read_text()) if Path(path).exists() else {"jobs": []}
+    history, times = saved["jobs"], saved.get("testTimes", {})
+    watched = tests_to_watch(times, history)
     known = {(job["run"], job["attempt"]) for job in history}
     pulls = list(pages("pulls?state=all"))
     with ThreadPoolExecutor(8) as pool:
         runs = {run["id"]: run for run in finished_runs(since) if (run["id"], run["run_attempt"]) not in known}.values()
-        added = [job for jobs in pool.map(lambda run: records(run, known, pulls), runs) for job in jobs]
+        added = [job for jobs in pool.map(lambda run: records(run, known, pulls, watched), runs) for job in jobs]
     oldest = (datetime.now(timezone.utc) - timedelta(days=KEPT_DAYS)).strftime("%Y-%m-%d")
     history = sorted((job for job in history + added if job["started"] >= oldest),
                      key=lambda job: (job["started"], job["job"]))
+    times = develop_test_times(times, history)
     for job in [job for job in history if "slow" in job][:-RUNS_WITH_SLOW_TESTS]:
         del job["slow"]
         if not job.get("failed_tests") and not job.get("crashed_tests"):
@@ -355,10 +378,10 @@ def main(path, since):
     fixes = flaky_fixes(pulls)
     tests = {test for job in history for test in job.get("failed_tests", [])} | {test for fix in fixes for test in fix["tests"]}
     branches = current_branches(pulls)
-    flaky = json.dumps({"flakyFixes": fixes, "goneTests": sorted(test for test in tests if is_gone(test, branches))}, ensure_ascii=False, separators=(",", ":"))
+    tests_data = json.dumps({"testTimes": times, "flakyFixes": fixes, "goneTests": sorted(test for test in tests if is_gone(test, branches))}, ensure_ascii=False, separators=(",", ":"))
     updated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     jobs = ",\n".join(json.dumps(job, ensure_ascii=False, separators=(",", ":")) for job in history)
-    Path(path).write_text(f'{{"updated":"{updated}",{flaky[1:-1]},"jobs":[\n{jobs}\n]}}\n')
+    Path(path).write_text(f'{{"updated":"{updated}",{tests_data[1:-1]},"jobs":[\n{jobs}\n]}}\n')
     print(f"{len(added)} new jobs, {len(history)} in total")
 
 

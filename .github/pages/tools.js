@@ -117,7 +117,7 @@ function table(id, columns, rows, { empty = 'Nothing in this period.', targets, 
   const numeric = column => column.startsWith('#');
   columns.forEach((column, index) => {
     const isSorted = index === sorted, cell = add(head, 'th', { ...(numeric(column) && { class: 'number' }), ...(isSorted && { 'aria-sort': descending ? 'descending' : 'ascending' }) });
-    if (!column || rows.some(row => row[index]?.draw)) return cell.append(column);
+    if (!column || rows.some(row => row[index]?.draw)) return cell.append(column.replace('#', ''));
     add(cell, 'button', {}, `${column.replace('#', '')}${isSorted ? (descending ? ' ↓' : ' ↑') : ''}`).onclick = () => {
       sorting[id] = [index, isSorted ? !descending : numeric(column) || rows.some(row => typeof row[index]?.sort === 'number')];
       keepFocus(box, () => table(id, columns, rows, { empty, targets, sort, most }));
