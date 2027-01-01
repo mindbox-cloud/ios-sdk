@@ -15,10 +15,12 @@ from urllib.parse import unquote
 # What the page draws only with data: a table without rows and a chart without runs say so in words.
 DRAWN = {
     "": ["api .value", "coverage .value", "ci .value", "releases .value", "attention .summary"],
-    "ci/": ["tiles .card"],
+    "ci/": ["tabs a", "upkeep-list td"],
     "ci/?period=all#tests": ["durations circle", "shifts td", "growth circle", "steps rect"],
-    "ci/?period=all#health": ["progress-tiles .card", "progress rect", "slowest td"],
-    "ci/?period=all#jobs": ["job-list td", "waiting-tiles .card", "pushes rect", "push rect"],
+    "ci/?period=all#suite": ["progress-tiles .card", "progress rect", "slowest td"],
+    "ci/?period=all#checks": ["check-list td", "upkeep-list td", "waiting-tiles .card", "pushes rect", "push rect"],
+    "ci/#delivery": ["delivery-tiles .card", "publishings rect", "publishing rect", "delivery-list td"],
+    "ci/?period=all#jobs/linter_and_unit_tests.yml%20%2F%20SwiftLint": ["job-head h2=SwiftLint", "durations circle"],
     "releases/": ["menu a", "version .card"],
     "releases/#compare": ["version circle", "sizes td", "process td"],
     "releases/?stages=all#compare": ["process td"],
