@@ -64,7 +64,6 @@ final class App {
         }
         let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         delivery.canScheduleOperations = false
-        DI.injectOrFail(DatabaseRepositoryProtocol.self).onObjectsDidChange = nil
         delivery.cancelAllOperations(restartsRequestedPass: false)
     }
 
