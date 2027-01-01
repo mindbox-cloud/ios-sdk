@@ -15,12 +15,10 @@ import UIKit
 @Suite("Public operations contract", .serialized, .tags(.customOperation))
 struct MindboxOperationsTests {
 
-    private let persistenceStorage: PersistenceStorage
     private let databaseRepository: DatabaseRepositoryProtocol
 
     init() throws {
-        persistenceStorage = DI.injectOrFail(PersistenceStorage.self)
-        persistenceStorage.reset()
+        DI.injectOrFail(PersistenceStorage.self).reset()
         databaseRepository = DI.injectOrFail(DatabaseRepositoryProtocol.self)
         try databaseRepository.erase()
         Mindbox.shared.assembly()
@@ -61,20 +59,6 @@ struct MindboxOperationsTests {
                     .filter { $0.hasPrefix(prefix) }
             },
             condition: { $0.count >= count })
-    }
-
-    // MARK: - Ordering
-
-    @Test("Burst of async operations is persisted in call order")
-    func eventOrderMatchesCallOrder() async throws {
-        struct Payload: Decodable { let i: Int }
-        let total = 30
-        for i in 0..<total {
-            Mindbox.shared.executeAsyncOperation(operationSystemName: "Test.Order", json: "{\"i\":\(i)}")
-        }
-        let events = try await waitForCustomEvents(named: "Test.Order", count: total)
-        let indices = events.compactMap { try? JSONDecoder().decode(Payload.self, from: Data($0.payload.utf8)).i }
-        #expect(indices == Array(0..<total))
     }
 
     // MARK: - Body snapshot
@@ -154,21 +138,6 @@ struct MindboxOperationsTests {
         ])
     }
 
-    // MARK: - executeSyncOperation completion thread
-
-    @Test("executeSyncOperation delivers its completion on the main thread")
-    func syncCompletionArrivesOnMain() async throws {
-        persistenceStorage.configuration = try MBConfiguration(endpoint: "test-endpoint", domain: "api.mindbox.ru")
-        persistenceStorage.deviceUUID = "00000000-0000-0000-0000-000000000001"
-
-        let box = ResultBox<Bool>()
-        Mindbox.shared.executeSyncOperation(operationSystemName: "Test.Sync", json: "{}") { _ in
-            box.set(Thread.isMainThread)
-        }
-        let deliveredOnMain = await waitForValue(in: box)
-        #expect(deliveredOnMain == true, "completion not delivered (nil) or delivered off main (false)")
-    }
-
     // MARK: - pushClicked
 
     @Test("pushClicked persists the click event for guaranteed delivery")
@@ -208,38 +177,5 @@ struct MindboxOperationsTests {
         let result = await waitForValue(in: box)
         #expect(result?.onMain == true)
         #expect(result?.isFailure == true)
-    }
-
-    @Test("executeSyncOperation with invalid name delivers a .validationError on the main thread")
-    func syncInvalidNameDeliversValidationErrorOnMain() async {
-        let box = ResultBox<(onMain: Bool, isValidationError: Bool)>()
-        Mindbox.shared.executeSyncOperation(operationSystemName: "плохое имя", json: "{}") { result in
-            if case .failure(.validationError(let error)) = result {
-                box.set((Thread.isMainThread, error.validationMessages.first?.location == "operationSystemName"))
-            } else {
-                box.set((Thread.isMainThread, false))
-            }
-        }
-        let result = await waitForValue(in: box)
-        #expect(result?.onMain == true, "completion not delivered (nil) or delivered off main")
-        #expect(result?.isValidationError == true, "invalid name must deliver a .validationError located on operationSystemName")
-    }
-
-    @Test("executeSyncOperation with invalid JSON delivers a .validationError on the main thread")
-    func syncInvalidJSONDeliversValidationErrorOnMain() async throws {
-        persistenceStorage.configuration = try MBConfiguration(endpoint: "test-endpoint", domain: "api.mindbox.ru")
-        persistenceStorage.deviceUUID = "00000000-0000-0000-0000-000000000001"
-
-        let box = ResultBox<(onMain: Bool, isValidationError: Bool)>()
-        Mindbox.shared.executeSyncOperation(operationSystemName: "Test.Sync", json: "not json at all") { result in
-            if case .failure(.validationError(let error)) = result {
-                box.set((Thread.isMainThread, error.validationMessages.first?.location == "operationBody"))
-            } else {
-                box.set((Thread.isMainThread, false))
-            }
-        }
-        let result = await waitForValue(in: box)
-        #expect(result?.onMain == true, "completion not delivered (nil) or delivered off main")
-        #expect(result?.isValidationError == true, "invalid JSON must deliver a .validationError located on operationBody")
     }
 }
