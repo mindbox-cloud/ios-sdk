@@ -12,22 +12,95 @@ lane :buildLane do
   )
 end
 
-desc "Run unit tests"
-lane :unitTestLane do
+def unit_test_simulator
+  simulator = FastlaneCore::Simulator.all.find { |device| device.name.start_with?("iPhone") }
+  UI.user_error!("No iPhone simulator is installed") unless simulator
+  simulator.udid
+end
+
+desc "Build the unit tests"
+lane :buildUnitTestsLane do
   scan(
     project: PROJECT,
     scheme: "Mindbox",
-    prelaunch_simulator: true,
     testplan: "Mindbox",
     clean: true,
-    output_directory: "test_output",
+    build_for_testing: true,
+    destination: "generic/platform=iOS Simulator",
+    disallow_xcodebuild_settings_lookup: true,
+    skip_package_dependencies_resolution: true,
+    derived_data_path: "derivedData",
+    xcodebuild_formatter: "xcbeautify -q",
+    xcargs: "CI=true ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO"
+  )
+end
+
+desc "Boot the simulator for the unit tests"
+lane :bootSimulatorLane do
+  simulator = unit_test_simulator
+  sh("simslim", "on", simulator, "--no-boot") if is_ci
+  sh("xcrun", "simctl", "bootstatus", simulator, "-b")
+end
+
+def run_built_unit_tests(**options)
+  scan(
+    project: PROJECT,
+    scheme: "Mindbox",
+    testplan: "Mindbox",
+    test_without_building: true,
+    destination: "platform=iOS Simulator,id=#{unit_test_simulator}",
+    disallow_xcodebuild_settings_lookup: true,
+    skip_package_dependencies_resolution: true,
+    derived_data_path: "derivedData",
     output_types: "junit",
     xcodebuild_formatter: "xcbeautify",
     result_bundle: true,
     disable_concurrent_testing: true,
-    test_without_building: false,
-    xcargs: "CI=true"
+    xcargs: "CI=true -collect-test-diagnostics never",
+    **options
   )
+end
+
+def test_results(folder)
+  JSON.parse(sh("xcrun", "xcresulttool", "get", "test-results", "summary", "--path", "../#{folder}/Mindbox.xcresult", log: false))
+end
+
+# When the test process crashes, Xcode blames the tests that were running, not the one that crashed it.
+def failed_and_crashed_tests(results)
+  crashed, failed = results["testFailures"].partition { |failure| failure["failureText"].start_with?("Crash:") }
+    .map { |failures| failures.map { |failure| "#{failure["targetName"]}/#{failure["testIdentifierString"]}" }.uniq }
+  [failed, crashed - failed]
+end
+
+desc "Run the unit tests that are already built"
+lane :runUnitTestsLane do
+  run_built_unit_tests(output_directory: "test_output")
+end
+
+MOST_TESTS_TO_REPEAT = 20
+
+desc "Run the failed unit tests once more to tell a flaky test from a broken one"
+lane :repeatFailedTestsLane do
+  failed, crashed = failed_and_crashed_tests(test_results("test_output"))
+  crashed.each { |test| UI.message("Was running during a crash: #{test}") }
+  next UI.important("Nothing to repeat: #{failed.count} tests failed on their own") unless failed.count.between?(1, MOST_TESTS_TO_REPEAT)
+
+  run_built_unit_tests(output_directory: "repeat_output", only_testing: failed, fail_build: false)
+  results = test_results("repeat_output")
+  next UI.important("Not every test was repeated") unless results["totalTestCount"] == failed.count
+
+  failed_again, crashed_again = failed_and_crashed_tests(results)
+  failed.each do |test|
+    result = failed_again.include?(test) ? "Failed" : crashed_again.include?(test) ? "Crashed" : "Passed"
+    UI.message("#{result} when repeated: #{test}")
+  end
+end
+
+desc "Build and run the unit tests"
+lane :unitTestLane do
+  buildUnitTestsLane
+  bootSimulatorLane
+  runUnitTestsLane
 end
 
 # MARK: - Sanitizer lanes (nightly scaffolding — intentionally NOT wired into CI yet)
@@ -48,8 +121,9 @@ lane :threadSanitizerLane do
     xcodebuild_formatter: "xcbeautify",
     result_bundle: true,
     disable_concurrent_testing: true,
+    skip_package_dependencies_resolution: true,
     test_without_building: false,
-    xcargs: "CI=true"
+    xcargs: "CI=true -collect-test-diagnostics never"
   )
 end
 
@@ -66,7 +140,8 @@ lane :addressSanitizerLane do
     xcodebuild_formatter: "xcbeautify",
     result_bundle: true,
     disable_concurrent_testing: true,
+    skip_package_dependencies_resolution: true,
     test_without_building: false,
-    xcargs: "CI=true"
+    xcargs: "CI=true -collect-test-diagnostics never"
   )
 end

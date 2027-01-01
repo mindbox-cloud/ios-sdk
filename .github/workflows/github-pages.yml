@@ -1,0 +1,181 @@
+name: GitHub Pages
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - '.github/pages/**'
+      - '.github/scripts/build_api_reference.sh'
+      - '.github/scripts/smoke_test_site.py'
+      - '.github/workflows/github-pages.yml'
+  schedule:
+    - cron: '47 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ github.ref == 'refs/heads/develop' }}
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      key: ${{ steps.release.outputs.key }}
+      built: ${{ steps.cache.outputs.cache-hit }}
+      publish: ${{ steps.published.outputs.publish }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find the latest stable release
+        id: release
+        env:
+          SCRIPT_HASH: ${{ hashFiles('.github/scripts/build_api_reference.sh') }}
+        run: |
+          set -euo pipefail
+          tag=$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          [ -n "$tag" ] || { echo "::error::No stable release tag found"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "key=api-reference-$tag-$SCRIPT_HASH" >> "$GITHUB_OUTPUT"
+
+      # A full restore every night: GitHub deletes a cache nobody used for 7 days.
+      - name: Look for the built API reference
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: api-reference.tar
+          key: ${{ steps.release.outputs.key }}
+
+      - name: Compare with the published site
+        id: published
+        env:
+          VERSION: ${{ steps.release.outputs.key }} ${{ hashFiles('.github/pages/**') }}
+        run: |
+          published=$(curl -fsSL --retry 3 https://mindbox-cloud.github.io/ios-sdk/api/version.txt || true)
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$published" = "$VERSION" ]; then
+            echo "The site already has these pages and this API reference"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  api-reference:
+    name: API reference
+    runs-on: macos-26
+    timeout-minutes: 20
+    needs: check
+    if: ${{ needs.check.outputs.publish == 'true' && needs.check.outputs.built != 'true' }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          path: release
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Build the API reference
+        run: |
+          .github/scripts/build_api_reference.sh release api-reference
+          COPYFILE_DISABLE=1 tar -cf api-reference.tar -C api-reference .
+
+      - name: Upload the API reference
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-reference
+          path: api-reference.tar
+          retention-days: 1
+
+  smoke-test:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open the pages in a browser
+        run: .github/scripts/smoke_test_site.py .github/pages
+
+  publish:
+    name: Deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [check, smoke-test, api-reference]
+    if: ${{ !cancelled() && needs.smoke-test.result == 'success' && needs.check.outputs.publish == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the new API reference
+        if: ${{ needs.api-reference.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-reference
+
+      - name: Keep the new API reference in the cache
+        if: ${{ needs.api-reference.result == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: api-reference.tar
+          key: ${{ needs.check.outputs.key }}
+
+      - name: Take the API reference from the cache
+        id: cached
+        if: ${{ needs.api-reference.result != 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: api-reference.tar
+          key: ${{ needs.check.outputs.key }}
+          restore-keys: api-reference-
+
+      - name: Assemble the site
+        env:
+          VERSION: ${{ steps.cached.outputs.cache-matched-key || needs.check.outputs.key }} ${{ hashFiles('.github/pages/**') }}
+        run: |
+          cp -R .github/pages site
+          [ -f api-reference.tar ] || { echo "::error::No API reference to deploy; the published site stays as it is"; exit 1; }
+          mkdir site/api
+          tar -xf api-reference.tar -C site/api
+          printf '%s' "$VERSION" > site/api/version.txt
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # Workaround for https://github.com/actions/deploy-pages/issues/451
+      - name: Wait until GitHub lists the new artifact
+        if: ${{ steps.deploy.outcome == 'failure' }}
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages again
+        id: deploy-retry
+        if: ${{ steps.deploy.outcome == 'failure' }}
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

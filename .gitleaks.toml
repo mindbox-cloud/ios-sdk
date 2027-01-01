@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Unique keys of the test pushes and their buttons are UUIDs, not credentials"
+condition = "AND"
+paths = ['''^MindboxNotificationsTests/''']
+regexes = ['''^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$''']
