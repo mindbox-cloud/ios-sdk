@@ -47,8 +47,11 @@ echo "Text: $text"
 release_args=("$version" --target "$branch" --title "$release_title" --notes "$text")
 if [ "$is_beta" = true ]; then
   release_args+=(--prerelease)
-elif [ "$version" != "$(git tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)" ]; then
-  release_args+=(--latest=false)
+else
+  released=$(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+  if [ "$version" != "$(printf '%s\n' "$released" "$version" | sort -V | tail -n 1)" ]; then
+    release_args+=(--latest=false)
+  fi
 fi
 
 gh release create "${release_args[@]}"
