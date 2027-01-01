@@ -1,0 +1,161 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - develop
+      - mission/*
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    env:
+      CAN_PUBLISH_TO_PULL_REQUEST: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+    - name: Check out with the base commit
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 2
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+      with:
+        xcode-version: latest-stable
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+      with:
+        ruby-version: "4.0"
+        bundler-cache: true
+    - name: Install simslim
+      env:
+        SIMSLIM_VERSION: v0.19.2
+        SIMSLIM_SHA256: a9cc1429d03f6a26094ae8112bb4fc4b94c39e87ee6512729048f9ea95e11e06
+      run: |
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/simslim.tar.gz" "https://github.com/MobAI-App/simslim/releases/download/$SIMSLIM_VERSION/simslim-$SIMSLIM_VERSION-macos-arm64.tar.gz"
+        echo "$SIMSLIM_SHA256  $RUNNER_TEMP/simslim.tar.gz" | shasum -a 256 -c -
+        mkdir "$RUNNER_TEMP/simslim"
+        tar -xzf "$RUNNER_TEMP/simslim.tar.gz" -C "$RUNNER_TEMP/simslim" simslim
+        echo "$RUNNER_TEMP/simslim" >> "$GITHUB_PATH"
+    - name: Build unit tests
+      run: bundle exec fastlane buildUnitTestsLane
+    - name: Boot the simulator
+      run: bundle exec fastlane bootSimulatorLane
+    - name: Run unit tests
+      id: unit-tests
+      run: bundle exec fastlane runUnitTestsLane
+
+    - name: Publish the unit test report
+      id: unit-tests-report
+      uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+      if: ${{ !cancelled() }}
+      with:
+        report_paths: test_output/report.junit
+        check_name: Unit tests report
+        detailed_summary: true
+        failed_summary_logs: true
+        include_passed: false
+        include_time_in_summary: true
+        group_suite: true
+        flaky_summary: true
+        skip_success_summary: false
+        simplified_summary: true
+        include_empty_in_summary: false
+        verbose_summary: false
+        require_tests: true
+        fail_on_failure: true
+        fail_on_parse_error: true
+
+    - name: Upload the xcresult
+      id: xcresult
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: ${{ !cancelled() }}
+      with:
+        name: unit-tests-xcresult
+        path: test_output/*.xcresult
+
+    - name: Link the xcresult in the summary
+      if: ${{ !cancelled() && steps.xcresult.outputs.artifact-url }}
+      env:
+        ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
+      run: echo "⬇️ [Download Mindbox.xcresult]($ART_URL) — open in Xcode for coverage & full logs" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Publish the test results to the Artifacts tab
+      if: ${{ !cancelled() && env.CAN_PUBLISH_TO_PULL_REQUEST == 'true' && steps.unit-tests-report.outputs.summary }}
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOTALS: ${{ steps.unit-tests-report.outputs.summary }}
+        FAILED_TESTS: ${{ steps.unit-tests-report.outputs.detailed_summary }}
+        REPORT_URL: ${{ steps.unit-tests-report.outputs.report_url }}
+        XCRESULT_ID: ${{ steps.xcresult.outputs.artifact-id }}
+        XCRESULT_URL: ${{ steps.xcresult.outputs.artifact-url }}
+      run: |
+        printf '%s\n\n%s\n\n[View Unit tests report](%s)\n' "$TOTALS" "$FAILED_TESTS" "$REPORT_URL" > "$RUNNER_TEMP/tests.md"
+        if [ -n "$XCRESULT_URL" ]; then
+          size=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$XCRESULT_ID" --jq '", \(.size_in_bytes / 1048576 | round) MB"') || size=""
+          printf '\n[<kbd>⬇️ Download xcresult%s</kbd>](%s)\n' "$size" "$XCRESULT_URL" >> "$RUNNER_TEMP/tests.md"
+        fi
+        .github/scripts/publish_pr_artifact.sh unit-tests "$RUNNER_TEMP/tests.md"
+
+    - name: Publish the coverage of the changed lines to the Artifacts tab
+      if: ${{ !cancelled() && env.CAN_PUBLISH_TO_PULL_REQUEST == 'true' }}
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_COMMIT: HEAD^1
+      run: |
+        python3 .github/scripts/changed_lines_coverage.py test_output/Mindbox.xcresult "$BASE_COMMIT" > "$RUNNER_TEMP/coverage.md"
+        cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+        .github/scripts/publish_pr_artifact.sh changed-lines-coverage "$RUNNER_TEMP/coverage.md"
+
+    - name: Repeat the failed tests to find flaky ones
+      if: ${{ !cancelled() && steps.unit-tests.outcome == 'failure' }}
+      continue-on-error: true
+      run: bundle exec fastlane repeatFailedTestsLane
+
+    - name: Export the coverage
+      if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
+      run: xcrun xccov view --report --json test_output/Mindbox.xcresult > coverage.json
+
+    - name: Upload the coverage
+      if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: coverage-report
+        path: coverage.json
+
+  spm-build:
+    name: SPM build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+    - name: Check out the code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+      with:
+        xcode-version: latest-stable
+    - name: Build the Swift package
+      run: |
+        rm -rf Mindbox.xcodeproj
+        xcodebuild build -quiet -scheme Mindbox-Package -destination 'generic/platform=iOS Simulator'

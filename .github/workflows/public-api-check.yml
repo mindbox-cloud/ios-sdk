@@ -1,0 +1,50 @@
+name: Public API check
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: 'Tag, commit or origin/<branch> to compare with. Empty: the last stable release'
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: public-api-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  public-api:
+    name: Public API
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'support/') }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+    - name: Check out the code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+      with:
+        xcode-version: latest-stable
+    - name: Compare the public API with the last stable release
+      env:
+        BASELINE: ${{ inputs.baseline }}
+        REPORT: ${{ runner.temp }}/public-api.md
+        CHANGES: ${{ runner.temp }}/public-api.diff
+      run: .github/scripts/check_api_breakage.sh "$BASELINE"
+    - name: Show the result in the pull request
+      if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PULL_REQUEST: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        REPORT: ${{ runner.temp }}/public-api.md
+        CHANGES: ${{ runner.temp }}/public-api.diff
+      run: .github/scripts/comment_api_breakage.sh

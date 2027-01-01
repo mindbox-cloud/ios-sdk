@@ -1,0 +1,19 @@
+// MOBILE-657: a custom notification extension has to confirm the delivery itself
+API breakage: func MindboxNotificationServiceProtocol.pushDelivered(_:completion:) has been added as a protocol requirement
+// MOBILE-727: the logger writes to files instead of Core Data and no longer takes the call site
+API breakage: class CDLogMessage has been removed
+API breakage: enumelement SDKLogsStatus.failed has been added as a new enum case
+API breakage: func Date.toString() has been removed
+API breakage: func Logger.common(message:level:category:subsystem:fileName:line:funcName:) has been renamed to func common(message:level:category:subsystem:)
+API breakage: func Logger.error(_:level:category:fileName:line:funcName:) has been renamed to func error(_:level:category:)
+API breakage: func Logger.network(request:httpAdditionalHeaders:fileName:line:funcName:) has been renamed to func network(request:httpAdditionalHeaders:)
+API breakage: func Logger.response(data:response:error:fileName:line:funcName:) has been renamed to func response(data:response:error:)
+API breakage: func MBLogger.log(level:message:fileName:line:funcName:) has been removed
+API breakage: var Date.dateFormatter has been removed
+API breakage: var LogMessage.description has been removed
+API breakage: var LoggerDBConfig.batchSize has been removed
+API breakage: var LoggerDBConfig.lowWaterRatio has been removed
+API breakage: var LoggerDBConfig.maxDeleteFraction has been removed
+API breakage: var LoggerDBConfig.minDeleteFraction has been removed
+API breakage: var LoggerDBConfig.trimCooldownSec has been removed
+API breakage: var LoggerDBConfig.writesPerTrimCheck has been removed
