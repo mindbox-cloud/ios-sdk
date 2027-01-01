@@ -156,7 +156,8 @@ function drawTiles(box, tiles) {
     const shown = add(tile, 'div', { class: 'value' }, value);
     if (change?.amount) add(shown, 'span', { class: `change ${change.state}` }, change.text);
     if (share != null) drawShare(tile, share);
-    add(tile, 'div', { class: 'small' }, note);
+    const about = add(tile, 'div', { class: 'small' });
+    for (const [text, kind] of [note].flat().map(part => [part].flat())) add(about, 'span', kind && { class: `soft ${kind}` }, text);
   }
 }
 

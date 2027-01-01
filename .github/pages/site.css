@@ -81,6 +81,8 @@ details.group { border-top: 1px solid var(--grid); padding: 8px 0; }
 .selection { fill: var(--blue); fill-opacity: .18; pointer-events: none; }
 .bad { color: var(--bad); }
 .good { color: var(--good); }
+.soft.bad { color: color-mix(in srgb, var(--bad) 55%, var(--muted)); }
+.soft.good { color: color-mix(in srgb, var(--good) 55%, var(--muted)); }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .choice :focus-visible { outline-offset: -2px; }
