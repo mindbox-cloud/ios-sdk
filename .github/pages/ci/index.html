@@ -546,7 +546,7 @@ function drawExtended() {
   const keys = Object.keys(names.extended).filter(key => history.some(job => job.key === key)), last = moscowDay(history.at(-1).started);
   $('extended-card').hidden = !keys.length;
   table('extended-list', ['Tests', 'What they find', `Last ${SHOWN_NIGHTS} nights`, '#Median', '#Failed', 'Last release'], keys.map(key => {
-    const runs = history.filter(job => job.key === key && job.result !== 'cancelled'), nights = runs.filter(job => job.branch === 'develop'), release = runs.findLast(job => /^release\//.test(job.branch));
+    const runs = history.filter(job => job.key === key && job.result !== 'cancelled'), nights = runs.filter(job => job.event === 'schedule'), release = runs.findLast(job => /^release\//.test(job.branch));
     return [link(`${ALL_TIME}#jobs/${encodeURIComponent(key)}`, nameOf(key)), names.extended[key], { draw: cell => drawNights(cell, nights, last) },
       duration(median(runs.filter(passed).map(job => job.seconds))), nights.filter(job => !passed(job)).length || '',
       release ? link(jobLink(release), `${release.branch.slice(8)} ${passed(release) ? 'passed' : 'failed'}`) : '–'];

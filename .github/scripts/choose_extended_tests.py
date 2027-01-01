@@ -21,15 +21,11 @@ def check_names():
         raise SystemExit("The site does not know these tests: write their names to .github/pages/ci/names.json")
 
 
-def api(path, query):
-    command = ["gh", "api", "--paginate", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/{path}", "--jq", query]
-    return subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout.splitlines()
-
-
 def finished_checks(commit):
-    runs = api(f"workflows/{WORKFLOW}/runs?head_sha={commit}&per_page=100", ".workflow_runs[].id")
-    finished = '.jobs[] | select(.conclusion == "success" or .conclusion == "failure") | .name'
-    return {name for run in runs for name in api(f"runs/{run}/jobs?per_page=100", finished)}
+    path = f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{commit}/check-runs?filter=all&per_page=100"
+    finished = '.check_runs[] | select(.conclusion == "success" or .conclusion == "failure") | .name'
+    command = ["gh", "api", "--paginate", path, "--jq", finished]
+    return set(subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout.splitlines())
 
 
 def chosen_checks(event, cron, finished):
