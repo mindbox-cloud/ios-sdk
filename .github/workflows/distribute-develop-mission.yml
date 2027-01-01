@@ -1,4 +1,4 @@
-name: PushOk build (develop, mission)
+name: Build PushOk (develop, mission)
 
 # Not pull_request: a merged stack closes every PR in it but lands as one push
 on:

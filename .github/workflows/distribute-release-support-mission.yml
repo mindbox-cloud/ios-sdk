@@ -1,4 +1,4 @@
-name: PushOk build (release, support, mission PRs)
+name: Build PushOk (release, support, mission PRs)
 
 on:
   pull_request:
