@@ -4,23 +4,26 @@ import sys
 from pathlib import Path
 
 
-def load(path):
-    return json.loads(path.read_text()) if path.exists() else {}
+def find(collected, releases):
+    for release in releases:
+        if collected.get(release["version"], {}).get("previous") != release["previous"]:
+            return release
+    return None
 
 
-def first_without_changes(releases, collected):
-    # Older releases may not build with the current Xcode.
-    newest = next((index for index, release in enumerate(releases) if release["version"] in collected), 1)
-    return releases[newest - 1] if newest else None
+def add(collected, previous, version, changes):
+    # No changes file: one of the two does not build. Saved as null, so that the next night goes on to another release.
+    lines = changes.read_text().splitlines() if changes.exists() else None
+    return collected | {version: {"previous": previous, "changes": lines}}
 
 
 if __name__ == "__main__":
     command, path = sys.argv[1], Path(sys.argv[2])
-    collected = load(path)
+    collected = json.loads(path.read_text()) if path.exists() else {}
     if command == "find":
-        if release := first_without_changes(load(Path(sys.argv[3]))["releases"], collected):
+        if release := find(collected, json.loads(Path(sys.argv[3]).read_text())["releases"]):
             print(f"previous={release['previous']}\nversion={release['version']}")
     else:
-        version, changes = sys.argv[3], Path(sys.argv[4]).read_text().splitlines()
-        path.write_text(json.dumps({version: changes} | collected, ensure_ascii=False, indent=1) + "\n")
-        print(f"{version}: {len(changes)} changed lines")
+        previous, version, changes = sys.argv[3], sys.argv[4], Path(sys.argv[5])
+        path.write_text(json.dumps(add(collected, previous, version, changes), ensure_ascii=False, indent=1) + "\n")
+        print(f"{version}: {'compared' if changes.exists() else 'not compared'} with {previous}")

@@ -64,9 +64,15 @@ describe_api() {
             | " " + .key + (.value | if type == "object" then " \(.major).\(.minor // 0).\(.patch // 0)" else "" end)]
           | join("")
         );
-      .symbols[]
+      (.symbols | map({key: .identifier.precise, value: (.pathComponents | join("."))}) | from_entries) as $paths
+      | (.relationships[]
+        | select((.kind == "conformsTo" or .kind == "inheritsFrom") and $paths[.source])
+        | (.targetFallback // $paths[.target] // .target) as $target
+        | select($target | IN("Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype") | not)
+        | "\($module) \($paths[.source]): \(if .kind == "conformsTo" then "conforms to" else "inherits from" end) \($target)"),
+      (.symbols[]
       | "\($module) \(.pathComponents | join(".")): \([.declarationFragments[].spelling] | join("") | gsub("\\s+"; " "))"
-        + ([.availability[]? | " [\(availability)]"] | join(""))
+        + ([.availability[]? | " [\(availability)]"] | join("")))
     ' "$dir/symbols/$module"/*.json | LC_ALL=C sort >> "$dir/signatures.txt"
   done
 }

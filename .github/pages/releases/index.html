@@ -78,12 +78,14 @@ function apiChanges(lines) {
   const found = {};
   for (const line of new Set(lines)) {
     const [, sign, module, path, text] = line.match(/^([+-])(\w+) (.+?): (.*)$/);
-    if (/\boverride /.test(text)) continue;
-    const name = path.slice(path.lastIndexOf('.') + 1), isType = text.match(/\b(?:class|struct|enum|protocol|actor) (\w+)/)?.[1] === name;
-    const change = found[`${module} ${path}`] ??= { module, type: isType ? path : path.slice(0, -name.length - 1), isType, '-': [], '+': [] };
+    const name = path.slice(path.lastIndexOf('.') + 1), isParent = /^(conforms to|inherits from) /.test(text);
+    const isType = text.match(/\b(?:class|struct|enum|protocol|actor) (\w+)/)?.[1] === name;
+    const change = found[`${module} ${path} ${isParent ? text : ''}`] ??= { module, type: isType || isParent ? path : path.slice(0, -name.length - 1), isType, isParent, '-': [], '+': [] };
     change[sign].push(text.replace('* isUnconditionallyDeprecated', 'deprecated').replace('isUnconditionallyUnavailable', 'unavailable'));
   }
-  return Object.values(found);
+  const changes = Object.values(found).filter(change => ![...change['-'], ...change['+']].every(text => /\boverride /.test(text)));
+  const isOfWholeType = ({ module, type }) => changes.some(change => change.isType && change.module === module && change.type === type && (isNew(change) || isGone(change)));
+  return changes.filter(change => !change.isParent || !isOfWholeType(change));
 }
 
 const isNew = change => !change['-'].length;
@@ -94,8 +96,8 @@ function apiSummary(changes) {
   const isPartOf = (change, whole) => !change.isType && own(change.module).some(type => type.type === change.type && whole(type));
   const single = changes.filter(change => !isPartOf(change, isNew) && !isPartOf(change, isGone));
   const added = single.filter(isNew), gone = single.filter(isGone), changed = single.length - added.length - gone.length;
-  const newTypes = added.filter(change => change.isType).length, newMembers = added.length - newTypes;
-  return [newTypes && count(newTypes, 'new type'), newMembers && count(newMembers, 'new member'), changed && `${changed} changed`, gone.length ? `${gone.length} removed` : 'nothing removed'].filter(Boolean).join(', ');
+  const newTypes = added.filter(change => change.isType).length, newParents = added.filter(change => change.isParent).length, newMembers = added.length - newTypes - newParents;
+  return [newTypes && count(newTypes, 'new type'), newMembers && count(newMembers, 'new member'), newParents && count(newParents, 'new conformance'), changed && `${changed} changed`, gone.length ? `${gone.length} removed` : 'nothing removed'].filter(Boolean).join(', ');
 }
 
 function drawApi(box, changes) {
@@ -114,9 +116,9 @@ function drawApi(box, changes) {
 }
 
 function apiCard(box, release) {
-  const lines = publicApi?.[release.version];
+  const lines = publicApi?.[release.version]?.changes;
   if (!lines) return;
-  const minimum = lines.filter(line => line.slice(1).startsWith('Minimum version')).map(line => line.match(/\.v(\w+)/)[1].replace('_', '.'));
+  const minimum = lines.filter(line => line.slice(1).startsWith('Minimum version')).map(line => line.match(/\d[\d._]*/)[0].replace('_', '.'));
   const changes = apiChanges(lines.filter(line => !line.slice(1).startsWith('Minimum version')));
   const ofLogger = changes.filter(change => change.module === LOGGER), ofClients = changes.filter(change => change.module !== LOGGER);
   const card = add(box, 'div', { class: 'card api' });

@@ -87,16 +87,20 @@ jobs:
           PREVIOUS: ${{ needs.collect.outputs.previous }}
           VERSION: ${{ needs.collect.outputs.version }}
           CHANGES: ${{ runner.temp }}/public-api.diff
-        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" || [ $? -eq 1 ]
+        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" || [ -f "$CHANGES" ]
 
       - name: Get the saved history
+        if: ${{ !cancelled() }}
         run: git worktree add --detach data origin/ci-history
 
       - name: Add the changes of the release
+        if: ${{ !cancelled() }}
         env:
+          PREVIOUS: ${{ needs.collect.outputs.previous }}
           VERSION: ${{ needs.collect.outputs.version }}
           CHANGES: ${{ runner.temp }}/public-api.diff
-        run: python3 .github/scripts/collect_public_api.py add data/public-api.json "$VERSION" "$CHANGES"
+        run: python3 .github/scripts/collect_public_api.py add data/public-api.json "$PREVIOUS" "$VERSION" "$CHANGES"
 
       - name: Save the history
+        if: ${{ !cancelled() }}
         run: .github/scripts/save_ci_history.sh data
