@@ -13,12 +13,14 @@ import UIKit
 final class App {
     private static var running: App?
     private static var installedCount = 0
+    private static let sessionBeforeAnySDK = sessionValues()
 
     let endpoint: String
     let server = Server()
     private let appGroup: String
 
     init() async throws {
+        _ = Self.sessionBeforeAnySDK
         let previous = Self.running
         Self.running = nil
         try await previous?.stop()
@@ -114,7 +116,18 @@ final class App {
         session.lastTrackVisit = nil
         session.expiredConfigSession = nil
         session.ledger = InappSessionLedger()
+        let leftovers = Self.sessionValues().filter { $0.value != Self.sessionBeforeAnySDK[$0.key] }
+        #expect(leftovers.isEmpty, "SessionTemporaryStorage keeps values of the previous SDK")
         EmbeddedBlockAppPresence.shared.reset()
+    }
+
+    private static func sessionValues() -> [String: String] {
+        let fields = Mirror(reflecting: SessionTemporaryStorage.shared).children.map { field in
+            var text = ""
+            dump(field.value, to: &text)
+            return (field.label ?? "", text)
+        }
+        return Dictionary(uniqueKeysWithValues: fields)
     }
 }
 

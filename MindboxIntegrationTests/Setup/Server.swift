@@ -136,9 +136,7 @@ final class Network: URLProtocol, @unchecked Sendable {
         let endpoint = received.isConfig ? received.name : received.endpoint ?? ""
         guard received.isConfig || received.isOperation,
               let server = Self.servers.withLock({ $0[endpoint] }) else {
-            Issue.record("A request no server answers: \(url)")
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
-            return
+            fatalError("A request no server answers: \(url)")
         }
         server.receive(received) { status, json in
             guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else { return }
