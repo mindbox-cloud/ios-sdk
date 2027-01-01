@@ -64,23 +64,38 @@ describe_api() {
             | " " + .key + (.value | if type == "object" then " \(.major).\(.minor // 0).\(.patch // 0)" else "" end)]
           | join("")
         );
-      .symbols[]
+      def other_module: sub("^c:objc\\(cs\\)"; "") | sub("^s:"; "$s");
+      def implicit: IN("Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype");
+      def conditions:
+        {sameType: " == ", superclass: ": ", conformance: ": "} as $signs
+        | [.swiftConstraints[]? | select("Swift.\(.rhs)" | implicit | not) | .lhs + $signs[.kind] + .rhs]
+        | if length > 0 then " where " + (sort | join(", ")) else "" end;
+      (.symbols | map({key: .identifier.precise, value: (.pathComponents | join("."))}) | from_entries) as $paths
+      | ([.relationships[]
+        | select(.kind == "conformsTo" or .kind == "inheritsFrom")
+        | ($paths[.source] // (.source | other_module)) as $source
+        | (.targetFallback // $paths[.target] // (.target | other_module)) as $target
+        | select($target | implicit | not)
+        | "\($module) \($source): \(if .kind == "conformsTo" then "conforms to" else "inherits from" end) \($target)\(conditions)"] | unique[]),
+      (.symbols[]
       | "\($module) \(.pathComponents | join(".")): \([.declarationFragments[].spelling] | join("") | gsub("\\s+"; " "))"
-        + ([.availability[]? | " [\(availability)]"] | join(""))
-    ' "$dir/symbols/$module"/*.json | LC_ALL=C sort >> "$dir/signatures.txt"
+        + ([.availability[]? | " [\(availability)]"] | join("")))
+    ' "$dir/symbols/$module"/*.json | xcrun swift-demangle -simplified | LC_ALL=C sort >> "$dir/signatures.txt"
   done
 }
 
 baseline=${1:-$(last_stable_release)}
+version=${2:-HEAD}
 git rev-parse --quiet --verify "$baseline^{commit}" > /dev/null || fail_as_not_run "There is no commit '$baseline' to compare with."
+git rev-parse --quiet --verify "$version^{commit}" > /dev/null || fail_as_not_run "There is no commit '$version' to check."
 accepted=.github/accepted-api-breakages.txt
 accepted_url=https://github.com/mindbox-cloud/ios-sdk/edit/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-develop}}/$accepted
 
-echo "Comparing the public API of $(git rev-parse --short HEAD) with $baseline"
+echo "Comparing the public API of $(git rev-parse --short "$version^{commit}") with $baseline"
 build "$baseline" "$work/old"
-build HEAD "$work/new"
+build "$version" "$work/new"
 describe_api "$baseline" "$work/old"
-describe_api HEAD "$work/new"
+describe_api "$version" "$work/new"
 
 breakages=
 for module in "${modules[@]}"; do
