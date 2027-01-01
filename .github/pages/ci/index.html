@@ -189,7 +189,7 @@ function drawShifts(shifts) {
   table('shifts', ['Since', '#Before', '#After', '#Change', 'Steps that moved'], shifts.toReversed().map(shift => {
     const { job, before, after } = shift, change = shiftText(shift);
     return [[job.pr ? link(pullLink(job.pr), `#${job.pr} ${job.title}`, time(job.started)) : runLink(job), fullDay(job.started)], duration(middleOf(before)), duration(middleOf(after)),
-      { draw: cell => add(cell, 'span', { class: change.state }, change.text) }, movedSteps(shift)];
+      { text: change.text, sort: change.amount, kind: change.state }, movedSteps(shift)];
   }));
 }
 
@@ -376,7 +376,7 @@ function drawSpeed() {
     .sort((a, b) => time(b.job.started) - time(a.job.started) || Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
   $('speed-note').textContent = `Tests that take a second or more, watched on develop. A change counts after ${RUNS_TO_TRUST} runs.`;
   table('speed', ['Test', '#Before, s', '#After, s', '#Change, s', 'Since'], changes.map(({ name, job, before, after }) => [testCell(name, history), { text: shownSeconds(before), sort: before }, { text: shownSeconds(after), sort: after },
-    { draw: cell => add(cell, 'span', { class: after < before ? 'good' : 'bad' }, `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`) }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`, time(job.started)) : runLink(job)]), { empty: 'No changes yet.', most: 15 });
+    { text: `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`, sort: after - before, kind: after < before ? 'good' : 'bad' }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`, time(job.started)) : runLink(job)]), { empty: 'No changes yet.', most: 15 });
 }
 
 function drawTests(runs) {

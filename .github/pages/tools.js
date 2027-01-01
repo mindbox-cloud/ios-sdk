@@ -91,6 +91,7 @@ function fill(cell, value) {
     add(details, 'summary', { class: 'small' }, 'End of the log');
     add(details, 'pre', {}, value.log);
   } else if (value?.draw) value.draw(cell);
+  else if (value?.kind) add(cell, 'span', { class: `soft ${value.kind}` }, value.text);
   else if (value?.text != null) cell.append(value.text);
   else cell.append(value ?? '');
 }
