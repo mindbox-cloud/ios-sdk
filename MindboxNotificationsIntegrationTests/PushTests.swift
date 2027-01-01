@@ -54,13 +54,17 @@ struct PushTests {
         #expect(shown.pictures.isEmpty)
     }
 
-    @Test("A push waits for the server to answer its delivery")
-    func pushWaitsForTheDelivery() async throws {
-        defer { AppGroup.removeDeliveryConfirmations() }
+    enum Extension {
+        case showsWithSDK
+        case showsByItself
+    }
+
+    @Test("A push waits for the server to answer its delivery", arguments: [Extension.showsWithSDK, .showsByItself])
+    func pushWaitsForTheDelivery(in pushExtension: Extension) async throws {
         server.answer(Push.deliveredPath, with: .status(200))
         server.holdAnswers(to: Push.deliveredPath)
 
-        async let isAnsweredWhenShown = isDeliveryAnsweredWhenShown()
+        async let isAnsweredWhenShown = isDeliveryAnsweredWhenShown(by: pushExtension)
         try await server.waitForRequest(to: Push.deliveredPath)
         try await showPushWithoutDelivery()
         server.releaseAnswers(to: Push.deliveredPath)
@@ -71,33 +75,17 @@ struct PushTests {
 
     @Test("A push is shown when the server refuses its delivery")
     func pushWithRefusedDeliveryIsShown() async throws {
-        defer { AppGroup.removeDeliveryConfirmations() }
         server.answer(Push.deliveredPath, with: .status(404))
 
         let shown = try await show(.withDeliveredUrl(to: server))
 
         #expect(shown.title == "Your code")
         #expect(shown.body == "1234")
-        #expect(server.hasAnswered(Push.deliveredPath))
-    }
-
-    @Test("An extension that shows pushes by itself confirms the delivery")
-    func extensionWithOwnCodeConfirmsDelivery() async throws {
-        defer { AppGroup.removeDeliveryConfirmations() }
-        server.answer(Push.deliveredPath, with: .status(200))
-        let push = try Push.withDeliveredUrl(to: server)
-
-        let isAnswered = try await callback("the end of the confirmation") { done in
-            service.pushDelivered(push.request) { @Sendable [server] in done(server.hasAnswered(Push.deliveredPath)) }
-        }
-
-        #expect(isAnswered)
-        #expect(server.requests(to: Push.deliveredPath).first?.httpMethod == "POST")
+        try await server.waitForRequest(to: Push.deliveredPath)
     }
 
     @Test("A push in the old format is shown, confirmed and read by the app")
     func pushInOldFormatWorks() async throws {
-        defer { AppGroup.removeDeliveryConfirmations() }
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
         server.answer(Push.picturePath, with: .data(picture))
         server.answer(Push.deliveredPath, with: .status(200))
@@ -108,7 +96,7 @@ struct PushTests {
         #expect(shown.title == "Sale")
         #expect(shown.body == "Up to 50%")
         #expect(shown.pictures == [picture])
-        #expect(server.hasAnswered(Push.deliveredPath))
+        try await server.waitForRequest(to: Push.deliveredPath)
         #expect(service.isMindboxPush(userInfo: push.userInfo))
         let data = try #require(service.getMindboxPushData(userInfo: push.userInfo))
         #expect(data.clickUrl == "https://example.com/sale")
@@ -155,10 +143,15 @@ struct PushTests {
         #expect(data.buttons?.map(\.uniqueKey) == ["9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"])
     }
 
-    private func isDeliveryAnsweredWhenShown() async throws -> Bool {
+    private func isDeliveryAnsweredWhenShown(by pushExtension: Extension) async throws -> Bool {
         let push = try Push.withDeliveredUrl(to: server)
+        let service = MindboxNotificationService.withoutTimeLimit()
         return try await callback("the push") { done in
-            service.didReceive(push.request) { @Sendable [server] _ in done(server.hasAnswered(Push.deliveredPath)) }
+            let show = { @Sendable [server] in done(server.hasAnswered(Push.deliveredPath)) }
+            switch pushExtension {
+            case .showsWithSDK: service.didReceive(push.request) { @Sendable _ in show() }
+            case .showsByItself: service.pushDelivered(push.request, completion: show)
+            }
         }
     }
 

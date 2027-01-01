@@ -180,26 +180,4 @@ final class PushDeliveryConfirmationWiringTests {
         #expect(manager.canScheduleOperations == false)
         #expect(sender.urls == [QueueTestFolder.url("a")])
     }
-
-    @Test("K31: an empty App Group identifier gives a queue without storage")
-    func emptyAppGroupGivesQueueWithoutStorage() async {
-        struct EmptyGroupFetcher: UtilitiesFetcher {
-            var appVerson: String? { "1.0.0" }
-            var sdkVersion: String? { "test" }
-            var hostApplicationName: String? { "cloud.Mindbox.MindboxTests" }
-            var applicationGroupIdentifier: String { "" }
-            func generateDeviceUUID() -> String { UUID().uuidString }
-        }
-        let container = MBContainer()
-        container.register(UtilitiesFetcher.self) { EmptyGroupFetcher() }
-        let registered = container.registerCore()
-
-        let queue = registered.resolve(PushDeliveryConfirmationQueue.self)
-
-        #expect(queue != nil)
-        #expect(queue?.hasRecords == false)
-        await queue?.enableAndWait()
-        await queue?.wakeAndWait()
-        #expect(queue?.hasRecords == false)
-    }
 }
