@@ -42,7 +42,7 @@ class VersioningTestCase: XCTestCase {
     }
 
     func testInfoUpdateVersioningByAPNSToken() {
-        initConfiguration(delay: .default)
+        initConfiguration()
 
         let infoUpdateLimit = 50
 
@@ -51,7 +51,7 @@ class VersioningTestCase: XCTestCase {
             Mindbox.shared.apnsTokenUpdate(deviceToken: deviceToken)
         }
 
-        delay(of: .default)
+        waitForControllerQueue()
 
         do {
             let events = try self.databaseRepository.query(fetchLimit: infoUpdateLimit)
@@ -78,7 +78,7 @@ class VersioningTestCase: XCTestCase {
     @available(*, deprecated, message: "Suppress `deprecated` notificationsRequestAuthorization(granted:) warning")
     func testInfoUpdateVersioningByDeprecatedMethod() {
         setupCyclicStatusProvider()
-        initConfiguration(delay: .default)
+        initConfiguration()
 
         let infoUpdateLimit = 50
 
@@ -91,7 +91,7 @@ class VersioningTestCase: XCTestCase {
     
     func testInfoUpdateVersioningByRefreshNotificationPermissionStatus() {
         setupCyclicStatusProvider()
-        initConfiguration(delay: .default)
+        initConfiguration()
 
         let infoUpdateLimit = 50
 
@@ -105,55 +105,6 @@ class VersioningTestCase: XCTestCase {
 
 private extension VersioningTestCase {
 
-    enum DelayTime {
-        case `default`
-        case custom(DispatchTimeInterval)
-
-        var dispatchTime: DispatchTime {
-            switch self {
-            case .default:
-                    .now() + .seconds(3) + .milliseconds(500)
-            case .custom(let interval):
-                    .now() + interval
-            }
-        }
-
-        var timeInterval: TimeInterval {
-            switch self {
-            case .default:
-                return 3.5
-            case .custom(let interval):
-                switch interval {
-                case .seconds(let seconds):
-                    return TimeInterval(seconds)
-                case .milliseconds(let milliseconds):
-                    return TimeInterval(milliseconds) / 1000
-                case .microseconds(let microseconds):
-                    return TimeInterval(microseconds) / 1_000_000
-                case .nanoseconds(let nanoseconds):
-                    return TimeInterval(nanoseconds) / 1_000_000_000
-                case .never:
-                    fatalError("Never DispatchTimeInterval case")
-                @unknown default:
-                    fatalError("Unknown DispatchTimeInterval case")
-                }
-            }
-        }
-    }
-
-    func initConfiguration(delay of: DelayTime) {
-        let delayExpectation = expectation(description: "Delay for initialization")
-
-        initConfiguration()
-
-        DispatchQueue.main.asyncAfter(deadline: of.dispatchTime) {
-            delayExpectation.fulfill()
-        }
-
-        wait(for: [delayExpectation], timeout: of.timeInterval * 2)
-        try! databaseRepository.erase()
-    }
-
     func initConfiguration() {
         let configuration = try! MBConfiguration(
             endpoint: "mpush-test-iOS-test",
@@ -163,6 +114,8 @@ private extension VersioningTestCase {
             subscribeCustomerIfCreated: true
         )
         Mindbox.shared.initialization(configuration: configuration)
+        waitForControllerQueue()
+        try! databaseRepository.erase()
     }
 
     func makeMockAsyncCallWithDelay(limit: Int, mockSDKCall: @escaping ((Int) -> Void)) {
@@ -208,16 +161,12 @@ private extension VersioningTestCase {
             }
     }
 
-    func delay(of: DelayTime) {
-        let delayExpectation = expectation(description: "Delay")
-
-        DispatchQueue.main.asyncAfter(deadline: of.dispatchTime) {
-            delayExpectation.fulfill()
-        }
-
-        wait(for: [delayExpectation], timeout: of.timeInterval * 2)
+    func waitForControllerQueue() {
+        let handled = expectation(description: "Controller queue has handled the calls made so far")
+        Mindbox.shared.coreController?.controllerQueue.async { handled.fulfill() }
+        wait(for: [handled], timeout: 60)
     }
-    
+
     func setupCyclicStatusProvider() {
         MBInject.container.register(
             UNAuthorizationStatusProviding.self,
@@ -229,7 +178,7 @@ private extension VersioningTestCase {
     }
     
     func verifyVersioning(limit: Int, file: StaticString = #file, line: UInt = #line) {
-        delay(of: .default)
+        waitForControllerQueue()
 
         do {
             let events = try self.databaseRepository.query(fetchLimit: limit)

@@ -219,7 +219,7 @@ extension MindboxTests {
         initializeCoreController()
         XCTAssertNotNil(persistenceStorage.lastInfoUpdateDate, "It should have been updated with the `ApplicationInstalled` event")
         
-        delay(for: .seconds(3))
+        persistenceStorage.lastInfoUpdateDate = Date(timeIntervalSinceNow: -3)
         
         let pushToken = "0.00:00:02"
         sendPushTokenKeepaliveNotification(with: pushToken)
@@ -246,7 +246,7 @@ extension MindboxTests {
         coreController.apnsTokenDidUpdate(token: UUID().uuidString)
         controllerQueue.sync { }
         
-        delay(for: .seconds(3))
+        persistenceStorage.lastInfoUpdateDate = Date(timeIntervalSinceNow: -3)
         
         let pushToken = "0.00:00:02"
         sendPushTokenKeepaliveNotification(with: pushToken)
@@ -282,7 +282,7 @@ extension MindboxTests {
         initializeCoreController()
         XCTAssertNotNil(persistenceStorage.lastInfoUpdateDate, "It should have been updated with the `ApplicationInstalled` event")
         
-        delay(for: .seconds(3))
+        persistenceStorage.lastInfoUpdateDate = Date(timeIntervalSinceNow: -3)
         
         let pushToken = "0.00:00:02"
         sendPushTokenKeepaliveNotification(with: pushToken)
@@ -306,8 +306,6 @@ extension MindboxTests {
         
         initializeCoreController()
         persistenceStorage.lastInfoUpdateDate = nil
-        
-        delay(for: .seconds(3))
         
         let pushToken = "0.00:10:02"
         sendPushTokenKeepaliveNotification(with: pushToken)
@@ -351,16 +349,6 @@ private extension MindboxTests {
         self.wait(for: [expectation], timeout: 10)
     }
     
-    func delay(for timeInterval: DispatchTimeInterval) {
-        let expectation = XCTestExpectation(description: "delay")
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeInterval) {
-            expectation.fulfill()
-        }
-
-        let timeout = timeInterval.timeIntervalValue + 1.0
-        wait(for: [expectation], timeout: timeout)
-    }
-    
     func sendPushTokenKeepaliveNotification(with pushToken: String?) {
         NotificationCenter.default.post(
             name: .receivedPushTokenKeepaliveFromTheMobileConfig,
@@ -389,7 +377,7 @@ private extension MindboxTests {
         coreController.apnsTokenDidUpdate(token: UUID().uuidString)
         controllerQueue.sync { }
         
-        delay(for: .seconds(2))
+        persistenceStorage.lastInfoUpdateDate = Date(timeIntervalSinceNow: -2)
         
         let configResponse = Settings.SlidingExpiration(config: "0.00:30:00", pushTokenKeepalive: pushTokenKeepalive)
         sendPushTokenKeepaliveNotification(with: configResponse.pushTokenKeepalive)
@@ -404,19 +392,5 @@ private extension MindboxTests {
         XCTAssertEqual(result?.count, 1, file: file, line: line)
         
         XCTAssertEqual(result?.first?.type, .infoUpdated, "First event type must be `infoUpdated`", file: file, line: line)
-    }
-}
-
-extension DispatchTimeInterval {
-    
-    var timeIntervalValue: TimeInterval {
-        switch self {
-        case .seconds(let s):         return TimeInterval(s)
-        case .milliseconds(let ms):   return TimeInterval(ms) / 1_000.0
-        case .microseconds(let us):   return TimeInterval(us) / 1_000_000.0
-        case .nanoseconds(let ns):    return TimeInterval(ns) / 1_000_000_000.0
-        case .never:                  return .infinity
-        @unknown default:             return 0
-        }
     }
 }

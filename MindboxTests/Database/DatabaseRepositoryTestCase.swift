@@ -199,23 +199,13 @@ class DatabaseRepositoryTestCase: XCTestCase {
             XCTAssertGreaterThan(retryTimestamp, 0.0)
         }
 
-        let retryDeadline: TimeInterval = 2
-        let retryExpectation = expectation(description: "RetryExpectation")
-
-        let expectDeadline = retryDeadline + 1
-        DispatchQueue.main.asyncAfter(deadline: .now() + expectDeadline) {
-            do {
-                let events = try self.databaseRepository.query(fetchLimit: count, retryDeadline: retryDeadline)
-                XCTAssertFalse(events.isEmpty)
-                XCTAssertEqual(events.count, count)
-                XCTAssertEqual(retriedEvent.transactionId, events[events.count - 2].transactionId)
-                XCTAssertEqual(retriedEvent2.transactionId, events[events.count - 1].transactionId)
-                retryExpectation.fulfill()
-            } catch {
-                XCTFail(error.localizedDescription)
-            }
+        try eventsToRetry.forEach {
+            try setTimestamps(of: $0, enqueue: Date(timeIntervalSinceNow: -3), retry: Date(timeIntervalSinceNow: -3))
         }
-        waitForExpectations(timeout: expectDeadline + 2.0)
+
+        let fetched = try databaseRepository.query(fetchLimit: count, retryDeadline: 2)
+        XCTAssertEqual(fetched.count, count)
+        XCTAssertEqual(fetched.suffix(2).map(\.transactionId), eventsToRetry.map(\.transactionId))
     }
 
     func testEventRetriedBeforeTheClockWasSetBackIsFetchedAtOnceWithZeroOffset() throws {

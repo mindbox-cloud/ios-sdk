@@ -62,35 +62,28 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
     func test_ShownInAppsDictionaryMigration_withIsNeededTrue_shouldPerformSuccessfully() throws {
         try logStore.deleteAll()
 
-        let migrationExpectation = XCTestExpectation(description: "Migration completed")
         migrationManager.migrate()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            XCTAssertNotNil(self.persistenceStorageMock.shownDatesByInApp)
-            XCTAssertNil(self.persistenceStorageMock.shownInappsDictionary)
-            XCTAssertEqual(self.shownInAppsDictionaryBeforeMigration.count, 
-                          self.persistenceStorageMock.shownDatesByInApp?.count)
+        XCTAssertNotNil(persistenceStorageMock.shownDatesByInApp)
+        XCTAssertNil(persistenceStorageMock.shownInappsDictionary)
+        XCTAssertEqual(shownInAppsDictionaryBeforeMigration.count, 
+                      persistenceStorageMock.shownDatesByInApp?.count)
 
-            guard let migratedDictionary = self.persistenceStorageMock.shownDatesByInApp else {
-                XCTFail("Migrated dictionary should not be nil")
-                return
-            }
-
-            for (id, date) in self.shownInAppsDictionaryBeforeMigration {
-                XCTContext.runActivity(named: "Check shownInAppsId \(id) is in shownDatesByInApp") { _ in
-                    guard let dates = migratedDictionary[id] else {
-                        XCTFail("The shownInAppsId \(id) should be in shownDatesByInApp")
-                        return
-                    }
-                    XCTAssertEqual(dates.count, 1, "Each in-app should have exactly one show date")
-                    XCTAssertEqual(dates.first, date, "The show date should match the original date")
-                }
-            }
-
-            migrationExpectation.fulfill()
+        guard let migratedDictionary = persistenceStorageMock.shownDatesByInApp else {
+            XCTFail("Migrated dictionary should not be nil")
+            return
         }
 
-        wait(for: [migrationExpectation], timeout: 5)
+        for (id, date) in shownInAppsDictionaryBeforeMigration {
+            XCTContext.runActivity(named: "Check shownInAppsId \(id) is in shownDatesByInApp") { _ in
+                guard let dates = migratedDictionary[id] else {
+                    XCTFail("The shownInAppsId \(id) should be in shownDatesByInApp")
+                    return
+                }
+                XCTAssertEqual(dates.count, 1, "Each in-app should have exactly one show date")
+                XCTAssertEqual(dates.first, date, "The show date should match the original date")
+            }
+        }
 
         let lastLog = try newestLog()
         let expectedLogMessage = "[Migrations] Migrations have been successful\n"
@@ -100,8 +93,6 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
     @available(*, deprecated, message: "Suppress `deprecated` shownInappsDictionary warning")
     func test_ShownInAppsDictionaryMigration_withIsNeededFalse_shouldHaveBeenSkipped() throws {
         try logStore.deleteAll()
-
-        let migrationExpectation = XCTestExpectation(description: "Migration completed")
 
         let testMigrations: [MigrationProtocol] = [
             shownInAppsDictionaryMigration
@@ -121,25 +112,19 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         migrationManager.migrate()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            XCTAssertNotNil(self.persistenceStorageMock.shownDatesByInApp)
-            XCTAssertNil(self.persistenceStorageMock.shownInappsDictionary)
-            XCTAssertEqual(shownDatesByInApp, 
-                          self.persistenceStorageMock.shownDatesByInApp)
+        XCTAssertNotNil(persistenceStorageMock.shownDatesByInApp)
+        XCTAssertNil(persistenceStorageMock.shownInappsDictionary)
+        XCTAssertEqual(shownDatesByInApp, 
+                      persistenceStorageMock.shownDatesByInApp)
 
-            guard let migratedDictionary = self.persistenceStorageMock.shownDatesByInApp else {
-                XCTFail("Migrated dictionary should not be nil")
-                return
-            }
-
-            for (_, dates) in migratedDictionary {
-                XCTAssertEqual(dates.count, 1, "Each in-app should have exactly one show date")
-            }
-
-            migrationExpectation.fulfill()
+        guard let migratedDictionary = persistenceStorageMock.shownDatesByInApp else {
+            XCTFail("Migrated dictionary should not be nil")
+            return
         }
 
-        wait(for: [migrationExpectation], timeout: 5)
+        for (_, dates) in migratedDictionary {
+            XCTAssertEqual(dates.count, 1, "Each in-app should have exactly one show date")
+        }
 
         let lastLog = try newestLog()
         let expectedLogMessage = "[Migrations] Migrations have been skipped\n"
@@ -151,26 +136,12 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         migrationManager.migrate()
 
-        let migrationExpectation = XCTestExpectation(description: "Migration completed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            migrationExpectation.fulfill()
-        }
-
-        wait(for: [migrationExpectation], timeout: 5)
-
         let firstLog = try newestLog()
         let firstExpectedMessage = "[Migrations] Migrations have been successful\n"
         XCTAssertEqual(firstLog?.message, firstExpectedMessage)
 
         migrationManager.migrate()
 
-        let migrationExpectationTwo = XCTestExpectation(description: "Migration 2 completed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            migrationExpectationTwo.fulfill()
-        }
-
-        wait(for: [migrationExpectationTwo], timeout: 5)
-        
         let secondLog = try newestLog()
         let secondExpectedMessage = "[Migrations] Migrations have been skipped\n"
         XCTAssertEqual(secondLog?.message, secondExpectedMessage)
