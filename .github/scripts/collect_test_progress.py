@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from collect_ci_history import TEST_SOURCES, count_tests, git, swift_files
+
+SINCE = "2025-01-01"
+SLEEP = r"(Task|Thread)\.sleep\(|(^|[^.[:alnum:]_])u?sleep\("
+
+
+def last_commits_of_days():
+    log = git("log", "--first-parent", "--date=format-local:%Y-%m-%d", "--format=%cd %H", f"--since={SINCE}T00:00:00Z", "origin/develop").stdout
+    days = {}
+    for line in log.splitlines():
+        day, commit = line.split()
+        days.setdefault(day, commit)
+    return sorted(days.items())
+
+
+def measure(day, commit):
+    swift_testing, xctest = count_tests(commit)
+    return {"day": day, "sha": commit[:9], "swift_testing": swift_testing, "xctest": xctest,
+            "sleeping_files": len(git("grep", "-lE", SLEEP, commit, "--", *swift_files(TEST_SOURCES)).stdout.splitlines())}
+
+
+def main(path):
+    with ThreadPoolExecutor(8) as pool:
+        points = list(pool.map(lambda day: measure(*day), last_commits_of_days()))
+    Path(path).write_text("[\n" + ",\n".join(json.dumps(point, separators=(",", ":")) for point in points) + "\n]\n")
+    print(f"{len(points)} days, {points[-1]['swift_testing']} tests on Swift Testing and {points[-1]['xctest']} on XCTest now")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

@@ -13,7 +13,7 @@
 .trend { width: 130px; padding-top: 4px; }
 .trend svg { margin: 0; }
 .title-line h2 { font-size: 22px; }
-@media (max-width: 820px) { #durations, #growth, #steps { overflow-x: auto; } #durations svg, #growth svg, #steps svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { #durations, #growth, #steps, #progress { overflow-x: auto; } #durations svg, #growth svg, #steps svg, #progress svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -37,6 +37,9 @@
 </section>
 
 <section id="health-page" hidden>
+<div id="progress-cards"><div id="progress-tiles"></div>
+<div class="card"><h2>Moving to Swift Testing</h2><p>Tests in develop at the end of each month and the share of Swift Testing. A test with parameters counts once here and once per set of parameters in the report of a run, so the report shows more.</p><div id="progress"></div>
+<div class="legend"><span><i style="background:var(--blue)"></i>Swift Testing</span><span><i style="background:var(--gray)"></i>XCTest</span></div></div></div>
 <div class="card"><h2>Flaky tests</h2><p>CI repeats the tests that failed: one that passes the second time is flaky, and the run stays red. The line <code>Fixes flaky: Suite.test</code> in the description of a pull request puts a patch on the test, also after the merge.</p><div class="scroll" id="flaky"></div></div>
 <div class="two">
 <div class="card"><h2>Tests that fail</h2><p>Flaky or broken by the change.</p><div class="scroll" id="failing"></div></div>
@@ -62,6 +65,7 @@ const SHOWN_RUNS = 30;
 const QUIET_DAYS = 60;
 const LONG_RUN = 15 * 60;
 const QUIET_TEST_DAYS = 30;
+const SHOWN_MONTHS = 24;
 const CLEAN_RUNS = { least: 30, usual: 150, most: 300 };
 const TABS = [['tests', 'Unit tests'], ['health', 'Test health'], ['jobs', 'All jobs']];
 const HOUR = DAY / 24;
@@ -74,7 +78,7 @@ const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'si
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: 'all', where: 'all' });
-let flakyFixes = [], goneTests = [], coverage = [];
+let flakyFixes = [], goneTests = [], coverage = [], testDays = [];
 
 const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
 
@@ -362,6 +366,7 @@ function drawFlaky() {
 }
 
 function drawTests(runs) {
+  drawProgress();
   drawFlaky();
   const failing = {}, slow = {}, measured = runs.filter(job => job.slow);
   for (const job of runs) for (const test of job.failed_tests || []) (failing[test] ??= []).push(job);
@@ -372,6 +377,52 @@ function drawTests(runs) {
   table('slowest', ['Test', '#Median, s', '#Slowest, s'], Object.entries(slow).filter(([, values]) => values.length >= measured.length / 2)
     .map(([name, values]) => [name, median(values), Math.max(...values)]).sort((a, b) => b[1] - a[1]).slice(0, 10)
     .map(([name, middle, slowest]) => [testCell(name, measured), { text: middle.toFixed(1), sort: middle }, { text: slowest.toFixed(1), sort: slowest }]), { sort: [1, true] });
+}
+
+const shareOf = point => 100 * point.swift_testing / (point.swift_testing + point.xctest);
+const PROGRESS = [
+  ['Tests on Swift Testing', point => point.swift_testing, number, '', true],
+  ['Tests on XCTest', point => point.xctest, number, '', false],
+  ['Share of Swift Testing', shareOf, value => `${Math.round(value)}%`, 'points', true],
+  ['Test files with sleep', point => point.sleeping_files, number, '', false],
+];
+
+function drawProgress() {
+  $('progress-cards').hidden = !testDays.length;
+  if (!testDays.length) return;
+  const { isAllTime, from, to } = shownTime(), now = testDays.findLast(point => time(point.day) <= to) || testDays[0];
+  const start = testDays.findLast(point => time(point.day) + DAY <= from) || testDays[0], since = fullDay(isAllTime ? start.day : from);
+  drawTiles($('progress-tiles'), PROGRESS.map(([name, read, format, unit, moreIsBetter]) =>
+    [name, format(read(now)), `${format(read(start))} on ${since}`, null, null, changeOf(read(now), read(start), unit, moreIsBetter)]));
+  drawMonths();
+}
+
+function drawMonths() {
+  const months = [...Map.groupBy(testDays, point => point.day.slice(0, 7)).values()].map(points => points.at(-1)), shown = months.slice(-SHOWN_MONTHS);
+  const box = $('progress'), width = 1000, height = 260, left = 44, bottom = 24, top = 24;
+  box.replaceChildren();
+  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Tests on Swift Testing and XCTest by month' });
+  const most = Math.max(...shown.map(point => point.swift_testing + point.xctest)), step = niceStep(most, [100, 200, 500, 1000, 2000, 5000]), limit = Math.ceil(most / step) * step;
+  const y = tests => height - bottom - tests / limit * (height - bottom - top), slot = (width - left) / shown.length, bar = Math.min(28, slot - 8);
+  for (let tests = 0; tests <= limit; tests += step) {
+    add(chart, 'line', { x1: left, x2: width, y1: y(tests), y2: y(tests), stroke: tests ? 'var(--grid)' : 'var(--axis)' });
+    add(chart, 'text', { x: left - 8, y: y(tests) + 4, 'text-anchor': 'end' }, number(tests));
+  }
+  shown.forEach((point, index) => {
+    const group = add(chart, 'g'), x = left + index * slot + (slot - bar) / 2, total = point.swift_testing + point.xctest, previous = months[months.indexOf(point) - 1];
+    add(group, 'rect', { x: left + index * slot, y: top - 14, width: slot, height: height - bottom - top + 14, fill: 'transparent' });
+    for (const [from, to, color] of [[0, point.xctest, '--gray'], [point.xctest, total, '--blue']]) {
+      const size = y(from) - y(to);
+      if (size > 2) add(group, 'rect', { x, y: y(to) + 1, width: bar, height: size - 2, rx: 2, fill: `var(${color})` });
+    }
+    add(group, 'text', { x: x + bar / 2, y: y(total) - 6, 'text-anchor': 'middle' }, `${Math.round(shareOf(point))}%`);
+    const rows = PROGRESS.map(([name, read, format, unit, moreIsBetter]) => {
+      const change = previous && changeOf(read(point), read(previous), unit, moreIsBetter);
+      return [format(read(point)), `${name}${change?.amount ? `, ${change.text}` : ''}`];
+    });
+    interactive(group, { title: monthYear(point.day), rows, foot: 'Changes are since the month before' }, `${REPOSITORY}/tree/${point.sha}/MindboxTests`);
+    if ((shown.length - 1 - index) % 3 === 0) add(chart, 'text', { x: x + bar / 2, y: height - 6, 'text-anchor': 'middle' }, monthYear(point.day));
+  });
 }
 
 function drawJob(key, jobs, jobsBefore) {
@@ -457,9 +508,10 @@ function leadToReleases() {
 }
 
 addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); scrollTo(0, 0); });
-if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] }))]).then(([saved, { points }]) => {
+if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] })), load(`${DATA}tests.json`).catch(() => [])]).then(([saved, { points }, days]) => {
   ({ flakyFixes = [], goneTests = [] } = saved);
   coverage = points;
+  testDays = days;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(saved));
   draw();
   $('updated').textContent = `Updated every night, last on ${moment(saved.updated)} Moscow time.`;

@@ -50,6 +50,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/collect_coverage.py data/coverage.json
 
+      - name: Count tests on Swift Testing and XCTest
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/collect_test_progress.py data/tests.json
+
       # Swift Package Manager clones every branch, so this one stays a single commit.
       - name: Save the history
         if: ${{ !cancelled() }}
