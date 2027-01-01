@@ -45,7 +45,7 @@
 <div id="progress-cards"><div id="progress-tiles"></div>
 <div class="card"><h2>Moving to Swift Testing</h2><p>Tests in develop at the end of each month and the share of Swift Testing. A test with parameters counts once here and once per set of parameters in the report of a run, so the report shows more.</p><div id="progress"></div>
 <div class="legend"><span><i style="background:var(--blue)"></i>Swift Testing</span><span><i style="background:var(--gray)"></i>XCTest</span></div></div></div>
-<div class="card"><h2>Flaky tests</h2><p>CI repeats the tests that failed: one that passes the second time is flaky, and the run stays red. The line <code>Fixes flaky: Suite.test</code> in the description of a pull request puts a patch on the test, also after the merge.</p><div class="scroll" id="flaky"></div></div>
+<div class="card"><h2>Flaky tests</h2><p>CI repeats the tests that failed: one that passes the second time is flaky, and the run stays red. The line <code>Fixes flaky: Suite.test</code> in the description of a pull request puts a patch on the test, also after the merge.</p><div class="scroll" id="flaky"></div><details class="group" id="calm"><summary id="calm-title"></summary><div class="scroll" id="calm-tests"></div></details></div>
 <div class="two">
 <div class="card"><h2>Tests that fail</h2><p>Flaky or broken by the change.</p><div class="scroll" id="failing"></div></div>
 <div class="card"><h2>Slowest tests</h2><p id="slowest-note"></p><div class="scroll" id="slowest"></div></div>
@@ -399,11 +399,15 @@ function drawFlaky() {
   });
   const order = ['outdated', 'unsupported', 'supported', 'gone'];
   rows.sort((a, b) => order.indexOf(a[5]) - order.indexOf(b[5]) || time(b[6]) - time(a[6]));
-  table('flaky', ['Test', 'State', '#Failed', 'Last failure', 'Fix'], rows.map(row => row.slice(0, 5)), { empty: 'No flaky tests found yet.' });
+  const isCalm = row => ['supported', 'gone'].includes(row[5]), calm = rows.filter(isCalm), restless = rows.filter(row => !isCalm(row));
+  for (const [id, list] of [['flaky', restless], ['calm-tests', calm]]) table(id, ['Test', 'State', '#Failed', 'Last failure', 'Fix'], list.map(row => row.slice(0, 5)), { empty: 'No test is flaky now.' });
+  $('calm').hidden = !calm.length;
+  $('calm-title').textContent = `${count(calm.length, 'test')} that no longer fail`;
 }
 
 const RUNS_TO_TRUST = 3, LEAST_CHANGE_SHARE = .3;
 const TEST_SHIFT = { least: RUNS_TO_TRUST, share: LEAST_CHANGE_SHARE, seconds: .5, explained: .5 };
+const SLOW_TEST = 1;
 const shownSeconds = value => value && value < .1 ? '<0.1' : value.toFixed(1);
 function drawSpeed() {
   const { from, to, during } = shownTime();
@@ -423,10 +427,10 @@ function drawTests(runs) {
   for (const job of measured) for (const [name, seconds] of job.slow) (slow[name] ??= []).push(seconds);
   table('failing', ['Test', '#Failed', '#Flaky', 'Last'], Object.entries(failing).sort((a, b) => b[1].length - a[1].length).slice(0, 10)
     .map(([name, jobs]) => [testCell(name, jobs), jobs.length, jobs.filter(job => passedWhenRepeated(job, testKey(name))).length || '', runLink(jobs.at(-1))]), { sort: [1, true] });
-  $('slowest-note').textContent = measured.length ? `In the last ${count(measured.length, 'run')}. A test that is fast on develop now is not here.` : '';
+  $('slowest-note').textContent = measured.length ? `In the last ${count(measured.length, 'run')}. Only tests that usually take a second or more.` : '';
   const isFastNow = name => { const last = (timesOnDevelop[name] || []).slice(-RUNS_TO_TRUST); return last.length === RUNS_TO_TRUST && middleOf(last) < median(slow[name]) * (1 - LEAST_CHANGE_SHARE) && Math.max(...last.map(run => run.seconds)) < 1; };
   table('slowest', ['Test', '#Median, s', '#Slowest, s'], Object.entries(slow).filter(([name, values]) => values.length >= measured.length / 2 && !isFastNow(name))
-    .map(([name, values]) => [name, median(values), Math.max(...values)]).sort((a, b) => b[1] - a[1]).slice(0, 10)
+    .map(([name, values]) => [name, median(values), Math.max(...values)]).filter(([, middle]) => middle >= SLOW_TEST).sort((a, b) => b[1] - a[1]).slice(0, 10)
     .map(([name, middle, slowest]) => [testCell(name, measured), { text: middle.toFixed(1), sort: middle }, { text: slowest.toFixed(1), sort: slowest }]), { sort: [1, true] });
 }
 
