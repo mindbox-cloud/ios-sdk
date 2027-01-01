@@ -115,8 +115,7 @@ def main(path, parts_path, releases, minutes):
                 known.clear()
                 parts.pop(ref, None)
             size["sha"] = develop
-        if by_file or "app" not in known.get(xcode, {}):
-            known[xcode] = size
+        known[xcode] = size if by_file else known.get(xcode, {}) | size
         if by_file:
             parts.setdefault(ref, {})[xcode] = by_file
         path.write_text(json.dumps(saved, indent=1) + "\n")
