@@ -54,7 +54,7 @@ let points, files, measured, published, isLong = false;
 const moduleName = target => target.replace('.framework', '');
 const percent = value => `${value.toFixed(1)}%`;
 const signed = (value, digits = 0) => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(digits)}`;
-const changed = (value, digits) => ({ text: Number(value.toFixed(digits)) ? signed(value, digits) : '', sort: value });
+const changed = (value, digits, moreIsBetter = true) => ({ text: Number(value.toFixed(digits)) ? signed(value, digits) : '', sort: value, kind: value > 0 === moreIsBetter ? 'good' : 'bad' });
 const total = list => list.reduce((sum, file) => ({ covered: sum.covered + file.covered, lines: sum.lines + file.lines }), { covered: 0, lines: 0 });
 const share = ({ covered, lines }) => lines ? covered / lines : 0;
 const uncovered = ({ covered, lines }) => lines - covered;
@@ -200,14 +200,14 @@ function drawSince(version, before) {
   const more = rows.filter(({ change }) => change > 0), fewer = rows.filter(({ change }) => change < 0), sum = list => Math.abs(list.reduce((all, { change }) => all + change, 0));
   $('since-note').textContent = `develop compared with the release: ${number(sum(more))} more lines without a test in ${count(more.length, 'file')}, ${number(sum(fewer))} fewer in ${count(fewer.length, 'file')}.`;
   table('since', ['File', '#Without a test', '#Change', '#Coverage', '#Was'], rows.map(({ file, old, change, isDeleted }) => [
-    link(`${REPOSITORY}/blob/${isDeleted ? version : 'develop'}/${file.path}`, `${nameOf(file.path)}${isShared(file) ? ` in ${file.module}` : ''}`), uncovered(file), { text: signed(change), sort: change },
+    link(`${REPOSITORY}/blob/${isDeleted ? version : 'develop'}/${file.path}`, `${nameOf(file.path)}${isShared(file) ? ` in ${file.module}` : ''}`), uncovered(file), changed(change, 0, false),
     isDeleted ? { text: 'deleted', sort: -1 } : { text: percent(100 * share(file)), sort: share(file) }, old ? { text: percent(100 * share(old)), sort: share(old) } : { text: 'new file', sort: -1 }]), { sort: [2, true], empty: 'No file has changed.' });
 }
 
 function drawMerges() {
   const rows = points.map((point, index) => ({ point, change: index ? difference(point.coverage, points[index - 1].coverage) : 0 })).filter(({ change }) => Math.abs(change) >= NOTICEABLE);
   table('merges', ['When', 'Pull request', '#Change', '#Coverage'], rows.map(({ point, change }) => [
-    { text: fullDay(point.ts), sort: time(point.ts) }, merge(point), { text: signed(change, 1), sort: change }, { text: percent(point.coverage), sort: point.coverage }]), { sort: [0, true] });
+    { text: fullDay(point.ts), sort: time(point.ts) }, merge(point), changed(change, 1), { text: percent(point.coverage), sort: point.coverage }]), { sort: [0, true] });
 }
 
 const measuredReleases = () => Object.keys(measured).filter(version => published.some(release => release.version === version)).sort(newestFirst);

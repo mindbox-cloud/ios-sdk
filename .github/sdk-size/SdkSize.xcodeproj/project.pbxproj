@@ -1,0 +1,277 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5D0C512E0000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = sdk;
+		};
+		5D0C512E0000000000000002 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.WithoutSDK";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		5D0C512E0000000000000003 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D0C512E0000000000000002,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5D0C512E0000000000000004 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WithoutSDK;
+			sourceTree = "<group>";
+		};
+		5D0C512E0000000000000005 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = WithoutSDK.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5D0C512E0000000000000006 = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		5D0C512E0000000000000007 = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		5D0C512E0000000000000008 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D0C512E0000000000000003;
+			buildPhases = (
+				5D0C512E0000000000000006,
+				5D0C512E0000000000000007,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5D0C512E0000000000000004,
+			);
+			name = WithoutSDK;
+			packageProductDependencies = (
+			);
+			productName = WithoutSDK;
+			productReference = 5D0C512E0000000000000005;
+			productType = "com.apple.product-type.application";
+		};
+		5D0C512E0000000000000009 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.WithSDK";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		5D0C512E000000000000000A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D0C512E0000000000000009,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5D0C512E000000000000000B = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WithSDK;
+			sourceTree = "<group>";
+		};
+		5D0C512E000000000000000C = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = WithSDK.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5D0C512E000000000000000D = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		5D0C512E000000000000000E = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5D0C512E0000000000000001;
+			productName = Mindbox;
+		};
+		5D0C512E000000000000000F = {
+			isa = PBXBuildFile;
+			productRef = 5D0C512E000000000000000E;
+		};
+		5D0C512E0000000000000010 = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				5D0C512E000000000000000F,
+			);
+		};
+		5D0C512E0000000000000011 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D0C512E000000000000000A;
+			buildPhases = (
+				5D0C512E000000000000000D,
+				5D0C512E0000000000000010,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5D0C512E000000000000000B,
+			);
+			name = WithSDK;
+			packageProductDependencies = (
+				5D0C512E000000000000000E,
+			);
+			productName = WithSDK;
+			productReference = 5D0C512E000000000000000C;
+			productType = "com.apple.product-type.application";
+		};
+		5D0C512E0000000000000012 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.WithNotifications";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		5D0C512E0000000000000013 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D0C512E0000000000000012,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5D0C512E0000000000000014 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WithNotifications;
+			sourceTree = "<group>";
+		};
+		5D0C512E0000000000000015 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = WithNotifications.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5D0C512E0000000000000016 = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		5D0C512E0000000000000017 = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5D0C512E0000000000000001;
+			productName = MindboxNotificationsService;
+		};
+		5D0C512E0000000000000018 = {
+			isa = PBXBuildFile;
+			productRef = 5D0C512E0000000000000017;
+		};
+		5D0C512E0000000000000019 = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				5D0C512E0000000000000018,
+			);
+		};
+		5D0C512E000000000000001A = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D0C512E0000000000000013;
+			buildPhases = (
+				5D0C512E0000000000000016,
+				5D0C512E0000000000000019,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5D0C512E0000000000000014,
+			);
+			name = WithNotifications;
+			packageProductDependencies = (
+				5D0C512E0000000000000017,
+			);
+			productName = WithNotifications;
+			productReference = 5D0C512E0000000000000015;
+			productType = "com.apple.product-type.application";
+		};
+		5D0C512E000000000000001B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CODE_SIGNING_ALLOWED = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEPLOYMENT_POSTPROCESSING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		5D0C512E000000000000001C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D0C512E000000000000001B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5D0C512E000000000000001D = {
+			isa = PBXGroup;
+			children = (
+				5D0C512E0000000000000005,
+				5D0C512E000000000000000C,
+				5D0C512E0000000000000015,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5D0C512E000000000000001E = {
+			isa = PBXGroup;
+			children = (
+				5D0C512E0000000000000004,
+				5D0C512E000000000000000B,
+				5D0C512E0000000000000014,
+				5D0C512E000000000000001D,
+			);
+			sourceTree = "<group>";
+		};
+		5D0C512E000000000000001F = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+			};
+			buildConfigurationList = 5D0C512E000000000000001C;
+			compatibilityVersion = "Xcode 16.0";
+			mainGroup = 5D0C512E000000000000001E;
+			packageReferences = (
+				5D0C512E0000000000000001,
+			);
+			productRefGroup = 5D0C512E000000000000001D;
+			targets = (
+				5D0C512E0000000000000008,
+				5D0C512E0000000000000011,
+				5D0C512E000000000000001A,
+			);
+		};
+	};
+	rootObject = 5D0C512E000000000000001F;
+}

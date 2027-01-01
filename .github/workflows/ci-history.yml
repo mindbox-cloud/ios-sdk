@@ -108,3 +108,31 @@ jobs:
       - name: Save the history
         if: ${{ !cancelled() && steps.xcode.outcome == 'success' }}
         run: .github/scripts/save_ci_history.sh data
+
+  sdk-size:
+    name: SDK size
+    needs: [collect, public-api]
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out the code with all branches and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Get the saved history
+        run: git worktree add --detach data origin/ci-history
+
+      - name: Measure the versions without a size
+        timeout-minutes: 68
+        run: python3 .github/scripts/measure_sdk_size.py data/sdk-size.json data/releases.json 60
+
+      - name: Save the history
+        if: ${{ !cancelled() }}
+        run: .github/scripts/save_ci_history.sh data
