@@ -61,6 +61,7 @@ async function loadJobs() {
   ({ flakyFixes = [], goneTests = [] } = saved);
   history = structuredClone(saved.jobs);
   history.forEach(applyNames);
+  for (const job of history) job.title &&= shortTitle(job.title);
   return saved;
 }
 

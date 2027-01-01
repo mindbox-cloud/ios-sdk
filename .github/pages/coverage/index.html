@@ -9,7 +9,6 @@
 #since { max-height: 440px; overflow-y: auto; }
 .path { font-size: 14px; margin-top: 10px; }
 td .track { margin: 7px 0 0; }
-.label { paint-order: stroke; stroke: var(--card); stroke-width: 5px; }
 .point { fill: var(--blue); stroke: var(--card); }
 @media (max-width: 820px) { #trend { overflow-x: auto; } #trend svg { min-width: 680px; } }
 </style>
@@ -98,10 +97,10 @@ function drawSummary(version) {
 
 const merge = point => {
   const previous = points[points.findIndex(({ sha }) => sha === point.sha) - 1];
-  if (!point.pr) return link(`${REPOSITORY}/commit/${point.sha}`, point.title);
-  if (!point.others.length) return link(pullLink(point.pr), `#${point.pr} ${point.title}`);
+  if (!point.pr) return link(`${REPOSITORY}/commit/${point.sha}`, shortTitle(point.title));
+  if (!point.others.length) return link(pullLink(point.pr), `#${point.pr} ${shortTitle(point.title)}`);
   const others = point.others.length > 3 ? ` and ${point.others.length} more` : `, ${point.others.map(pull => `#${pull}`).join(', ')}`;
-  return link(previous ? `${REPOSITORY}/compare/${previous.sha}...${point.sha}` : pullLink(point.pr), `#${point.pr} ${point.title}${others}`);
+  return link(previous ? `${REPOSITORY}/compare/${previous.sha}...${point.sha}` : pullLink(point.pr), `#${point.pr} ${shortTitle(point.title)}${others}`);
 };
 
 function drawTrend() {
