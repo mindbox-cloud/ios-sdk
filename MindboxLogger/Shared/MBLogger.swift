@@ -23,7 +23,7 @@ public class MBLogger {
      
      - Note: `.error` by default; `.none` for disable logging
      */
-    public var logLevel: LogLevel = .error
+    @Locked public var logLevel: LogLevel = .error
 
     private let store: MBLogStore
 
