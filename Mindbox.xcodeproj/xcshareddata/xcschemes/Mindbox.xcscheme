@@ -56,7 +56,7 @@
             reference = "container:TestPlans/MemoryAndCoreData.xctestplan">
          </TestPlanReference>
          <TestPlanReference
-            reference = "container:TestPlans/SaudiArabia.xctestplan">
+            reference = "container:TestPlans/RegionalFormats.xctestplan">
          </TestPlanReference>
       </TestPlans>
       <Testables>

@@ -7,7 +7,7 @@ from pathlib import Path
 WORKFLOW = "extended-tests.yml"
 CHECKS = [
     {"name": "Memory and Core Data", "plan": "MemoryAndCoreData", "night": "17 22 * * *"},
-    {"name": "Saudi Arabia region", "plan": "SaudiArabia", "night": "17 22 * * *"},
+    {"name": "Regional formats", "plan": "RegionalFormats", "night": "17 22 * * *"},
     {"name": "ThreadSanitizer", "plan": "ThreadSanitizer", "night": "47 22 * * *", "before_release": True},
     {"name": "AddressSanitizer", "plan": "AddressSanitizer", "night": "17 23 * * *", "before_release": True},
     {"name": "Release configuration", "plan": "Mindbox", "configuration": "Release", "night": "47 23 * * *", "before_release": True},
