@@ -53,6 +53,34 @@ struct Push {
     }
 }
 
+extension Push {
+    static func inOldFormat(from server: PushServer) throws -> Push {
+        try Push("""
+        {
+          "aps": {
+            "alert": {"title": "Sale", "body": "Up to 50%"}, "sound": "default", "mutable-content": 1, "content-available": 0,
+            "clickUrl": "https://example.com/sale",
+            "imageUrl": "https://\(server.host)\(picturePath)",
+            "payload": "kind=promo",
+            "buttons": [{"text": "To the cart", "url": "https://example.com/cart", "uniqueKey": "9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"}],
+            "uniqueKey": "3f2a9c1e-7b4d-4e8a-9c21-5d6e7f809a1b",
+            "callbacks": {"deliveredUrl": "https://\(server.host)\(deliveredPath)"}
+          }
+        }
+        """)
+    }
+
+    static func ofAnotherService() throws -> Push {
+        try Push("""
+        {
+          "aps": {"alert": {"title": "New message", "body": "Hello"}, "mutable-content": 1},
+          "gcm.message_id": "1798842027275",
+          "google.c.a.e": "1"
+        }
+        """)
+    }
+}
+
 struct ShownPush: Sendable {
     let title: String
     let body: String
