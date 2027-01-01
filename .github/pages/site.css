@@ -24,6 +24,11 @@ th, td { padding: 7px 12px 7px 0; border-top: 1px solid var(--grid); vertical-al
 thead th { border: 0; white-space: nowrap; }
 .number { text-align: right; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
+code { font-size: 13px; overflow-wrap: anywhere; }
+pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; max-height: 420px; overflow-y: auto; }
+td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.row { cursor: pointer; }
+.row:hover td { background: var(--bg); }
 summary { cursor: pointer; }
 .title-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .icon { width: 16px; height: 16px; margin: 0; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

@@ -8,7 +8,7 @@
 <style>
 main { padding-top: 72px; }
 .head { margin-bottom: 28px; }
-.pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pages { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .page { display: flex; flex-direction: column; align-items: start; margin: 0; color: var(--muted); transition: transform .15s; }
 .page:hover { text-decoration: none; transform: translateY(-2px); }
 .page strong { font-size: 17px; color: var(--fg); }
@@ -26,6 +26,7 @@ main { padding-top: 72px; }
 </div>
 </main>
 <script src="tools.js"></script>
+<script src="jobs.js"></script>
 <script>
 const show = (page, value, note) => {
   add($(page), 'div', { class: 'value' }, value);
@@ -36,11 +37,15 @@ load(`${DATA}releases.json`).then(({ releases, next }) => {
   $('now').replaceChildren();
   add($('now'), 'span', { class: 'state supported' }, `${current.minor}.x and ${previous.minor}.x are supported`);
   show('api', latest.version, `published on ${fullDay(latest.published)}`);
-  show('ci', count(next.changes.filter(change => change.sdk).length, 'SDK change'), `in develop since ${latest.version}`);
+  show('releases', count(next.changes.filter(change => change.sdk).length, 'SDK change'), `in develop since ${latest.version}`);
 }).catch(() => {});
 load(`${DATA}coverage.json`).then(({ points }) => {
   const { coverage, ts } = points.at(-1);
   show('coverage', `${coverage.toFixed(1)}%`, `on ${fullDay(ts)}`);
+}).catch(() => {});
+loadJobs().then(() => {
+  const last = history.filter(job => job.key === names.unitTests && job.result !== 'cancelled').slice(-20);
+  show('ci', clock(median(last.filter(passed).map(job => job.seconds))), `median of the last ${last.length} unit test runs`);
 }).catch(() => {});
 </script>
 </body>

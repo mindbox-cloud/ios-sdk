@@ -4,6 +4,7 @@ const ICONS = {
   pulse: 'M1.5 8.2h3l2-5.2 3 10 2-4.8h3',
   download: 'M8 2v8M4.8 7L8 10.2 11.2 7M2.5 13.5h11',
   compare: 'M4.5 13.5v-11M2 5l2.5-2.5L7 5M11.5 2.5v11M9 11l2.5 2.5L14 11',
+  tag: 'M2.5 2.5h5.2l6 6-5.2 5.2-6-6zM5.3 5.3h.01',
   notes: 'M3.5 2h6l3 3v9h-9zM6 7.5h4M6 10.5h4',
 };
 function icon(name) {
@@ -17,7 +18,8 @@ function icon(name) {
   const PAGES = [
     ['api/', 'book', 'API reference', 'Public API of the latest stable release'],
     ['coverage/', 'shield', 'Test coverage', 'Unit test coverage of the develop branch'],
-    ['ci/', 'pulse', 'CI and releases', 'How long the checks take, what fails and what went into each release'],
+    ['ci/', 'pulse', 'CI', 'How long the checks take, what fails and which tests are flaky'],
+    ['releases/', 'tag', 'Releases', 'What went into each release and how long a version is supported'],
   ];
   const script = document.currentScript, root = new URL('.', script.src).href, here = location.href;
   const element = (tag, properties, ...children) => {
