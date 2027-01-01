@@ -54,9 +54,10 @@ function showTip(event, { title, note, state, rows = [], foot }) {
   if (note) add(tip, 'div', {}, note);
   if (rows.length) {
     const list = add(tip, 'dl');
-    for (const [value, name] of rows) {
+    for (const [value, name, change] of rows) {
       add(list, 'dt', {}, value);
-      add(list, 'dd', {}, name);
+      const text = add(list, 'dd', {}, name);
+      if (change) add(text, 'span', { class: `soft ${change.state}` }, ` ${change.text}`);
     }
   }
   if (foot) add(tip, 'div', { class: 'small' }, foot);
@@ -68,7 +69,7 @@ function showTip(event, { title, note, state, rows = [], foot }) {
 }
 
 const hideTip = () => { tip.style.display = 'none'; };
-const spoken = ({ title, note, rows = [] }) => [title, note, ...rows.map(row => row.join(' '))].filter(Boolean).join(', ');
+const spoken = ({ title, note, rows = [] }) => [title, note, ...rows.map(([value, name, change]) => [value, name, change?.text].filter(Boolean).join(' '))].filter(Boolean).join(', ');
 
 function interactive(node, about, href) {
   node.setAttribute('class', 'hit');

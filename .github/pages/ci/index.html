@@ -372,11 +372,12 @@ const RUNS_TO_TRUST = 3, LEAST_CHANGE_SHARE = .3;
 const TEST_SHIFT = { least: RUNS_TO_TRUST, share: LEAST_CHANGE_SHARE, seconds: .5, explained: .5 };
 const shownSeconds = value => value && value < .1 ? '<0.1' : value.toFixed(1);
 function drawSpeed() {
-  const tests = Object.entries(timesOnDevelop), changes = tests.flatMap(([name, runs]) => findShifts(runs, TEST_SHIFT).map(({ job, before, after }) => ({ name, job, before: middleOf(before), after: middleOf(after) })))
+  const { from, to, during } = shownTime();
+  const tests = Object.entries(timesOnDevelop), changes = tests.flatMap(([name, runs]) => findShifts(runs, TEST_SHIFT).filter(({ job }) => time(job.started) >= from && time(job.started) <= to).map(({ job, before, after }) => ({ name, job, before: middleOf(before), after: middleOf(after) })))
     .sort((a, b) => time(b.job.started) - time(a.job.started) || Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
-  $('speed-note').textContent = `Tests that take a second or more, watched on develop. A change counts after ${RUNS_TO_TRUST} runs.`;
+  $('speed-note').textContent = `Tests that take a second or more, watched on develop: what changed ${during}. A change counts after ${RUNS_TO_TRUST} runs.`;
   table('speed', ['Test', '#Before, s', '#After, s', '#Change, s', 'Since'], changes.map(({ name, job, before, after }) => [testCell(name, history), { text: shownSeconds(before), sort: before }, { text: shownSeconds(after), sort: after },
-    { text: `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`, sort: after - before, kind: after < before ? 'good' : 'bad' }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`, time(job.started)) : runLink(job)]), { empty: 'No changes yet.', most: 15 });
+    { text: `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`, sort: after - before, kind: after < before ? 'good' : 'bad' }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`, time(job.started)) : runLink(job)]), { empty: 'No changes in this period.', most: 15 });
 }
 
 function drawTests(runs) {
@@ -437,7 +438,7 @@ function drawMonths() {
     add(group, 'text', { x: x + bar / 2, y: y(total) - 6, 'text-anchor': 'middle' }, `${Math.round(shareOf(point))}%`);
     const rows = PROGRESS.map(([name, read, format, unit, moreIsBetter]) => {
       const change = previous && changeOf(read(point), read(previous), unit, moreIsBetter);
-      return [format(read(point)), `${name}${change?.amount ? `, ${change.text}` : ''}`];
+      return [format(read(point)), name, change?.amount ? change : null];
     });
     interactive(group, { title: monthYear(monthOf(point)), rows, foot: 'Changes are since the month before' }, `${REPOSITORY}/tree/${point.sha}/MindboxTests`);
     if ((shown.length - 1 - index) % 3 === 0) add(chart, 'text', { ...(index === shown.length - 1 ? { x: width, 'text-anchor': 'end' } : { x: x + bar / 2, 'text-anchor': 'middle' }), y: height - 6 }, monthYear(monthOf(point)));
