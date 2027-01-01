@@ -326,11 +326,12 @@ function drawSupport(box) {
 }
 
 function drawDelivery(box) {
+  const byDate = releases.releases.toSorted((a, b) => time(b.published) - time(a.published));
   const daysOf = value => count(Math.round(value), 'day'), rowOf = (name, page, out, item, isOpen) => ({ name, page, out, isOpen, changes: inSdk(item).map(change => ({ ...change, wait: (out - time(change.date)) / DAY })) });
-  const rows = [rowOf('Next', 'next', Date.now(), releases.next, true), ...releases.releases.slice(0, SHOWN_DELIVERIES).map(release => rowOf(release.version, release.version, time(release.published), release))].filter(row => row.changes.length);
+  const rows = [rowOf('Next', 'next', Date.now(), releases.next, true), ...byDate.slice(0, SHOWN_DELIVERIES).map(release => rowOf(release.version, release.version, time(release.published), release))].filter(row => row.changes.length);
   const released = rows.filter(row => !row.isOpen), waits = list => median(list.flatMap(row => row.changes.map(change => change.wait)));
   const lately = waits(released.slice(0, COMPARED_RELEASES)), earlier = waits(released.slice(COMPARED_RELEASES, 2 * COMPARED_RELEASES)), [open] = rows.filter(row => row.isOpen);
-  const gaps = releases.releases.slice(0, 2 * COMPARED_RELEASES).map(release => (time(release.published) - time(publishedBefore(release).published)) / DAY);
+  const gaps = byDate.slice(0, 2 * COMPARED_RELEASES).map(release => (time(release.published) - time(publishedBefore(release).published)) / DAY);
   drawTiles(add(box, 'div'), [
     ['Merged code waits for a release', daysOf(lately), `median of the last ${COMPARED_RELEASES} releases, ${daysOf(earlier)} in the ${COMPARED_RELEASES} before`, null, null, changeOf(lately, earlier, '%', false)],
     ['SDK code not released yet', open ? count(open.changes.length, 'pull request') : 'none', open ? `the oldest was merged ${daysOf(Math.max(...open.changes.map(change => change.wait)))} ago` : '', '#next'],
