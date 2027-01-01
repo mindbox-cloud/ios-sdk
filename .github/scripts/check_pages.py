@@ -69,7 +69,7 @@ def problems(browser, address, filled):
     text = Blocks(opened.stdout).text
     found = re.findall(r'CONSOLE[^\]]*\] (.+)', opened.stderr)
     found += [text["updated"].strip()] if any(words in text["updated"] for words in NOT_LOADED) else []
-    return found + [f"#{block} is empty" for block in filled if not text[block].strip()]
+    return found + [f"the block {block} is empty" for block in filled if not text[block].strip()]
 
 
 def check(browser, site, page):
