@@ -14,6 +14,7 @@ struct ServerRequest: Sendable {
     fileprivate let data: Data
 
     var body: [String: Any] { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
+    var bodyText: String { JSONText.of(data, uuidsHidden: true) }
 
     var name: String { parameter("operation") ?? url.deletingPathExtension().lastPathComponent }
     var endpoint: String? { parameter("endpointId") ?? body["endpointId"] as? String }

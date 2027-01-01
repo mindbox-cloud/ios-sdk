@@ -28,8 +28,17 @@ struct StartTests {
         #expect(installation.url.path == "/v3/operations/async")
         #expect(installation.endpoint == app.endpoint)
         #expect(installation.deviceUUID == deviceUUID)
-        #expect(installation.body["version"] as? Int == 0)
-        #expect(installation.body["isNotificationsEnabled"] as? Bool == true)
+        #expect(installation.bodyText == JSONText.of("""
+        {
+          "instanceId": "<UUID>",
+          "version": 0,
+          "isNotificationsEnabled": true,
+          "subscribe": false,
+          "ianaTimeZone": "\(TimeZone.current.identifier)",
+          "installationId": "",
+          "tokens": []
+        }
+        """))
     }
 
     @Test("A push token that comes after the start reaches the server")
@@ -43,10 +52,14 @@ struct StartTests {
         #expect(update.deviceUUID == installation.deviceUUID)
         let instanceId = try #require(installation.body["instanceId"] as? String)
         #expect(update.body["instanceId"] as? String == instanceId)
-        #expect(update.body["version"] as? Int == 1)
-        let tokens = try #require(update.body["tokens"] as? [[String: String]])
-        #expect(tokens.map { $0["token"] } == ["0abcdef1"])
-        #expect(tokens.map { $0["notificationProvider"]?.lowercased() } == ["apns"])
+        #expect(update.bodyText == JSONText.of("""
+        {
+          "instanceId": "<UUID>",
+          "version": 1,
+          "isNotificationsEnabled": true,
+          "tokens": [{"token": "0abcdef1", "notificationProvider": "APNS"}]
+        }
+        """))
     }
 
     @Test("The next launch keeps deviceUUID and does not register the app again")
