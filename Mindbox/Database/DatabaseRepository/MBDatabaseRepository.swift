@@ -186,8 +186,9 @@ class MBDatabaseRepository: DatabaseRepositoryProtocol {
     }
     
     func readEvent(by transactionId: String) throws -> Event? {
-        guard let entity = try read(by: transactionId) else { return nil }
-        return Event(entity)
+        try context.executePerformAndWait {
+            try read(by: transactionId).flatMap { Event($0) }
+        }
     }
 
     func update(event: Event) throws {

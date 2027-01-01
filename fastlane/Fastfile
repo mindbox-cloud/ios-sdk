@@ -127,8 +127,8 @@ end
 
 # MARK: - Sanitizer lanes (nightly scaffolding — intentionally NOT wired into CI yet)
 # Each runs the full unit-test set under a dedicated sanitizer test plan.
-# They are expected to stay red until the data races ThreadSanitizer surfaced
-# are fixed, so keep them off the PR/develop pipeline and run on a schedule.
+# They take longer than the plain run, so keep them off the PR/develop pipeline
+# and run on a schedule.
 
 desc "Run tests under ThreadSanitizer (nightly; not wired to CI yet)"
 lane :threadSanitizerLane do
