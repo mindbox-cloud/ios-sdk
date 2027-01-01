@@ -10,7 +10,9 @@ on:
       - .github/**
       - "**/*.md"
       - MindboxTests/**
+      - IntegrationTestsSetup/**
       - MindboxIntegrationTests/**
+      - MindboxNotificationsIntegrationTests/**
       - MindboxLoggerTests/**
       - MindboxNotificationsTests/**
       - TestPlans/**

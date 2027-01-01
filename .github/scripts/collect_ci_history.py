@@ -24,7 +24,8 @@ MOST_ERRORS = 10
 LOG_LINES = 40
 LOG_WIDTH = 300
 SDK_SOURCES = ("Mindbox", "MindboxLogger", "MindboxNotifications", "MindboxShared", "SDKVersionProvider")
-TEST_SOURCES = ("MindboxTests", "MindboxIntegrationTests", "MindboxLoggerTests", "MindboxNotificationsTests")
+TEST_SOURCES = ("MindboxTests", "MindboxIntegrationTests", "MindboxLoggerTests", "MindboxNotificationsTests",
+                "MindboxNotificationsIntegrationTests", "IntegrationTestsSetup")
 TEST_OR_FUNCTION = r"@Test([^[:alnum:]_]|$)|func [[:alnum:]_]+"
 
 ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |^\s*\[!\] |^\s*- ERROR|❌|leaks found|\.swift:\d+: .*failed", re.IGNORECASE)

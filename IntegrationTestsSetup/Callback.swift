@@ -1,6 +1,6 @@
 //
 //  Callback.swift
-//  MindboxIntegrationTests
+//  IntegrationTestsSetup
 //
 //  Copyright © 2027 Mindbox. All rights reserved.
 //
