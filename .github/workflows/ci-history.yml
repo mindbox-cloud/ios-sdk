@@ -71,6 +71,11 @@ jobs:
     if: ${{ needs.collect.outputs.version }}
     runs-on: macos-latest
     timeout-minutes: 20
+    env:
+      PREVIOUS: ${{ needs.collect.outputs.previous }}
+      VERSION: ${{ needs.collect.outputs.version }}
+      WORK: public-api
+      CHANGES: public-api.diff
     steps:
       - name: Check out the code with all branches and tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,12 +88,14 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Compare the public API with the previous release
-        env:
-          PREVIOUS: ${{ needs.collect.outputs.previous }}
-          VERSION: ${{ needs.collect.outputs.version }}
-          CHANGES: ${{ runner.temp }}/public-api.diff
-        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" || [ -f "$CHANGES" ]
+      - name: Build the previous release
+        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" old
+
+      - name: Build the release
+        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" new
+
+      - name: Compare the public API
+        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" compare || [ -f "$CHANGES" ]
 
       - name: Get the saved history
         if: ${{ !cancelled() && steps.xcode.outcome == 'success' }}
@@ -96,10 +103,6 @@ jobs:
 
       - name: Add the changes of the release
         if: ${{ !cancelled() && steps.xcode.outcome == 'success' }}
-        env:
-          PREVIOUS: ${{ needs.collect.outputs.previous }}
-          VERSION: ${{ needs.collect.outputs.version }}
-          CHANGES: ${{ runner.temp }}/public-api.diff
         run: python3 .github/scripts/collect_public_api.py add data/public-api.json "$PREVIOUS" "$VERSION" "$CHANGES"
 
       - name: Save the history

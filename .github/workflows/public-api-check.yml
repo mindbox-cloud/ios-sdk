@@ -23,6 +23,11 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'support/') }}
     runs-on: macos-latest
     timeout-minutes: 20
+    env:
+      BASELINE: ${{ inputs.baseline }}
+      WORK: public-api
+      REPORT: public-api.md
+      CHANGES: public-api.diff
     steps:
     - name: Check out the code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,18 +38,16 @@ jobs:
       uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: latest-stable
-    - name: Compare the public API with the last stable release
-      env:
-        BASELINE: ${{ inputs.baseline }}
-        REPORT: ${{ runner.temp }}/public-api.md
-        CHANGES: ${{ runner.temp }}/public-api.diff
-      run: .github/scripts/check_api_breakage.sh "$BASELINE"
+    - name: Build the last stable release
+      run: .github/scripts/check_api_breakage.sh "$BASELINE" HEAD old
+    - name: Build this version
+      run: .github/scripts/check_api_breakage.sh "$BASELINE" HEAD new
+    - name: Compare the public API
+      run: .github/scripts/check_api_breakage.sh "$BASELINE" HEAD compare
     - name: Show the result in the pull request
       if: ${{ !cancelled() && github.event_name == 'pull_request' }}
       env:
         GH_TOKEN: ${{ github.token }}
         PULL_REQUEST: ${{ github.event.pull_request.number }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        REPORT: ${{ runner.temp }}/public-api.md
-        CHANGES: ${{ runner.temp }}/public-api.diff
       run: .github/scripts/comment_api_breakage.sh

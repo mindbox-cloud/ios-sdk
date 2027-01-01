@@ -72,12 +72,13 @@ const HOUR = DAY / 24;
 const SHORT_RANGE_DAYS = 2;
 const LONG_RANGE_DAYS = 60;
 const PERIODS = [['all', 'All time'], ['30', '30 days'], ['7', '7 days'], ['1', '1 day']];
+const DEFAULT_PERIOD = '7';
 const MARKS = [['2026-12-31T21:38:16Z', '#915 build first, slim simulator']];
 const MARK_DISTANCE = 10;
 const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
-const [choice, choose] = choiceInAddress({ period: 'all', where: 'all' });
+const [choice, choose] = choiceInAddress({ period: DEFAULT_PERIOD, where: 'all' });
 let flakyFixes = [], goneTests = [], coverage = [], testDays = [];
 
 const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
@@ -484,7 +485,7 @@ function drawFilters() {
     where: [['all', 'All runs'], ['develop', 'develop'], ['pr', 'Pull requests']],
   };
   for (const [name, options] of Object.entries(choices)) {
-    drawChoice($(name), options, choice[name], value => { choose(name, value === choice[name] && isRange && name === 'period' ? 'all' : value); draw(); });
+    drawChoice($(name), options, choice[name], value => { choose(name, value === choice[name] && isRange && name === 'period' ? DEFAULT_PERIOD : value); draw(); });
   }
 }
 

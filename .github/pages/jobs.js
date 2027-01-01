@@ -1,4 +1,4 @@
-const SITE = document.currentScript.src.replace(/[^/]*$/, '');
+const SITE = document.currentScript.src.replace(/[^/]*$/, ''), VERSION = new URL(document.currentScript.src).search;
 const SHOWN_ERRORS = 3;
 const GITHUB_KEEPS_DAYS = 7;
 let names, history = [];
@@ -52,7 +52,7 @@ const failureErrors = job => {
 };
 
 async function loadJobs() {
-  const [loadedNames, saved] = await Promise.all([load(`${SITE}ci/names.json`), load(`${DATA}history.json`)]);
+  const [loadedNames, saved] = await Promise.all([load(`${SITE}ci/names.json${VERSION}`), load(`${DATA}history.json`)]);
   names = loadedNames;
   history = structuredClone(saved.jobs);
   history.forEach(applyNames);
