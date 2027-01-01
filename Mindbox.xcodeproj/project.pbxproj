@@ -1603,6 +1603,7 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		17B157F9FE3789FA97A7085E /* MindboxLoggerTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MindboxLoggerTests; sourceTree = "<group>"; };
 		471D4C2D2FEECF8800856EA5 /* MindboxNotificationsTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MindboxNotificationsTests; sourceTree = "<group>"; };
+		C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = IntegrationTestsSetup; sourceTree = "<group>"; };
 		A43E54CADEF9BB5C375AE52A /* MindboxIntegrationTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MindboxIntegrationTests; sourceTree = "<group>"; };
 		471D4C3B2FEED16200856EA5 /* TestPlans */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = TestPlans; sourceTree = "<group>"; };
 		57A1B3230000000000000203 /* EmbeddedBlocks */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = EmbeddedBlocks; sourceTree = "<group>"; };
@@ -1729,6 +1730,7 @@
 				313B233D25ADEA0F00A1CB72 /* MindboxTests */,
 				3333C1992681D3CF00B60D84 /* MindboxNotifications */,
 				471D4C2D2FEECF8800856EA5 /* MindboxNotificationsTests */,
+				C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */,
 				A43E54CADEF9BB5C375AE52A /* MindboxIntegrationTests */,
 				9BC24E6C28F694CA00C2619C /* SDKVersionProvider */,
 				57A1B3A10000000000000001 /* MindboxShared */,
@@ -4228,6 +4230,7 @@
 				0399A10EA04507FB33628C19 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */,
 				A43E54CADEF9BB5C375AE52A /* MindboxIntegrationTests */,
 			);
 			name = MindboxIntegrationTests;

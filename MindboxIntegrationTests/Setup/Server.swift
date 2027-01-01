@@ -108,23 +108,7 @@ final class Network: URLProtocol, @unchecked Sendable {
         servers.withLock { $0[endpoint] = server }
     }
 
-    private static let takeOver: Void = {
-        URLProtocol.registerClass(Network.self)
-        for name in ["defaultSessionConfiguration", "ephemeralSessionConfiguration"] {
-            let selector = NSSelectorFromString(name)
-            guard let getter = class_getClassMethod(URLSessionConfiguration.self, selector) else {
-                fatalError("URLSessionConfiguration has no \(name)")
-            }
-            typealias Getter = @convention(c) (AnyObject, Selector) -> URLSessionConfiguration
-            let original = unsafeBitCast(method_getImplementation(getter), to: Getter.self)
-            let replacement: @convention(block) (AnyObject) -> URLSessionConfiguration = { owner in
-                let configuration = original(owner, selector)
-                configuration.protocolClasses = [Network.self]
-                return configuration
-            }
-            method_setImplementation(getter, imp_implementationWithBlock(replacement))
-        }
-    }()
+    private static let takeOver: Void = takeOverNetwork()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
 
