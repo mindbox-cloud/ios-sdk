@@ -314,12 +314,13 @@ function totalsOf(jobs) {
   return totals;
 }
 
-function stepColors(names, key) {
-  const ever = totalsOf(history.filter(job => job.key === key && passed(job))), ranked = Object.keys(ever).sort((a, b) => ever[b] - ever[a]), free = new Set(COLORS), colors = {};
-  for (const name of ranked.filter(name => names.includes(name))) {
-    const usual = COLORS[ranked.indexOf(name) % COLORS.length];
-    colors[name] = free.has(usual) ? usual : [...free][0];
-    free.delete(colors[name]);
+const longestFirst = totals => Object.keys(totals).sort((a, b) => totals[b] - totals[a]);
+
+function stepColors(totals, key) {
+  const ranked = longestFirst(totalsOf(history.filter(job => job.key === key && passed(job)))), colors = {};
+  for (const name of longestFirst(totals)) {
+    const color = COLORS[ranked.indexOf(name) % COLORS.length];
+    if (!Object.values(colors).includes(color)) colors[name] = color;
   }
   return colors;
 }
@@ -331,12 +332,12 @@ function drawSteps(runs) {
   $('steps-card').hidden = !shown.length;
   if (!shown.length) return;
   const totals = totalsOf(shown);
-  const main = Object.keys(totals).sort((a, b) => totals[b] - totals[a]).slice(0, COLORS.length), colors = stepColors(main, shown[0].key);
-  const order = Object.keys(totals).filter(name => main.includes(name));
+  const colors = stepColors(totals, shown[0].key);
+  const order = Object.keys(totals).filter(name => colors[name]);
   const parts = job => {
     const times = {};
     for (const [name, seconds] of job.steps) times[name] = (times[name] || 0) + seconds;
-    const other = job.steps.reduce((sum, [name, seconds]) => sum + (main.includes(name) ? 0 : seconds), 0);
+    const other = job.steps.reduce((sum, [name, seconds]) => sum + (colors[name] ? 0 : seconds), 0);
     return [[OTHER_STEPS, other, '--gray'], ...order.map(name => [name, times[name], colors[name]])].filter(([, seconds]) => seconds);
   };
   const width = 1000, height = 266, left = 36, bottom = 24, top = 24;
@@ -365,7 +366,7 @@ function drawSteps(runs) {
     }
   });
   const legend = order.map(name => [name, colors[name]]);
-  if (Object.keys(totals).length > main.length) legend.push([OTHER_STEPS, '--gray']);
+  if (Object.keys(totals).length > order.length) legend.push([OTHER_STEPS, '--gray']);
   for (const [name, color] of legend) {
     const item = add($('step-names'), 'span');
     add(item, 'i', { style: `background:var(${color})` });

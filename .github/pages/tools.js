@@ -253,6 +253,7 @@ function drawMarks(chart, marks, { x, left, right, top, bottom }) {
   for (const { place, label, about, href } of shown.toReversed()) {
     const start = place - label.length * LETTER - 4, mark = add(chart, 'g');
     add(mark, 'line', { x1: place, x2: place, y1: top - 20, y2: top, stroke: 'transparent', 'stroke-width': 14 });
+    add(mark, 'line', { x1: place, x2: place, y1: top, y2: bottom, stroke: 'transparent', 'stroke-width': 4 });
     if (place < labelStart - 8 && start >= left) {
       add(mark, 'text', { x: place - 5, y: top - 8, 'text-anchor': 'end', class: 'label' }, label);
       labelStart = start;
