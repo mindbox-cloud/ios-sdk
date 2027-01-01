@@ -6,6 +6,7 @@
 <title>Releases · Mindbox iOS SDK</title>
 <link rel="stylesheet" href="../site.css">
 <style>
+.search { width: 100%; font: inherit; font-size: 17px; padding: 11px 16px; margin-bottom: 20px; border: 0; border-radius: 12px; background: var(--card); color: var(--fg); box-shadow: 0 0 0 1px var(--grid); }
 .versions { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
 .menu, .menu details { display: grid; gap: 2px; }
 .menu { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; padding: 1px; }
@@ -32,7 +33,7 @@
 .api pre { max-height: none; }
 .api .added { color: var(--good); }
 .api .removed { color: var(--bad); }
-@media (max-width: 820px) { .versions { grid-template-columns: minmax(0, 1fr); } .menu { position: static; display: flex; flex-wrap: wrap; max-height: 40vh; } .menu h3 { width: 100%; } .menu a span { display: none; } .wide { min-width: 680px; } .changes > li { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { .versions { grid-template-columns: minmax(0, 1fr); } .menu { position: static; display: flex; flex-wrap: wrap; max-height: 40vh; } .menu h3 { width: 100%; } .menu a span { display: none; } .versions.searching .menu { display: none; } .wide { min-width: 680px; } .changes > li { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -42,6 +43,7 @@
 <div><h1>Releases</h1><p id="updated">Loading…</p></div>
 <p class="export"><a class="button" data-icon="download" id="releases-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/releases.json">Releases JSON</a></p>
 </div>
+<input class="search" id="search" type="search" placeholder="Which version has it? A ticket, a pull request or words" aria-label="Find a change" autocomplete="off" spellcheck="false" disabled>
 <div class="versions"><nav class="menu" id="menu"></nav><div id="version"></div></div>
 <p class="small">GitHub keeps runs for 7 days, this page keeps them for a year. Links of older runs open the pull request or the commit.</p>
 </main>
@@ -51,14 +53,16 @@
 const TRACKER = 'https://tracker.yandex.ru/';
 const SHOWN_MINORS = 8;
 const LOGGER = 'MindboxLogger';
+const SEARCH = 'search/';
 let releases, jobsError, publicApi;
 
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
 
-function changesCard(box, title, note, changes) {
+function changesCard(box, title, note, changes, { page, isMixed } = {}) {
   if (!changes.length) return;
   const card = add(box, 'div', { class: 'card' });
-  add(card, 'h2', {}, title);
+  if (page) add(add(card, 'h2'), 'a', { href: `#${encodeURIComponent(page)}` }, title);
+  else add(card, 'h2', {}, title);
   add(card, 'p', {}, note);
   const root = add(card, 'ul', { class: 'changes' }), groups = Map.groupBy(changes, change => change.ticket || '');
   for (const [ticket, group] of [...groups].sort(([a], [b]) => (a === '') - (b === ''))) {
@@ -68,7 +72,8 @@ function changesCard(box, title, note, changes) {
     const titles = add(row, 'div');
     for (const change of group) {
       const line = add(titles, 'div', { class: 'title' });
-      add(line, 'span', {}, change.title);
+      const text = add(line, 'span', {}, change.title);
+      if (isMixed && !change.sdk) add(text, 'span', { class: 'small' }, ' · not SDK code');
       add(line, 'a', { href: pullLink(change.pr) }, `#${change.pr}`);
     }
   }
@@ -308,7 +313,28 @@ function drawComparison(box) {
   ]), { targets: releases.releases.map(release => `#${release.version}`), sort: [1, true] });
 }
 
+function searchGroups() {
+  const { next } = releases, candidate = next.candidates.at(-1), inCandidate = next.changes.filter(change => candidate?.changes.some(({ pr }) => pr === change.pr));
+  return [
+    ...releases.missions.filter(mission => mission.ahead).map(mission => ({ page: mission.branch, title: `Only in ${mission.branch}`, note: 'Not in develop yet.', changes: mission.changes })),
+    { page: 'next', title: 'Not released yet', note: candidate ? `In develop, not in ${candidate.tag}.` : 'In develop.', changes: next.changes.filter(change => !inCandidate.includes(change)) },
+    ...(candidate ? [{ page: candidate.tag, title: candidate.tag, note: `Release candidate of ${fullDay(candidate.published)}, not released yet.`, changes: inCandidate }] : []),
+    ...releases.releases.map(release => ({ page: release.version, title: release.version, note: `Published on ${fullDay(release.published)}.`, changes: release.changes })),
+  ];
+}
+
+function drawFound(box, query) {
+  const groups = searchGroups(), all = groups.flatMap(group => group.changes), keysOf = change => [change.ticket?.toLowerCase(), `#${change.pr}`];
+  const tests = query.toLowerCase().split(/\s+/).map(word => all.some(change => keysOf(change).includes(word)) ? change => keysOf(change).includes(word)
+    : change => `${change.ticket || ''} #${change.pr} ${change.title}`.toLowerCase().includes(word));
+  const found = groups.map(group => ({ ...group, changes: group.changes.filter(change => tests.every(test => test(change))) })).filter(group => group.changes.length);
+  versionHead(box, found.length ? count(found.reduce((sum, group) => sum + group.changes.length, 0), 'change') : 'Nothing found', []);
+  if (!found.length) add(box, 'p', {}, 'Only merged pull requests are searched, by ticket, number and title. This one may still be open.');
+  for (const { page, title, note, changes } of found) changesCard(box, title, note, changes, { page, isMixed: true });
+}
+
 function drawReleases(selected) {
+  const query = selected.startsWith(SEARCH) ? selected.slice(SEARCH.length) : '';
   const missions = releases.missions.filter(mission => mission.ahead);
   const minors = minorVersions(releases.releases), stateOf = release => supportOf(release, minors).state;
   const released = Map.groupBy(releases.releases, stateOf);
@@ -320,7 +346,8 @@ function drawReleases(selected) {
   ];
   const tested = [releases.next, ...releases.releases].find(release => release.candidates.some(({ tag }) => tag === selected));
   const page = tested ? tested.version || 'next' : selected;
-  const all = items.flatMap(([, entries]) => entries), current = all.find(([id]) => id === page) || all[0];
+  const all = items.flatMap(([, entries]) => entries), current = query ? [] : all.find(([id]) => id === page) || all[0];
+  $('menu').parentNode.classList.toggle('searching', Boolean(query));
   const scrolled = $('menu').scrollTop;
   $('menu').replaceChildren();
   for (const [title, entries, state] of items) {
@@ -333,23 +360,37 @@ function drawReleases(selected) {
   }
   $('menu').scrollTop = scrolled;
   $('version').replaceChildren();
-  if (tested) drawCandidate($('version'), tested.candidates.find(({ tag }) => tag === selected), tested);
+  if (query) drawFound($('version'), query);
+  else if (tested) drawCandidate($('version'), tested.candidates.find(({ tag }) => tag === selected), tested);
   else current[3]($('version'));
 }
+
+const selectedPage = () => decodeURIComponent(location.hash.slice(1));
 
 function draw() {
   const wasInStages = document.activeElement.closest('.stages');
   hideTip();
-  keepFocus($('menu'), () => drawReleases(decodeURIComponent(location.hash.slice(1))));
+  keepFocus($('menu'), () => drawReleases(selectedPage()));
   if (wasInStages) document.querySelector('.stages [aria-current]')?.focus({ preventScroll: true });
 }
 
-addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+function openPage() {
+  $('search').value = selectedPage().startsWith(SEARCH) ? selectedPage().slice(SEARCH.length) : '';
+  draw();
+}
+
+$('search').addEventListener('input', () => {
+  const query = $('search').value.trim(), address = query ? SEARCH + encodeURIComponent(query) : 'next';
+  window.history[selectedPage().startsWith(SEARCH) ? 'replaceState' : 'pushState'](null, '', `#${address}`);
+  draw();
+});
+addEventListener('hashchange', () => { openPage(); scrollTo(0, 0); });
 Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null)]).then(([loaded, { updated }, api]) => {
   releases = loaded;
   publicApi = api;
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
-  draw();
+  $('search').disabled = false;
+  openPage();
   $('updated').textContent = jobsError ? `Runs of jobs did not load, so failed jobs are not shown. ${jobsError.message}` : `Updated every night, last on ${moment(releases.updated || updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>
