@@ -45,6 +45,7 @@
 <div class="card"><h2>Tests that fail</h2><p>Flaky or broken by the change.</p><div class="scroll" id="failing"></div></div>
 <div class="card"><h2>Slowest tests</h2><p id="slowest-note"></p><div class="scroll" id="slowest"></div></div>
 </div>
+<div class="card"><h2>Tests that got faster or slower</h2><p id="speed-note"></p><div class="scroll" id="speed"></div></div>
 </section>
 
 <section id="jobs-page" hidden>
@@ -80,7 +81,7 @@ const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'si
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: DEFAULT_PERIOD, where: 'all' });
-let flakyFixes = [], goneTests = [], coverage = [], testDays = [];
+let flakyFixes = [], goneTests = [], coverage = [], testDays = [], timesOnDevelop = {};
 
 const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
 
@@ -368,16 +369,40 @@ function drawFlaky() {
   table('flaky', ['Test', 'State', '#Failed', 'Last failure', 'Fix'], rows.map(row => row.slice(0, 5)), { empty: 'No flaky tests found yet.' });
 }
 
+const RUNS_TO_TRUST = 3, LEAST_CHANGE_SECONDS = .5, LEAST_CHANGE_SHARE = .3;
+const shownSeconds = value => value && value < .1 ? '<0.1' : value.toFixed(1);
+const middleOf = runs => median(runs.map(run => run.seconds));
+
+function speedChanges(runs) {
+  const spread = part => { const middle = middleOf(part); return part.reduce((sum, run) => sum + Math.abs(run.seconds - middle), 0); };
+  let best;
+  for (let cut = RUNS_TO_TRUST; cut <= runs.length - RUNS_TO_TRUST; cut++) {
+    const [before, after] = [runs.slice(0, cut), runs.slice(cut)], left = spread(before) + spread(after), change = Math.abs(middleOf(after) - middleOf(before));
+    if (change >= LEAST_CHANGE_SECONDS && change >= LEAST_CHANGE_SHARE * middleOf(before) && left < spread(runs) / 2 && !(best?.left <= left)) best = { cut, left };
+  }
+  return best ? [...speedChanges(runs.slice(0, best.cut)), { job: runs[best.cut].job, before: middleOf(runs.slice(0, best.cut)), after: middleOf(runs.slice(best.cut)) }, ...speedChanges(runs.slice(best.cut))] : [];
+}
+
+function drawSpeed() {
+  const tests = Object.entries(timesOnDevelop), changes = tests.flatMap(([name, runs]) => speedChanges(runs).map(change => ({ name, ...change })))
+    .sort((a, b) => time(b.job.started) - time(a.job.started) || Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
+  $('speed-note').textContent = `Tests that take a second or more, watched on develop. A change counts after ${RUNS_TO_TRUST} runs.`;
+  table('speed', ['Test', '#Before, s', '#After, s', '#Change, s', 'Since'], changes.map(({ name, job, before, after }) => [testCell(name, history), { text: shownSeconds(before), sort: before }, { text: shownSeconds(after), sort: after },
+    { draw: cell => add(cell, 'span', { class: after < before ? 'good' : 'bad' }, `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`) }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`) : runLink(job)]), { empty: 'No changes yet.', most: 15 });
+}
+
 function drawTests(runs) {
   drawProgress();
   drawFlaky();
+  drawSpeed();
   const failing = {}, slow = {}, measured = runs.filter(job => job.slow);
   for (const job of runs) for (const test of job.failed_tests || []) (failing[test] ??= []).push(job);
   for (const job of measured) for (const [name, seconds] of job.slow) (slow[name] ??= []).push(seconds);
   table('failing', ['Test', '#Failed', '#Flaky', 'Last'], Object.entries(failing).sort((a, b) => b[1].length - a[1].length).slice(0, 10)
     .map(([name, jobs]) => [testCell(name, jobs), jobs.length, jobs.filter(job => passedWhenRepeated(job, testKey(name))).length || '', runLink(jobs.at(-1))]), { sort: [1, true] });
-  $('slowest-note').textContent = measured.length ? `In the last ${count(measured.length, 'run')}.` : '';
-  table('slowest', ['Test', '#Median, s', '#Slowest, s'], Object.entries(slow).filter(([, values]) => values.length >= measured.length / 2)
+  $('slowest-note').textContent = measured.length ? `In the last ${count(measured.length, 'run')}. A test that is fast on develop now is not here.` : '';
+  const isFastNow = name => { const last = (timesOnDevelop[name] || []).slice(-RUNS_TO_TRUST); return last.length === RUNS_TO_TRUST && middleOf(last) < median(slow[name]) * (1 - LEAST_CHANGE_SHARE) && Math.max(...last.map(run => run.seconds)) < 1; };
+  table('slowest', ['Test', '#Median, s', '#Slowest, s'], Object.entries(slow).filter(([name, values]) => values.length >= measured.length / 2 && !isFastNow(name))
     .map(([name, values]) => [name, median(values), Math.max(...values)]).sort((a, b) => b[1] - a[1]).slice(0, 10)
     .map(([name, middle, slowest]) => [testCell(name, measured), { text: middle.toFixed(1), sort: middle }, { text: slowest.toFixed(1), sort: slowest }]), { sort: [1, true] });
 }
@@ -527,6 +552,9 @@ function leadToReleases() {
 addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); scrollTo(0, 0); });
 if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] })), load(`${DATA}tests.json`).catch(() => [])]).then(([saved, { points }, days]) => {
   ({ flakyFixes = [], goneTests = [] } = saved);
+  const jobs = new Map(history.map(job => [String(job.job), job]));
+  timesOnDevelop = Object.fromEntries(Object.entries(saved.testTimes || {}).map(([name, times]) => [name,
+    Object.entries(times).map(([job, seconds]) => ({ job: jobs.get(job), seconds })).filter(run => run.job).sort((a, b) => time(a.job.started) - time(b.job.started))]));
   coverage = points;
   testDays = days;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(saved));
