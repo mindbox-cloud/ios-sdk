@@ -132,6 +132,7 @@ const median = values => {
 };
 const percentile90 = values => values.length ? [...values].sort((a, b) => a - b)[Math.ceil(values.length * .9) - 1] : null;
 const passed = job => job.result === 'success';
+const longestWait = jobs => jobs.length ? Math.max(...jobs.map(job => job.queue || 0)) : null;
 const jobLink = job => {
   if (time(job.started) > Date.now() - GITHUB_KEEPS_DAYS * DAY) return `${REPOSITORY}/actions/runs/${job.run}/job/${job.job}`;
   return job.pr ? pullLink(job.pr) : `${REPOSITORY}/commit/${job.sha}`;
@@ -165,19 +166,19 @@ function describe(job) {
     state: passed(job) ? null : 'bad',
     note: `${moment(job.started)}, ${job.pr ? `#${job.pr} ` : ''}${job.title}${job.failed_step ? `. Failed step: ${job.failed_step}` : ''}`,
     rows,
-    foot: job.versions && Object.entries(job.versions).map(([key, version]) => `${TOOLS[key]} ${version}`).join(', '),
+    foot: job.restored ? 'Restored later from other records, may include the wait for a machine' : job.versions && Object.entries(job.versions).map(([key, version]) => `${TOOLS[key]} ${version}`).join(', '),
   };
 }
 
 function jobTiles(runs, runsBefore, isUnitTests) {
   const { isAllTime, before: earlier, during } = shownTime();
   const last = isAllTime ? runs.slice(-COMPARED_RUNS) : runs, before = isAllTime ? runs.slice(-2 * COMPARED_RUNS, -COMPARED_RUNS) : runsBefore;
-  const all = () => true, seconds = jobs => jobs.map(job => job.seconds);
+  const all = () => true, recorded = job => !job.restored, seconds = jobs => jobs.map(job => job.seconds);
   const measures = [
     [isAllTime ? `Median of the last ${last.length} runs` : `Median of ${count(last.length, 'run')}`, passed, jobs => median(seconds(jobs)), clock, '%', false],
     ['90% of runs are faster than', passed, jobs => percentile90(seconds(jobs)), clock, '%', false],
-    ['Passed', all, jobs => Math.floor(100 * jobs.filter(passed).length / jobs.length), value => `${value}%`, 'points', true],
-    ['Longest wait for a machine', all, jobs => Math.max(...jobs.map(job => job.queue || 0)), clock, '%', false],
+    ['Passed', recorded, jobs => Math.floor(100 * jobs.filter(passed).length / jobs.length), value => `${value}%`, 'points', true],
+    ['Longest wait for a machine', recorded, longestWait, clock, '%', false],
   ];
   if (isUnitTests) measures.splice(2, 0, ['Took over 15 minutes', all, jobs => jobs.filter(job => job.seconds > LONG_RUN).length, String, '', last.length === before.length ? false : null]);
   const tiles = measures.map(([name, counts, measure, format, unit, moreIsBetter]) => {
@@ -267,7 +268,8 @@ function drawDurations(runs, changes) {
   for (const job of runs) {
     const cx = x(time(job.started)), cy = y(job.seconds);
     if (passed(job)) {
-      interactive(add(chart, 'circle', { cx, cy, r: 4, fill: 'var(--blue)', 'fill-opacity': .55, stroke: 'var(--card)' }), describe(job), jobLink(job));
+      const look = job.restored ? { r: 3.5, fill: 'var(--card)', stroke: 'var(--blue)' } : { r: 4, fill: 'var(--blue)', 'fill-opacity': .55, stroke: 'var(--card)' };
+      interactive(add(chart, 'circle', { cx, cy, ...look }), describe(job), jobLink(job));
     } else {
       const cross = add(chart, 'g');
       add(cross, 'circle', { cx, cy, r: 9, fill: 'transparent' });
@@ -445,7 +447,7 @@ function drawJob(key, jobs, jobsBefore) {
   const runs = jobs.filter(job => job.key === key), isUnitTests = key === names.unitTests;
   $('job-title').textContent = nameOf(key);
   $('job-workflow').textContent = workflowOf(key);
-  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''}${matchMedia('(pointer: fine)').matches ? ' Drag across the chart to zoom in.' : ''}`;
+  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''}${runs.some(job => job.restored) ? ' Some runs were restored later from other records: a hollow dot is one that passed.' : ''}${matchMedia('(pointer: fine)').matches ? ' Drag across the chart to zoom in.' : ''}`;
   drawTiles($('tiles'), jobTiles(runs, jobsBefore.filter(job => job.key === key), isUnitTests));
   drawDurations(runs, isUnitTests ? toolChanges(history.filter(job => job.key === key)) : []);
   drawGrowth(runs);
@@ -472,7 +474,7 @@ function drawJobs(jobs) {
   const list = (id, entries) => table(id, ['Job', 'Workflow', 'Trend', '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
     const good = runs.filter(passed), seconds = good.map(job => job.seconds), failed = runs.length - good.length;
     return [link(`#jobs/${encodeURIComponent(key)}`, nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
-      runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(Math.max(...runs.map(job => job.queue || 0))),
+      runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(longestWait(runs.filter(job => !job.restored))),
       failed || '', runLink(runs.at(-1))];
   }), { targets: entries.map(([key]) => `#jobs/${encodeURIComponent(key)}`), sort: [3, true] });
   const old = groups.filter(([key]) => quiet(key));
