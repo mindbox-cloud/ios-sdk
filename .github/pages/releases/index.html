@@ -455,14 +455,14 @@ function noteItems({ version, notes = '' }) {
 }
 
 function concerns({ version, text, kind }, from, to) {
-  const broken = text.match(/introduced in (\d+\.\d+\.\d+)/)?.[1], fixed = text.match(/fixed in \[?(\d+\.\d+\.\d+)/i)?.[1];
+  const broken = text.match(/introduced in [[`]*(\d+\.\d+\.\d+)/i)?.[1], fixed = text.match(/fixed in [[`]*(\d+\.\d+\.\d+)/i)?.[1];
   if (kind === 'known') return fixed ? !isAtMost(fixed, to) : version === to;
   return !broken || isAtMost(broken, from);
 }
 
 function drawText(box, text) {
   for (const part of text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:[^)\s]+\))/)) {
-    const [, name, href] = part.match(/^\[([^\]]+)\]\((.+)\)$/) || [];
+    const [, name, href] = part.match(/^\[([^\]]+)\]\((https?:.+)\)$/) || [];
     if (href) add(box, 'a', { href }, name.replaceAll('`', ''));
     else if (/^`.+`$/.test(part)) add(box, 'code', {}, part.slice(1, -1));
     else if (/^\*\*.+\*\*$/.test(part)) add(box, 'b', {}, part.slice(2, -2));
@@ -559,7 +559,8 @@ function drawUpdate(box, selected) {
     ['Minimum iOS', ...minimumTile(minimum, !unknown.length)],
     ['Size in an app', ...sizeTile(versions.slice(versions.indexOf(to), versions.indexOf(from) + 1))],
   ]);
-  const seen = new Set(), items = steps.flatMap(noteItems).filter(item => concerns(item, from, to) && !seen.has(item.text) && seen.add(item.text));
+  const seen = new Set(), earlier = all.slice(versions.indexOf(from)).flatMap(noteItems).filter(({ kind }) => kind === 'known');
+  const items = [...steps.flatMap(noteItems), ...earlier].filter(item => concerns(item, from, to) && !seen.has(item.text) && seen.add(item.text));
   const of = kind => items.filter(item => item.kind === kind);
   const check = notesCard(box, 'Check in the app', 'What may need a change in the code or in the settings of the project.', of('check'));
   if (!check && !gone.length && !minimum) add(add(box, 'div', { class: 'card' }), 'h2', {}, unknown.length || untold.length ? 'Not known if the app needs changes' : 'No required changes are known');
