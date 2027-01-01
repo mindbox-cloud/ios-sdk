@@ -6,6 +6,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from functools import cache
 from pathlib import Path
 from time import sleep
 
@@ -28,6 +29,7 @@ NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
 FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
 RELEASE_INPUT = re.compile(r"^\s*(?:RELEASE_VERSION|ref): (\d+\.\d+\.\d+(?:-rc)?)$")
 RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml")
+FIXES_FLAKY = re.compile(r"^[\s*-]*Fixes flaky:(.+)$", re.IGNORECASE | re.MULTILINE)
 STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
 
 VERSIONS = {
@@ -116,6 +118,37 @@ def failed_tests(lines):
     return []
 
 
+def tests_after(label, lines):
+    return [f"{match[1]} {match[2]}" for _, text in lines
+            if (match := re.search(label + r": \S+/(\w+)/(\w+\(.*\))$", text))]
+
+
+@cache
+def develop_commits():
+    log = git("log", "--first-parent", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "--format=%H %cd", "origin/develop").stdout
+    return dict(line.split() for line in log.splitlines())
+
+
+def tested_develop(run, lines):
+    merge = next((match for _, text in lines if (match := re.search(r"HEAD is now at \w+ Merge \w{40} into (\w{40})$", text))), None)
+    return develop_commits().get(merge[1] if merge else run["head_sha"])
+
+
+def reached_develop(pull, merged):
+    commits, commit = develop_commits(), pull["merge_commit_sha"]
+    later = {commit, *git("rev-list", "--ancestry-path", f"{commit}..origin/develop").stdout.split()}
+    if times := [time for commit, time in commits.items() if commit in later]:
+        return min(times)
+    parent = next((other for other in merged if other["head"]["ref"] == pull["base"]["ref"] and other["merged_at"] > pull["merged_at"]), None)
+    return reached_develop(parent, merged) if parent else None
+
+
+def flaky_fixes(pulls):
+    merged = sorted((pull for pull in pulls if pull["merged_at"]), key=lambda pull: pull["merged_at"])
+    return [{"pr": pull["number"], "merged": pull["merged_at"], "develop": reached_develop(pull, merged), "tests": re.findall(r"\b[A-Z]\w+(?:\.\w+)?", line)}
+            for pull in merged for line in FIXES_FLAKY.findall(pull["body"] or "")]
+
+
 def annotations(job_id):
     found = json.loads(api(f"check-runs/{job_id}/annotations?per_page=100") or "[]")
     return [": ".join(filter(None, (note["title"], note["message"]))) for note in found if note["annotation_level"] != "notice"]
@@ -156,12 +189,23 @@ def slow_tests(lines):
 
 
 def git(*arguments):
-    return subprocess.run(["git", *arguments], capture_output=True, text=True)
+    return subprocess.run(["git", *arguments], capture_output=True, text=True, env=os.environ | {"TZ": "UTC"})
 
 
 def matching_lines(pattern, commit, folders):
     found = git("grep", "-cE", pattern, commit, "--", *[f"{folder}/*.swift" for folder in folders]).stdout
     return sum(int(line.rsplit(":", 1)[1]) for line in found.splitlines())
+
+
+def current_branches(pulls):
+    opened = {pull["head"]["ref"] for pull in pulls if pull["state"] == "open"}
+    branches = git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin").stdout.split()
+    return [f"origin/{branch}" for branch in branches if branch == "develop" or branch.startswith("mission/") or branch in opened]
+
+
+def is_gone(test, branches):
+    words = re.findall(r"\w+", test.split("(")[0])
+    return git("grep", "-qwF", "--all-match", *[part for word in words for part in ("-e", word)], *branches, "--", *TEST_SOURCES).returncode == 1
 
 
 def test_places(commit, tests):
@@ -190,7 +234,8 @@ def unit_test_details(run, job, steps, lines):
     log = "\n".join(text for _, text in lines)
     build_step, to_compile = first_match(lines, steps, r"\bCompiling\b")
     test_step, to_test = first_match(lines, steps, r"^\s*[✔✖] ")
-    size, failed = code_size(run["head_sha"]), failed_tests(lines)
+    size, crashed = code_size(run["head_sha"]), tests_after("Was running during a crash", lines)
+    failed = [test for test in failed_tests(lines) if test not in crashed]
     slow = slow_tests(lines) if job["conclusion"] == "success" else []
     return {
         "whole_step": test_step if test_step == build_step else None,
@@ -201,7 +246,11 @@ def unit_test_details(run, job, steps, lines):
         "size": size,
         "slow": slow,
         "failed_tests": failed,
-        "places": test_places(run["head_sha"], [name for name, _ in slow] + failed) if size else None,
+        "crashed_tests": crashed,
+        "passed_when_repeated": tests_after("Passed when repeated", lines),
+        "failed_when_repeated": tests_after("Failed when repeated", lines),
+        "develop": tested_develop(run, lines),
+        "places": test_places(run["head_sha"], [name for name, _ in slow] + failed + crashed) if size else None,
     }
 
 
@@ -275,11 +324,15 @@ def main(path, since):
                      key=lambda job: (job["started"], job["job"]))
     for job in [job for job in history if "slow" in job][:-RUNS_WITH_SLOW_TESTS]:
         del job["slow"]
-        if not job.get("failed_tests"):
+        if not job.get("failed_tests") and not job.get("crashed_tests"):
             job.pop("places", None)
+    fixes = flaky_fixes(pulls)
+    tests = {test for job in history for test in job.get("failed_tests", [])} | {test for fix in fixes for test in fix["tests"]}
+    branches = current_branches(pulls)
+    flaky = json.dumps({"flakyFixes": fixes, "goneTests": sorted(test for test in tests if is_gone(test, branches))}, ensure_ascii=False, separators=(",", ":"))
     updated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     jobs = ",\n".join(json.dumps(job, ensure_ascii=False, separators=(",", ":")) for job in history)
-    Path(path).write_text(f'{{"updated":"{updated}","jobs":[\n{jobs}\n]}}\n')
+    Path(path).write_text(f'{{"updated":"{updated}",{flaky[1:-1]},"jobs":[\n{jobs}\n]}}\n')
     print(f"{len(added)} new jobs, {len(history)} in total")
 
 

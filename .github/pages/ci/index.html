@@ -58,9 +58,12 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 <div class="legend"><span><i class="dot"></i>Passed</span><span><b class="bad">✕</b> Failed</span></div></div>
 <div class="card" id="growth-card"><h2>Does the time grow with the code?</h2><p id="growth-note"></p><div id="growth"></div></div>
 <div class="card" id="steps-card"><h2>Which steps take the time</h2><p>The last 30 runs that passed, oldest on the left.</p><div id="steps"></div><div class="legend" id="step-names"></div></div>
-<div class="two" id="test-cards">
-<div class="card"><h2>Tests that fail</h2><p>A test that passes on a retry is flaky.</p><div class="scroll" id="failing"></div></div>
+<div id="test-cards">
+<div class="card"><h2>Flaky tests</h2><p>CI repeats the tests that failed: one that passes the second time is flaky, and the run stays red. The line <code>Fixes flaky: Suite.test</code> in the description of a pull request puts a patch on the test, also after the merge.</p><div class="scroll" id="flaky"></div></div>
+<div class="two">
+<div class="card"><h2>Tests that fail</h2><p>Flaky or broken by the change.</p><div class="scroll" id="failing"></div></div>
 <div class="card"><h2>Slowest tests</h2><p id="slowest-note"></p><div class="scroll" id="slowest"></div></div>
+</div>
 </div>
 <div class="card"><h2>Failed runs</h2><p>The errors and the end of the log stay here after GitHub deletes the run.</p><div class="scroll" id="job-failures"></div></div>
 </section>
@@ -86,15 +89,19 @@ const QUIET_DAYS = 60;
 const GITHUB_KEEPS_DAYS = 7;
 const SHOWN_MINORS = 8;
 const LONG_RUN = 15 * 60;
+const QUIET_TEST_DAYS = 30;
+const CLEAN_RUNS = { least: 30, usual: 150, most: 300 };
 const TABS = [['tests', 'Unit tests'], ['jobs', 'All jobs'], ['releases', 'Releases']];
 const MARKS = [['2026-12-31T21:38:16Z', '#915 build first, slim simulator']];
 const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: 'all', where: 'all' });
-let names, history = [], coverage = [], releases;
+let names, history = [], flakyFixes = [], goneTests = [], coverage = [], releases;
 
 const clock = seconds => seconds == null ? '–' : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+const moment = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+const fullMoment = value => `${fullDay(value)}, ${new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}`;
 const median = values => {
   const sorted = [...values].sort((a, b) => a - b), size = sorted.length;
   return size ? (sorted[(size - 1) >> 1] + sorted[size >> 1]) / 2 : null;
@@ -330,12 +337,57 @@ function testCell(name, runs) {
   return { code: name, source: job && `${REPOSITORY}/blob/${job.sha}/${job.places[name]}` };
 }
 
+const testKey = name => name.replace(/\(.*\)$/, '').replace(' ', '.');
+const covers = (entry, test) => entry === test || entry === test.split('.')[0];
+const includesTest = (names = [], test) => names.some(name => testKey(name) === test);
+const passedWhenRepeated = (job, test) => passedOnRetry(job) || includesTest(job.passed_when_repeated, test);
+const hasFix = (job, fix) => time(job.develop) >= time(fix.develop);
+
+function flakyReason(failures, test) {
+  const again = failures.filter(job => passedWhenRepeated(job, test)).length;
+  if (again) return ['outdated', 'Flaky', again > 1 ? `passed when repeated ${again} times` : 'passed when repeated'];
+  if (failures.some(job => job.branch === 'develop')) return ['unsupported', 'Maybe flaky', 'failed on develop'];
+  const pulls = new Set(failures.filter(job => job.develop).map(job => job.pr)).size;
+  return pulls > 1 ? ['unsupported', 'Maybe flaky', `failed in ${pulls} pull requests`] : null;
+}
+
+function flakyState(test, failures, runs, fix) {
+  const recent = failures.filter(job => fix ? hasFix(job, fix) : passedWhenRepeated(job, test) || !includesTest(job.failed_when_repeated, test)), reason = flakyReason(recent, test);
+  if (fix && reason) return ['outdated', `🔁 Came back after #${fix.pr}`, reason[2]];
+  if (!fix && !reason) return null;
+  const since = time(fix ? fix.develop : failures.at(-1).started), isBefore = job => time(job.started) <= since;
+  const clean = runs.filter(job => passed(job) && (fix ? hasFix(job, fix) : job.develop && !isBefore(job))).length;
+  const before = runs.filter(isBefore).length, failed = failures.filter(isBefore).length;
+  const needed = failed ? Math.min(CLEAN_RUNS.most, Math.max(CLEAN_RUNS.least, Math.ceil(3 * before / failed))) : CLEAN_RUNS.usual;
+  const isQuiet = Date.now() - since > QUIET_TEST_DAYS * DAY && clean >= needed, runsSince = `${number(clean)} clean runs of ${needed}`;
+  if (fix) return isQuiet ? ['supported', 'Fixed', `${number(clean)} clean runs since`] : ['unsupported', 'Fixed, watching', runsSince];
+  return isQuiet ? ['supported', 'Has not failed lately', `${number(clean)} clean runs since`] : [...reason.slice(0, 2), `${reason[2]}, ${runsSince}`];
+}
+
+function drawFlaky() {
+  const runs = history.filter(job => job.key === names.unitTests && (passed(job) || job.failed_tests)), tests = {};
+  for (const job of runs) for (const name of job.failed_tests || []) (tests[testKey(name)] ??= { name, failures: [] }).failures.push(job);
+  for (const entry of flakyFixes.flatMap(fix => fix.tests)) if (!Object.keys(tests).some(test => covers(entry, test))) tests[entry] = { name: entry, failures: [] };
+  const rows = Object.entries(tests).flatMap(([test, { name, failures }]) => {
+    const fixes = flakyFixes.filter(fix => fix.tests.some(entry => covers(entry, test))).reverse();
+    const state = flakyState(test, failures, runs, fixes.filter(fix => fix.develop).sort((a, b) => time(b.develop) - time(a.develop))[0]) || (fixes.length && ['unsupported', 'Fix is not in develop yet', '']);
+    if (!state) return [];
+    const [color, title, note] = goneTests.includes(name) ? ['gone', 'No longer in the code', ''] : state, last = failures.at(-1);
+    return [[testCell(name, failures), { draw: cell => { add(cell, 'span', { class: `state ${color}` }, title); add(cell, 'div', { class: 'small' }, note); } },
+      failures.length || '–', last ? runLink(last) : 'not saved', fixes.map(fix => link(pullLink(fix.pr), `🩹 #${fix.pr}, ${fullMoment(fix.merged)}${fix.develop ? '' : ', not in develop yet'}`)), color, last?.started || fixes[0].merged]];
+  });
+  const order = ['outdated', 'unsupported', 'supported', 'gone'];
+  rows.sort((a, b) => order.indexOf(a[5]) - order.indexOf(b[5]) || time(b[6]) - time(a[6]));
+  table('flaky', ['Test', 'State', '#Failed', 'Last failure', 'Fix'], rows.map(row => row.slice(0, 5)), { empty: 'No flaky tests found yet.' });
+}
+
 function drawTests(runs) {
+  drawFlaky();
   const failing = {}, slow = {}, measured = runs.filter(job => job.slow);
   for (const job of runs) for (const test of job.failed_tests || []) (failing[test] ??= []).push(job);
   for (const job of measured) for (const [name, seconds] of job.slow) (slow[name] ??= []).push(seconds);
   table('failing', ['Test', '#Failed', '#Flaky', 'Last'], Object.entries(failing).sort((a, b) => b[1].length - a[1].length).slice(0, 10)
-    .map(([name, jobs]) => [testCell(name, jobs), jobs.length, jobs.filter(passedOnRetry).length || '', runLink(jobs.at(-1))]), { sort: [1, true] });
+    .map(([name, jobs]) => [testCell(name, jobs), jobs.length, jobs.filter(job => passedWhenRepeated(job, testKey(name))).length || '', runLink(jobs.at(-1))]), { sort: [1, true] });
   $('slowest-note').textContent = measured.length ? `In the last ${count(measured.length, 'run')}.` : '';
   table('slowest', ['Test', '#Median, s', '#Slowest, s'], Object.entries(slow).filter(([, values]) => values.length >= measured.length / 2)
     .map(([name, values]) => [name, median(values), Math.max(...values)]).sort((a, b) => b[1] - a[1]).slice(0, 10)
@@ -343,7 +395,8 @@ function drawTests(runs) {
 }
 
 const failureErrors = job => {
-  const all = job.failed_tests || job.errors || [], found = all.slice(0, SHOWN_ERRORS).map(error => job.failed_tests ? testCell(error, [job]) : { code: error });
+  const tests = [...job.failed_tests || [], ...job.crashed_tests || []], all = tests.length ? tests : job.errors || [];
+  const found = all.slice(0, SHOWN_ERRORS).map(error => tests.length ? testCell(error, [job]) : { code: error });
   if (all.length > SHOWN_ERRORS) found.push(`and ${all.length - SHOWN_ERRORS} more`);
   if (job.log) found.push({ log: [...(job.errors || []), '', ...job.log].join('\n').trim() });
   return found.length ? found : '–';
@@ -640,12 +693,12 @@ function draw() {
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
 Promise.all([load('names.json'), load(`${DATA}history.json`), load(`${DATA}releases.json`), load(`${DATA}coverage.json`).catch(() => ({ points: [] }))]).then(loaded => {
-  [names, { jobs: history }, releases, { points: coverage = [] }] = loaded;
+  [names, { jobs: history, flakyFixes = [], goneTests = [] }, releases, { points: coverage = [] }] = loaded;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(loaded[1]));
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   history.forEach(applyNames);
   draw();
-  $('updated').textContent = `Updated every night, last on ${new Date(loaded[1].updated).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })} Moscow time.`;
+  $('updated').textContent = `Updated every night, last on ${moment(loaded[1].updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>
 </body>
