@@ -21,7 +21,7 @@
 <script src="../site.js"></script>
 <div class="head">
 <div><h1>CI</h1><p id="updated">Loading…</p></div>
-<p class="export"><a class="button" data-icon="download" id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">Jobs JSON</a></p>
+<p class="export"><a class="button" data-icon="download" id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">Jobs JSON</a><a class="button" data-icon="download" id="tests-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/tests.json" hidden>Tests JSON</a></p>
 </div>
 <nav class="tabs" id="tabs"></nav>
 <div class="filters" id="filters"><span class="choice" id="period"></span><span class="choice" id="where"></span></div>
@@ -390,15 +390,18 @@ const PROGRESS = [
 function drawProgress() {
   $('progress-cards').hidden = !testDays.length;
   if (!testDays.length) return;
-  const { isAllTime, from, to } = shownTime(), now = testDays.findLast(point => time(point.day) <= to) || testDays[0];
-  const start = testDays.findLast(point => time(point.day) + DAY <= from) || testDays[0], since = fullDay(isAllTime ? start.day : from);
+  const { isAllTime, from, to } = shownTime(), isNow = to > time(history.at(-1).started);
+  const now = isNow ? testDays.at(-1) : testDays.findLast(point => time(point.ts) <= to) || testDays[0];
+  const start = testDays.findLast(point => time(point.ts) <= from) || testDays[0], since = fullDay(isAllTime ? start.ts : from);
   drawTiles($('progress-tiles'), PROGRESS.map(([name, read, format, unit, moreIsBetter]) =>
     [name, format(read(now)), `${format(read(start))} on ${since}`, null, null, changeOf(read(now), read(start), unit, moreIsBetter)]));
   drawMonths();
 }
 
+const monthOf = point => point.ts.slice(0, 7);
+
 function drawMonths() {
-  const months = [...Map.groupBy(testDays, point => point.day.slice(0, 7)).values()].map(points => points.at(-1)), shown = months.slice(-SHOWN_MONTHS);
+  const months = [...Map.groupBy(testDays, monthOf).values()].map(points => points.at(-1)), shown = months.slice(-SHOWN_MONTHS);
   const box = $('progress'), width = 1000, height = 260, left = 44, bottom = 24, top = 24;
   box.replaceChildren();
   const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Tests on Swift Testing and XCTest by month' });
@@ -420,8 +423,8 @@ function drawMonths() {
       const change = previous && changeOf(read(point), read(previous), unit, moreIsBetter);
       return [format(read(point)), `${name}${change?.amount ? `, ${change.text}` : ''}`];
     });
-    interactive(group, { title: monthYear(point.day), rows, foot: 'Changes are since the month before' }, `${REPOSITORY}/tree/${point.sha}/MindboxTests`);
-    if ((shown.length - 1 - index) % 3 === 0) add(chart, 'text', { x: x + bar / 2, y: height - 6, 'text-anchor': 'middle' }, monthYear(point.day));
+    interactive(group, { title: monthYear(monthOf(point)), rows, foot: 'Changes are since the month before' }, `${REPOSITORY}/tree/${point.sha}/MindboxTests`);
+    if ((shown.length - 1 - index) % 3 === 0) add(chart, 'text', { x: x + bar / 2, y: height - 6, 'text-anchor': 'middle' }, monthYear(monthOf(point)));
   });
 }
 
@@ -513,6 +516,8 @@ if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).cat
   coverage = points;
   testDays = days;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(saved));
+  offerDownload('tests-data', 'tests.json', JSON.stringify(testDays));
+  $('tests-data').hidden = !testDays.length;
   draw();
   $('updated').textContent = `Updated every night, last on ${moment(saved.updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
