@@ -346,18 +346,19 @@ function drawComparison(box) {
 }
 
 function searchGroups() {
-  const { next } = releases, candidate = next.candidates.at(-1), inCandidate = next.changes.filter(change => candidate?.changes.some(({ pr }) => pr === change.pr));
+  const { next } = releases, candidate = next.candidates.at(-1);
   return [
     ...releases.missions.filter(mission => mission.ahead).map(mission => ({ page: mission.branch, title: `Only in ${mission.branch}`, note: 'Not in develop yet.', changes: mission.changes })),
-    { page: 'next', title: 'Not released yet', note: candidate ? `In develop, not in ${candidate.tag}.` : 'In develop.', changes: next.changes.filter(change => !inCandidate.includes(change)) },
-    ...(candidate ? [{ page: candidate.tag, title: candidate.tag, note: `Release candidate of ${fullDay(candidate.published)}, not released yet.`, changes: inCandidate }] : []),
+    { page: 'next', title: 'Not released yet', note: candidate ? `In develop, not in ${candidate.tag}.` : 'In develop.', changes: candidate ? notIn(candidate, next.changes) : next.changes },
+    ...(candidate ? [{ page: candidate.tag, title: candidate.tag, note: `Release candidate of ${fullDay(candidate.published)}, not released yet.`, changes: candidate.changes }] : []),
     ...releases.releases.map(release => ({ page: release.version, title: release.version, note: `Published on ${fullDay(release.published)}.`, changes: release.changes })),
   ];
 }
 
 function drawFound(box, query) {
   const groups = searchGroups(), all = groups.flatMap(group => group.changes), keysOf = change => [change.ticket?.toLowerCase(), `#${change.pr}`];
-  const tests = query.toLowerCase().split(/\s+/).map(word => all.some(change => keysOf(change).includes(word)) ? change => keysOf(change).includes(word)
+  const projects = new Set(all.map(change => change.ticket?.toLowerCase().split('-')[0])), isKey = word => /^#\d+$/.test(word) || /^[a-z]+-\d+$/.test(word) && projects.has(word.split('-')[0]);
+  const tests = query.toLowerCase().split(/\s+/).map(word => isKey(word) ? change => keysOf(change).includes(word)
     : change => `${change.ticket || ''} #${change.pr} ${change.title}`.toLowerCase().includes(word));
   const found = groups.map(group => ({ ...group, changes: group.changes.filter(change => tests.every(test => test(change))) })).filter(group => group.changes.length);
   versionHead(box, found.length ? count(found.reduce((sum, group) => sum + group.changes.length, 0), 'change') : 'Nothing found', []);
