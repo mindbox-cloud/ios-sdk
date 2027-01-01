@@ -509,14 +509,28 @@ function sizeTile(path) {
     const size = sizeOf(version, previous);
     return size?.previous && [size.previous.app.installed, size.app.installed];
   };
-  const whole = between(path[0], path.at(-1)), parts = path.slice(1).map((previous, index) => between(path[index], previous));
-  if (!whole && !parts.every(Boolean)) return ['–', 'not measured'];
-  const change = whole ? whole[1] - whole[0] : parts.reduce((sum, [before, after]) => sum + after - before, 0);
+  const jumps = [], last = path.length - 1;
+  for (let at = 0; at < last;) {
+    let next = last;
+    while (next > at && !between(path[at], path[next])) next--;
+    if (next === at) return ['–', 'not measured'];
+    jumps.push(between(path[at], path[next]));
+    at = next;
+  }
+  const change = jumps.reduce((sum, [before, after]) => sum + after - before, 0);
   const amount = megabytes(Math.abs(change));
-  return [amount === megabytes(0) ? 'the same' : `${change < 0 ? '−' : '+'}${amount}`, whole ? whole.map(megabytes).join(' → ') : 'added up by release, measured with different Xcodes'];
+  return [amount === megabytes(0) ? 'the same' : `${change < 0 ? '−' : '+'}${amount}`, jumps.length > 1 ? 'added up, measured with different Xcodes' : jumps[0].map(megabytes).join(' → ')];
 }
 
-const listed = versions => versions.length > 3 ? `${versions.length} releases from ${versions.at(-1)} to ${versions[0]}` : versions.join(', ');
+function listed(versions, steps) {
+  const runs = [];
+  steps.forEach(({ version }, index) => {
+    if (!versions.includes(version)) return;
+    if (versions.includes(steps[index - 1]?.version)) runs.at(-1).push(version);
+    else runs.push([version]);
+  });
+  return runs.map(run => run.length > 2 ? `${run.at(-1)} to ${run[0]}` : run.join(', ')).join(', ');
+}
 
 function versionSelect(box, label, versions, chosen, choose) {
   const select = add(add(box, 'label', {}, label), 'select');
@@ -575,7 +589,7 @@ function drawUpdate(box, selected) {
       changesList(details, changes);
     }
   }
-  const sources = [untold.length < steps.length && 'The texts are from the release notes.', untold.length && `No release notes: ${listed(untold)}.`, unknown.length && `The public API is not compared: ${listed(unknown)}.`];
+  const sources = [untold.length < steps.length && 'The texts are from the release notes.', untold.length && `No release notes: ${listed(untold, steps)}.`, unknown.length && `The public API is not compared: ${listed(unknown, steps)}.`];
   add(box, 'p', { class: 'small' }, sources.filter(Boolean).join(' '));
 }
 
