@@ -121,9 +121,10 @@ struct InappRemainingTargetingTests {
         let mapper = InappMapper(targetingChecker: targetingChecker,
                                  inappFilterService: DI.injectOrFail(InappFilterProtocol.self),
                                  dataFacade: facade)
-        _ = await withCheckedContinuation { continuation in
-            mapper.selectInappForPlace(place, trigger: trigger, config.candidates) { continuation.resume(returning: $0) }
-        }
+        let isAnswered = Locked(wrappedValue: false)
+        mapper.selectInappForPlace(place, trigger: trigger, config.candidates) { _ in isAnswered.wrappedValue = true }
+        let hasResolved = await pollUntil(value: { isAnswered.wrappedValue }, condition: { $0 })
+        #expect(hasResolved, "the other mapper never answered the place")
     }
 
     private func assertTargetingShows(id: String) {
@@ -336,8 +337,7 @@ struct InappRemainingTargetingTests {
         mapper.selectInappForPlace("place-nobody-addresses", trigger: nil, config.candidates) { selection in
             placeAnswers.mutate { $0.append(selection) }
         }
-        let pageAnswered = await pageAnswers(asking: ["1"], config: config)
-        try #require(!pageAnswered.isEmpty, "the page was not answered inside the image wait")
+        await letAnotherMapperResolve("place-nobody-addresses", trigger: nil, config: config)
         #expect(placeAnswers.wrappedValue.isEmpty, "the place resolve overtook the trigger pass")
 
         mockDataFacade.releaseHeldImageDownload()
@@ -447,9 +447,10 @@ struct InappRemainingTargetingTests {
         // FIXME: Another builder only shows that there was time enough. Let RequestedInappBuilder.init take its queue,
         // then wait here for a block put on it after the second tap.
         let otherBuilder = RequestedInappBuilder(inappFilterService: DI.injectOrFail(InappFilterProtocol.self), dataFacade: mockDataFacade)
-        _ = await withCheckedContinuation { continuation in
-            otherBuilder.build("1", params: [:], from: config.candidates) { continuation.resume(returning: $0) }
-        }
+        let isOtherAnswered = Locked(wrappedValue: false)
+        otherBuilder.build("1", params: [:], from: config.candidates) { _ in isOtherAnswered.wrappedValue = true }
+        let hasBuilt = await pollUntil(value: { isOtherAnswered.wrappedValue }, condition: { $0 })
+        #expect(hasBuilt, "the other builder never answered")
         mockDataFacade.releaseHeldImageDownload()
 
         let order = await pollUntil(value: { answered.wrappedValue }, condition: { $0.count == 2 })

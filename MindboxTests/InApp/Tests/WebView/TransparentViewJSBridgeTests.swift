@@ -250,6 +250,8 @@ final class TransparentViewJSBridgeTests {
         view.webBridge(Self.bridge, didFinishNavigation: URL(string: "https://inapp.local/index.html"))
 
         send(.close, payload: "{}", to: view)
+        // FIXME: Takes 0.15 s of real time. Let TransparentView.init take the Schedule it gives to WebViewReadyChecker,
+        // then run the scheduled attempt by hand here.
         await withCheckedContinuation { continuation in
             DispatchQueue.main.asyncAfter(deadline: .now() + WebViewReadyChecker.retryDelay) { continuation.resume() }
         }

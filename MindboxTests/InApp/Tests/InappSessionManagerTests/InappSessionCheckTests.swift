@@ -122,6 +122,8 @@ struct InappSessionCheckTests {
         manager.lastTrackVisitTimestamp = Date().addingTimeInterval(isExpired ? -2400 : -10)
         let sessionEpoch = SessionTemporaryStorage.shared.ledger.sessionEpoch
         let spy = AnnouncementSpy()
+        coreManager.onDiscard = { waitForMain() }
+        defer { coreManager.onDiscard = nil }
         let checkStarted = CACurrentMediaTime()
 
         manager.checkInappSession()

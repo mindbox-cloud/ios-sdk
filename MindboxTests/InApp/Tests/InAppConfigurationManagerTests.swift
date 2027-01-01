@@ -271,13 +271,14 @@ struct InAppConfigurationManagerTests {
     private func waitUntil(_ condition: @autoclosure () -> Bool,
                            sourceLocation: SourceLocation = #_sourceLocation) async throws {
         let isMet = await pollUntil(value: condition, condition: { $0 })
-        #expect(isMet, "gave up after 60 s", sourceLocation: sourceLocation)
+        #expect(isMet, "gave up after 30 s", sourceLocation: sourceLocation)
     }
 
     private func letQueuedWorkFinish() async {
-        await withCheckedContinuation { continuation in
-            manager.handleInapps(event: nil) { _ in continuation.resume() }
-        }
+        let isAnswered = Locked(wrappedValue: false)
+        manager.handleInapps(event: nil) { _ in isAnswered.wrappedValue = true }
+        let hasFinished = await pollUntil(value: { isAnswered.wrappedValue }, condition: { $0 })
+        #expect(hasFinished, "the pass queued last was never answered")
     }
 
     @Test("A caller arriving before the config is answered when it lands")
