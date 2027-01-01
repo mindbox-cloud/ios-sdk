@@ -36,7 +36,8 @@
       "publish-manual.yml / call-publish-reusable / set-tag": "publish-manual.yml / Release / Tag",
       "publish-manual.yml / call-publish-reusable / publish-specs-repo / publish": "publish-manual.yml / Release / Spec repo / Podspecs",
       "publish-manual.yml / call-publish-reusable / release-github": "publish-manual.yml / Release / GitHub release",
-      "publish-manual.yml / Check RC pattern for publish": "publish-manual.yml / RC pattern",
+      "publish-manual.yml / Check RC pattern for publish": "publish-manual.yml / Release check",
+      "publish-manual.yml / RC pattern": "publish-manual.yml / Release check",
       "publish-specs.yml / publish": "publish-specs.yml / Podspecs"
     },
     "steps": {

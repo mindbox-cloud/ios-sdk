@@ -75,7 +75,7 @@ jobs:
   merge:
     name: Merge into develop
     needs: [publish-specs-repo]
-    if: startsWith(github.head_ref, 'release/') && github.base_ref == 'master'
+    if: ${{ inputs.branch == 'master' }}
     runs-on: ubuntu-latest
     steps:
       - name: Create the app token
