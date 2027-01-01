@@ -58,9 +58,11 @@ const SHOWN_MINORS = 8;
 const SHOWN_DELIVERIES = 24;
 const [choice, choose] = choiceInAddress({ stages: 'stable' });
 const COMPARED_RELEASES = 4;
+const SHOWN_SIZES = 20;
+const LEAST_SIZE = 1000;
 const LOGGER = 'MindboxLogger';
 const SEARCH = 'search/';
-let releases, jobsError, publicApi, sizes;
+let releases, jobsError, publicApi, sizes, sizeParts;
 
 const NOT_KNOWN = { text: '–', sort: '' };
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
@@ -199,6 +201,35 @@ function sizeTile(version, previous) {
   return ['Size in an app', megabytes(installed), `${note}${megabytes(compressed)} compressed`, null, null, change?.sort ? changeOf(installed, before, '%', false) : null];
 }
 
+function sizeChanges(version, previous, place) {
+  const size = sizeOf(version, previous), [now, before] = [version, previous].map(ref => sizeParts?.[ref]?.[size?.xcode]?.[place]);
+  if (!size?.previous || !now || !before) return null;
+  const files = [...new Set([...Object.keys(now), ...Object.keys(before)])].flatMap(module => [...new Set([...Object.keys(now[module] || {}), ...Object.keys(before[module] || {})])]
+    .map(file => ({ module, file, now: now[module]?.[file] || 0, before: before[module]?.[file] || 0 }))).map(part => ({ ...part, change: part.now - part.before }));
+  const total = size[place].installed - size.previous[place].installed, sum = list => list.reduce((sum, { change }) => sum + change, 0);
+  const modules = [...Map.groupBy(files, ({ module }) => module)].map(([module, list]) => [module, sum(list)]).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a));
+  const shown = files.filter(({ file, change }) => file && Math.abs(change) >= LEAST_SIZE).sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+  return { total, files: shown, modules: [...modules, ['not tied to a file', total - sum(files)]].filter(([, change]) => Math.abs(change) >= LEAST_SIZE) };
+}
+
+function sizeCard(box, version, previous) {
+  const places = [['app', 'In an app'], ['extension', 'In the push extension']].map(([place, title]) => ({ place, title, found: sizeChanges(version, previous, place) })).filter(({ found }) => found?.files.length);
+  if (!places.length) return;
+  const signed = change => `${change < 0 ? '−' : '+'}${kilobytes(Math.abs(change))}`, [{ place, found: { total, files } }] = places;
+  const sizeCell = (bytes, none) => bytes ? { text: bytes < LEAST_SIZE / 2 ? '< 1 KB' : kilobytes(bytes), sort: bytes } : none;
+  const card = add(box, 'div', { class: 'card api' }), details = add(card, 'details'), main = files.find(({ change }) => change > 0 === total > 0);
+  add(details, 'summary', {}, `Why the size changed: ${place === 'app' ? '' : 'push extension '}${signed(total)}${main ? `, most of all ${main.file}` : ''}`);
+  add(details, 'p', {}, `Which source files take more or less space than in ${previous}. Code that moved shows up in both files.`);
+  for (const { place, title, found } of places) {
+    add(details, 'h3', {}, `${title}: ${signed(found.total)}`);
+    add(details, 'p', {}, found.modules.map(([module, change]) => `${module} ${signed(change)}`).join(', '));
+    add(details, 'div', { class: 'scroll', id: `size-${place}` });
+    table(`size-${place}`, ['File', 'Module', `#${previous}`, `#${version}`, '#Change'], found.files.slice(0, SHOWN_SIZES).map(({ module, file, now, before, change }) => [
+      file, module, sizeCell(before, 'new'), sizeCell(now, 'removed'), { text: signed(change), sort: Math.abs(change), kind: change > 0 ? 'bad' : 'good' }]), { sort: [4, true] });
+    if (found.files.length > SHOWN_SIZES) add(details, 'p', { class: 'small' }, `And ${count(found.files.length - SHOWN_SIZES, 'file')} with smaller changes.`);
+  }
+}
+
 function otherChanges(box, item) {
   changesCard(box, 'CI, tests, samples and docs', 'Pull requests that do not change the code of the SDK.', item.changes.filter(change => !change.sdk));
 }
@@ -218,6 +249,7 @@ function drawNext(box, next) {
     changesCard(box, `Added after ${candidate}`, 'SDK changes in develop that the release candidate does not have.', notIn(next.candidates.at(-1), changes));
     changesCard(box, `Already in ${candidate}`, 'SDK changes that can be tested in the release candidate.', inSdk(next.candidates.at(-1)));
   } else changesCard(box, 'Changes in the SDK', 'Merged to develop.', changes);
+  sizeCard(box, 'develop', next.previous);
   otherChanges(box, next);
 }
 
@@ -272,6 +304,7 @@ function drawRelease(box, release) {
   ]);
   changesCard(box, 'Changes in the SDK', `What a client gets with ${release.version}, by ticket.`, inSdk(release));
   apiCard(box, release);
+  sizeCard(box, release.version, release.previous);
   if (failed?.length) {
     const card = add(box, 'div', { class: 'card' });
     add(card, 'h2', {}, 'Failed jobs');
@@ -298,6 +331,7 @@ function drawCandidate(box, candidate, release) {
   ]);
   changesCard(box, 'Changes in the SDK', `What can be tested in ${tag} compared with ${release.previous}.`, inSdk(candidate));
   changesCard(box, `Added after ${tag}`, release.version ? `SDK changes that are in ${release.version} and were not in this release candidate.` : 'SDK changes merged to develop after it.', notIn(candidate, inSdk(release)));
+  sizeCard(box, tag, release.previous);
   otherChanges(box, candidate);
 }
 
@@ -711,10 +745,11 @@ $('search').addEventListener('input', () => {
   draw();
 });
 addEventListener('hashchange', () => { openPage(); showPlace(); });
-Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null), load(`${DATA}sdk-size.json`).catch(() => null)]).then(([loaded, { updated }, api, measured]) => {
+Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null), load(`${DATA}sdk-size.json`).catch(() => null), load(`${DATA}sdk-size-parts.json`).catch(() => null)]).then(([loaded, { updated }, api, measured, parts]) => {
   releases = loaded;
   publicApi = api;
   sizes = measured;
+  sizeParts = parts;
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   $('search').disabled = false;
   openPage();

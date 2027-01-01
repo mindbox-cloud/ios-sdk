@@ -131,7 +131,7 @@ jobs:
 
       - name: Measure the versions without a size
         timeout-minutes: 68
-        run: python3 .github/scripts/measure_sdk_size.py data/sdk-size.json data/releases.json 60
+        run: python3 .github/scripts/measure_sdk_size.py data/sdk-size.json data/sdk-size-parts.json data/releases.json 60
 
       - name: Save the history
         if: ${{ !cancelled() }}
