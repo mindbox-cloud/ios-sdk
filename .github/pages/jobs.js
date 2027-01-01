@@ -105,22 +105,46 @@ function flakyTests() {
 
 const middleOf = runs => median(runs.map(run => run.seconds));
 
-function findCuts(runs, rule, start = 0) {
-  const spread = part => { const middle = middleOf(part); return part.reduce((sum, run) => sum + Math.abs(run.seconds - middle), 0); };
-  const isShift = (before, after) => { const change = Math.abs(middleOf(after) - middleOf(before)); return change >= rule.seconds && change >= rule.share * middleOf(before); };
-  const splitAt = cuts => [0, ...cuts].map((from, index) => runs.slice(from, cuts[index]));
-  const edges = runs.flatMap((run, index) => index >= rule.least && index <= runs.length - rule.least && run.group !== runs[index - 1].group ? [index] : []);
-  const best = ways => {
-    let found, least = runs.length ? spread(runs) * (1 - rule.explained) : 0;
-    for (const cuts of ways) {
-      const parts = splitAt(cuts), left = parts.reduce((sum, part) => sum + spread(part), 0);
-      if (left < least && parts.slice(1).every((part, index) => isShift(parts[index], part))) [found, least] = [cuts, left];
+// Grows each stretch run by run: sorting every pair of stretches anew takes seconds on the runs of a year.
+function measureStretches(values, starts) {
+  return new Map(starts.map(start => {
+    const size = values.length + 1, middles = new Float64Array(size), spreads = new Float64Array(size), sorted = [];
+    let total = 0, lower = 0;
+    for (let end = start + 1; end < size; end++) {
+      const value = values[end - 1], wasHalf = sorted.length >> 1;
+      let from = 0, to = sorted.length;
+      while (from < to) { const at = (from + to) >> 1; if (sorted[at] < value) from = at + 1; else to = at; }
+      sorted.splice(from, 0, value);
+      total += value;
+      if (from < wasHalf) lower += value - sorted[wasHalf];
+      const half = sorted.length >> 1, isOdd = sorted.length % 2;
+      if (half > wasHalf) lower += sorted[half - 1];
+      middles[end] = isOdd ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+      spreads[end] = total - 2 * lower - (isOdd ? sorted[half] : 0);
     }
-    return found;
+    return [start, { middles, spreads }];
+  }));
+}
+
+function findCuts(runs, rule) {
+  const edges = runs.flatMap((run, index) => index && run.group !== runs[index - 1].group ? [index] : []);
+  const stretches = measureStretches(runs.map(run => run.seconds), [0, ...edges]);
+  const isShift = (before, after) => { const change = Math.abs(after - before); return change >= rule.seconds && change >= rule.share * before; };
+  const search = (start, end) => {
+    const inside = edges.filter(edge => edge >= start + rule.least && edge <= end - rule.least);
+    const best = ways => {
+      let found, least = stretches.get(start).spreads[end] * (1 - rule.explained);
+      for (const cuts of ways) {
+        const ends = [...cuts, end], parts = [start, ...cuts].map(from => stretches.get(from)), left = parts.reduce((sum, { spreads }, index) => sum + spreads[ends[index]], 0);
+        if (left < least && cuts.every((cut, index) => isShift(parts[index].middles[cut], parts[index + 1].middles[ends[index + 1]]))) [found, least] = [cuts, left];
+      }
+      return found;
+    };
+    // After a change that was later taken back the time is the same on both ends, so no single cut explains it.
+    const cuts = best(inside.map(edge => [edge])) || best(inside.flatMap(from => inside.filter(to => to >= from + rule.least).map(to => [from, to])));
+    return cuts ? [start, ...cuts].flatMap((from, index) => [...(index ? [from] : []), ...search(from, cuts[index] ?? end)]) : [];
   };
-  // After a change that was later taken back the time is the same on both ends, so no single cut explains it.
-  const cuts = best(edges.map(edge => [edge])) || best(edges.flatMap(from => edges.filter(to => to >= from + rule.least).map(to => [from, to])));
-  return cuts ? [0, ...cuts].flatMap((from, index) => [...(index ? [start + from] : []), ...findCuts(runs.slice(from, cuts[index]), rule, start + from)]) : [];
+  return search(0, runs.length);
 }
 
 function findShifts(runs, rule) {
