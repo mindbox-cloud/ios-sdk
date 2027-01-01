@@ -48,7 +48,7 @@ const LABELLED = 1;
 const SHOWN_FILES = 15;
 const SHOWN_RELEASES = 3;
 const [choice, choose] = choiceInAddress({ module: ALL, period: 'all', release: '' });
-let points, files, measured, published, isLong = false;
+let points, files, measured, published;
 
 const moduleName = target => target.replace('.framework', '');
 const percent = value => `${value.toFixed(1)}%`;
@@ -179,10 +179,10 @@ function drawFolders(before) {
       uncovered(sum), { text: percent(100 * share(sum)), sort: share(sum) }, { draw: cell => drawShare(cell, share(sum)) },
       changed(change, 1), sum.lines, isFile ? '' : list.length] };
   }).sort((a, b) => b.cells[1] - a.cells[1]);
-  const most = isLong || rows.length <= SHOWN_FILES + 3 ? rows.length : SHOWN_FILES;
+  const most = window.history.state?.isLong || rows.length <= SHOWN_FILES + 3 ? rows.length : SHOWN_FILES;
   $('all').hidden = most === rows.length;
   $('all').textContent = `Show all ${rows.length}`;
-  $('all').onclick = () => { isLong = true; drawFolders(before); $('folders').querySelectorAll('tbody tr')[SHOWN_FILES].querySelector('a').focus({ preventScroll: true }); };
+  $('all').onclick = () => { window.history.replaceState({ ...window.history.state, isLong: true }, ''); drawFolders(before); $('folders').querySelectorAll('tbody tr')[SHOWN_FILES].querySelector('a').focus({ preventScroll: true }); };
   table('folders', [folder || query ? 'Name' : 'Folder', '#Without a test', '#Coverage', '', before ? `#Since ${currentRelease()}` : '#Change', '#Lines', '#Files'], rows.map(row => row.cells), { targets: rows.map(row => row.target), most, sort: [1, true], empty: 'No such file.' });
 }
 
@@ -224,7 +224,7 @@ function draw() {
 }
 
 addEventListener('hashchange', () => {
-  $('search').value = ''; isLong = false;
+  $('search').value = '';
   const version = currentRelease(), wasInFolders = document.activeElement.closest('#folders, #path');
   drawFolders(version && pairs(version));
   if (wasInFolders) document.querySelector('#path a, #folders a')?.focus({ preventScroll: true });
