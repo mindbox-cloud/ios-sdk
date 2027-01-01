@@ -1,6 +1,7 @@
 const REPOSITORY = 'https://github.com/mindbox-cloud/ios-sdk';
 const DATA = 'https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/';
 const DAY = 864e5;
+const LETTER = 6.4;
 const $ = id => document.getElementById(id);
 const add = (parent, name, attributes = {}, text) => {
   const node = parent.namespaceURI.endsWith('svg') || name === 'svg'
@@ -105,7 +106,7 @@ function compare(a, b) {
 function keepFocus(box, redraw) {
   const controls = () => [...box.querySelectorAll('a, button')], focused = controls().indexOf(document.activeElement);
   redraw();
-  if (focused >= 0) controls()[focused]?.focus({ preventScroll: true });
+  if (focused >= 0) (controls()[focused] || controls().at(-1))?.focus({ preventScroll: true });
 }
 
 function table(id, columns, rows, { empty = 'Nothing in this period.', targets, sort, most = Infinity } = {}) {
@@ -160,10 +161,11 @@ function drawTiles(box, tiles) {
 }
 
 function drawDays(chart, first, last, x, y, format = day) {
+  const room = format(first).length * LETTER * 1.5 + 8, ticks = Math.max(1, Math.min(7, Math.floor((x(last) - x(first)) / room)));
   let previousDay = '';
-  for (let tick = 0; tick <= 7; tick++) {
-    const at = first + (last - first) * tick / 7;
-    if (format(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === 7 ? 'end' : 'middle' }, format(at));
+  for (let tick = 0; tick <= ticks; tick++) {
+    const at = first + (last - first) * tick / ticks;
+    if (format(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === ticks ? 'end' : 'middle' }, format(at));
     previousDay = format(at);
   }
 }
@@ -201,6 +203,8 @@ function selectable(chart, { left, right, top, bottom, choose }) {
   });
 }
 
+const showNewest = box => { box.scrollLeft = box.scrollWidth; };
+
 function niceStep(longest, steps) {
   return steps.find(size => longest / size <= 5) || steps.at(-1);
 }
@@ -228,7 +232,7 @@ function drawChoice(box, options, chosen, choose) {
 function drawMarks(chart, marks, { x, left, right, top, bottom }) {
   let labelStart = right + 20;
   for (const { at, label, about, href } of marks.toReversed()) {
-    const place = x(at), start = place - label.length * 6.4 - 4;
+    const place = x(at), start = place - label.length * LETTER - 4;
     if (place < left || place > right) continue;
     const mark = add(chart, 'g');
     add(mark, 'line', { x1: place, x2: place, y1: top - 14, y2: bottom, stroke: 'var(--muted)', 'stroke-dasharray': '3 3' });

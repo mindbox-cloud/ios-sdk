@@ -145,6 +145,7 @@ function drawTrend() {
     add(node, 'circle', { cx: x(point.at), cy: y(point.value), r: 4, class: 'point' });
     interactive(node, { title: percent(point.value), note: `${fullDay(point.ts)}, ${source.text}`, rows: [[signed(point.change, 2), 'points']] }, source.href);
   }
+  showNewest(box);
 }
 
 function drawFolders(before) {
@@ -182,7 +183,7 @@ function drawFolders(before) {
   const most = isLong || rows.length <= SHOWN_FILES + 3 ? rows.length : SHOWN_FILES;
   $('all').hidden = most === rows.length;
   $('all').textContent = `Show all ${rows.length}`;
-  $('all').onclick = () => { isLong = true; drawFolders(before); };
+  $('all').onclick = () => { isLong = true; drawFolders(before); $('folders').querySelectorAll('tbody tr')[SHOWN_FILES].querySelector('a').focus({ preventScroll: true }); };
   table('folders', [folder || query ? 'Name' : 'Folder', '#Without a test', '#Coverage', '', before ? `#Since ${currentRelease()}` : '#Change', '#Lines', '#Files'], rows.map(row => row.cells), { targets: rows.map(row => row.target), most, sort: [1, true], empty: 'No such file.' });
 }
 
@@ -223,7 +224,12 @@ function draw() {
   $('search').oninput = () => drawFolders(before);
 }
 
-addEventListener('hashchange', () => { $('search').value = ''; isLong = false; const version = currentRelease(); drawFolders(version && pairs(version)); });
+addEventListener('hashchange', () => {
+  $('search').value = ''; isLong = false;
+  const version = currentRelease(), wasInFolders = document.activeElement.closest('#folders, #path');
+  drawFolders(version && pairs(version));
+  if (wasInFolders) document.querySelector('#path a, #folders a')?.focus({ preventScroll: true });
+});
 Promise.all([load(`${DATA}coverage.json`), load(`${DATA}releases.json`).catch(() => ({ releases: [] }))]).then(loaded => {
   points = loaded[0].points;
   files = listed(loaded[0].files);

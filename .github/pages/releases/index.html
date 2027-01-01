@@ -271,23 +271,24 @@ function drawSupport(box) {
   const minors = minorVersions(releases.releases), shown = minors.slice(0, SHOWN_MINORS), card = add(box, 'div', { class: 'card' });
   add(card, 'h2', {}, 'How long a version is supported');
   add(card, 'p', {}, 'We support the last two minor versions. A bar ends when the second next one comes out, a dot is a release.');
-  const width = 780, left = 44, right = 670, row = 28, top = 8, height = top + shown.length * row + 26;
+  const width = 780, left = 0, right = 620, row = 28, top = 8, height = top + shown.length * row + 26;
   const chart = add(add(card, 'div', { class: 'scroll' }), 'svg', { viewBox: `0 0 ${width} ${height}`, class: 'wide', role: 'img', 'aria-label': 'Support of the last minor versions' });
   const start = time(shown.at(-1).first.published), end = Date.now(), x = at => left + 8 + (at - start) / (end - start) * (right - left - 8);
   add(chart, 'line', { x1: x(end), x2: x(end), y1: top, y2: height - 24, stroke: 'var(--axis)', 'stroke-dasharray': '3 3' });
   shown.forEach(({ minor, patches, first, endedBy }, index) => {
     const from = time(first.published), to = endedBy ? time(endedBy.published) : end, y = top + index * row + row / 2;
     const { state } = supportOf(patches[0], minors), span = days(first.published, new Date(to).toISOString());
-    add(chart, 'text', { x: left - 8, y: y + 4, 'text-anchor': 'end', style: 'fill:var(--fg);font-weight:600' }, minor);
     interactive(add(chart, 'rect', { x: x(from), y: y - 8, width: Math.max(4, x(to) - x(from)), height: 16, rx: 5, fill: `var(--${state})`, 'fill-opacity': .32 }),
       { title: `${minor}.x`, note: `${SUPPORT[state]}. ${fullDay(from)} – ${endedBy ? fullDay(to) : 'now'}, ${span}` }, `#${patches[0].version}`);
-    add(chart, 'text', { x: right + 16, y: y + 4 }, `${span}${endedBy ? '' : ' so far'}`);
+    add(chart, 'text', { x: right + 16, y: y + 4, style: 'fill:var(--fg);font-weight:600' }, minor);
+    add(chart, 'text', { x: right + 54, y: y + 4 }, `${span}${endedBy ? '' : ' so far'}`);
     for (const release of patches) {
       const dot = add(chart, 'circle', { cx: x(time(release.published)), cy: y, r: 4, fill: `var(--${state})`, stroke: 'var(--card)' });
       interactive(dot, { title: release.version, note: `published on ${fullDay(release.published)}` }, `#${release.version}`);
     }
   });
   drawDays(chart, start, end, x, height - 4, monthYear);
+  showNewest(chart.parentNode);
 }
 
 const publishedBefore = release => releases.releases.filter(other => time(other.published) < time(release.published)).sort((a, b) => time(b.published) - time(a.published))[0];
@@ -337,8 +338,10 @@ function drawReleases(selected) {
 }
 
 function draw() {
+  const wasInStages = document.activeElement.closest('.stages');
   hideTip();
   keepFocus($('menu'), () => drawReleases(decodeURIComponent(location.hash.slice(1))));
+  if (wasInStages) document.querySelector('.stages [aria-current]')?.focus({ preventScroll: true });
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
@@ -347,7 +350,7 @@ Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError
   publicApi = api;
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   draw();
-  $('updated').textContent = jobsError ? `Runs of jobs did not load, so failed jobs are not shown. ${jobsError.message}` : `Updated every night, last on ${moment(updated)} Moscow time.`;
+  $('updated').textContent = jobsError ? `Runs of jobs did not load, so failed jobs are not shown. ${jobsError.message}` : `Updated every night, last on ${moment(releases.updated || updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>
 </body>

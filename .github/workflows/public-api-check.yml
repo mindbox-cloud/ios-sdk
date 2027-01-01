@@ -45,7 +45,7 @@ jobs:
     - name: Compare the public API
       run: .github/scripts/check_api_breakage.sh "$BASELINE" HEAD compare
     - name: Show the result in the pull request
-      if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
       env:
         GH_TOKEN: ${{ github.token }}
         PULL_REQUEST: ${{ github.event.pull_request.number }}

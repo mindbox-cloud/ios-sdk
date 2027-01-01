@@ -83,5 +83,6 @@ details.group { border-top: 1px solid var(--grid); padding: 8px 0; }
 .good { color: var(--good); }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-@media (max-width: 820px) { .tiles, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .site a:first-child { width: 100%; } .site { padding-top: 4px; } }
+.choice :focus-visible { outline-offset: -2px; }
+@media (max-width: 820px) { .tiles, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .scroll td:has(code, pre) { min-width: 240px; } td code { -webkit-line-clamp: none; } }
+@media (max-width: 560px) { .value { font-size: 20px; } .site a:first-child { width: 100%; } .site { padding-top: 4px; } }

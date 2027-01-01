@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from collect_ci_history import SDK_SOURCES, pages
@@ -121,6 +122,6 @@ def missions(merged_pulls):
 if __name__ == "__main__":
     merged_pulls = list({pull["number"]: pull for pull in pages("pulls?state=closed") if pull["merged_at"]}.values())
     published, upcoming = releases(merged_pulls)
-    data = {"releases": published[::-1], "next": upcoming, "missions": missions(merged_pulls)}
+    data = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "releases": published[::-1], "next": upcoming, "missions": missions(merged_pulls)}
     Path(sys.argv[1]).write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(f"{len(published)} releases, {len(data['missions'])} mission branches")

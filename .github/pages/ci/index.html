@@ -86,9 +86,9 @@ const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
 
 function shownTime() {
   const end = time(history.at(-1).started) + 1, [from, to] = choice.period.split('-').map(Number);
-  if (choice.period === 'all') return { isAllTime: true, from: 0, to: end, before: runs => `${runs} runs before`, during: '' };
-  if (to) return { from, to, before: () => 'same time before', during: 'in the chosen time' };
-  return { from: end - from * DAY, to: end, before: () => from === 1 ? 'day before' : `${from} days before`, during: `in the last ${from === 1 ? 'day' : `${from} days`}` };
+  if (choice.period === 'all') return { isAllTime: true, from: 0, to: end, during: 'in all saved runs' };
+  if (to) return { from, to, before: 'same time before', during: 'in the chosen time' };
+  return { from: end - from * DAY, to: end, before: from === 1 ? 'day before' : `${from} days before`, during: `in the last ${from === 1 ? 'day' : `${from} days`}` };
 }
 
 function drawTimes(chart, first, last, x, y) {
@@ -120,9 +120,8 @@ function describe(job) {
   };
 }
 
-function jobTiles(runs, runsBefore, isUnitTests) {
+function jobTiles(last, before, isUnitTests) {
   const { isAllTime, before: earlier, during } = shownTime();
-  const last = isAllTime ? runs.slice(-COMPARED_RUNS) : runs, before = isAllTime ? runs.slice(-2 * COMPARED_RUNS, -COMPARED_RUNS) : runsBefore;
   const all = () => true, recorded = job => !job.restored, seconds = jobs => jobs.map(job => job.seconds);
   const measures = [
     [`Median of ${count(last.filter(passed).length, 'passed run')}`, passed, jobs => median(seconds(jobs)), clock, '%', false],
@@ -134,8 +133,9 @@ function jobTiles(runs, runsBefore, isUnitTests) {
   const tiles = measures.map(([name, counts, measure, format, unit, moreIsBetter]) => {
     const now = last.filter(counts), then = before.filter(counts);
     if (!now.length) return [name, '–', during];
+    if (isAllTime) return [name, format(measure(now)), during];
     if (Math.min(now.length, then.length) < ENOUGH_RUNS) return [name, format(measure(now)), 'too few runs to compare'];
-    return [name, format(measure(now)), `${format(measure(then))} in the ${earlier(before.length)}`, null, null, changeOf(measure(now), measure(then), unit, moreIsBetter)];
+    return [name, format(measure(now)), `${format(measure(then))} in the ${earlier}`, null, null, changeOf(measure(now), measure(then), unit, moreIsBetter)];
   });
   const points = coverage.filter(point => point.coverage), now = points.at(-1);
   if (isUnitTests && now) {
@@ -439,7 +439,7 @@ function drawJob(key, jobs, jobsBefore) {
   drawDurations(runs, isUnitTests ? toolChanges(history.filter(job => job.key === key)) : []);
   drawGrowth(runs);
   drawSteps(runs);
-  table('job-failures', ['When', 'Pull request or branch', 'Step', 'Errors', ''], runs.filter(job => !passed(job)).reverse().slice(0, 20)
+  table('job-failures', ['When', 'Pull request or branch', 'Step', 'Errors', ''], runs.filter(job => !passed(job)).reverse()
     .map(job => [runLink(job), source(job), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { empty: runs.length ? 'No failures in this period.' : 'No runs saved in this period.', sort: [0, true] });
 }
 
@@ -498,8 +498,10 @@ function draw() {
   const [workflow, ...job] = selected.split(' / '), renamed = currentKey(workflow, job.join(' / '));
   const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
   const section = current === 'health' || (current === 'jobs' && !key) ? current : 'job';
-  $('tabs').replaceChildren();
-  for (const [id, name] of TABS) add($('tabs'), 'a', { href: `#${id}`, ...(id === current && { 'aria-current': 'page' }) }, name);
+  keepFocus($('tabs'), () => {
+    $('tabs').replaceChildren();
+    for (const [id, name] of TABS) add($('tabs'), 'a', { href: `#${id}`, ...(id === current && { 'aria-current': 'page' }) }, name);
+  });
   for (const id of ['job', 'health', 'jobs']) $(`${id}-page`).hidden = id !== section;
   $('job-head').hidden = current === 'tests';
   hideTip();
@@ -512,6 +514,7 @@ function draw() {
   if (section === 'jobs') drawJobs(jobs, finished);
   else if (section === 'health') drawTests(jobs.filter(job => job.key === names.unitTests));
   else drawJob(key, jobs, between(2 * from - to, from));
+  for (const id of ['durations', 'growth', 'steps', 'progress']) showNewest($(id));
 }
 
 function leadToReleases() {
