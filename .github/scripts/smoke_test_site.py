@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
-FILLED = {
+BLOCKS_WITH_DATA = {
     "": ["api .value", "coverage .value", "ci .value", "releases .value"],
     "ci/#tests": ["tiles", "durations", "steps"],
     "ci/#health": ["progress-tiles", "progress", "slowest"],
@@ -28,7 +28,7 @@ SECONDS_BETWEEN_ATTEMPTS = 20
 VOID_TAGS = {"br", "col", "hr", "img", "input", "link", "meta", "wbr"}
 
 
-class Blocks(HTMLParser):
+class PageText(HTMLParser):
     def __init__(self, page):
         super().__init__()
         self.open, self.text = [], defaultdict(str)
@@ -53,12 +53,12 @@ class Blocks(HTMLParser):
                 self.text[f"{block} .{style}"] += text
 
 
-class Quiet(SimpleHTTPRequestHandler):
+class SilentHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
 
-def problems(browser, address, filled):
+def find_problems(browser, address, blocks):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         try:
             opened = subprocess.run(
@@ -66,17 +66,17 @@ def problems(browser, address, filled):
                 capture_output=True, text=True, timeout=90)
         except subprocess.TimeoutExpired:
             return ["the browser did not finish in 90 seconds"]
-    text = Blocks(opened.stdout).text
+    text = PageText(opened.stdout).text
     found = re.findall(r'CONSOLE[^\]]*\] (.+)', opened.stderr)
     found += [text["updated"].strip()] if any(words in text["updated"] for words in NOT_LOADED) else []
-    return found + [f"the block {block} is empty" for block in filled if not text[block].strip()]
+    return found + [f"no data in {block}" for block in blocks if not text[block].strip()]
 
 
 def check(browser, site, page):
     for attempt in range(ATTEMPTS):
         if attempt:
             time.sleep(SECONDS_BETWEEN_ATTEMPTS)
-        found = problems(browser, site + page, FILLED[page])
+        found = find_problems(browser, site + page, BLOCKS_WITH_DATA[page])
         if not found:
             break
     return page, found
@@ -84,11 +84,11 @@ def check(browser, site, page):
 
 def main(folder):
     browser = next(filter(None, map(shutil.which, BROWSERS)))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=folder))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SilentHandler, directory=folder))
     Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{server.server_port}/"
     with ThreadPoolExecutor(3) as pool:
-        checked = list(pool.map(lambda page: check(browser, site, page), FILLED))
+        checked = list(pool.map(lambda page: check(browser, site, page), BLOCKS_WITH_DATA))
     for page, found in checked:
         print(f"/{page}: {'failed' if found else 'ok'}")
         for problem in found:
