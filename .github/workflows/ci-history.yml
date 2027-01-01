@@ -21,11 +21,11 @@ concurrency:
 
 jobs:
   collect:
-    name: Collect CI history
+    name: CI history
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout code with all branches and tags
+      - name: Check out the code with all branches and tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -33,7 +33,7 @@ jobs:
       - name: Get the saved history
         run: git worktree add --detach data origin/ci-history
 
-      - name: Add new CI jobs
+      - name: Collect new CI jobs
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ inputs.since }}

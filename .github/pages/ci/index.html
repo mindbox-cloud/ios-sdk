@@ -48,7 +48,7 @@
 </section>
 
 <section id="jobs-page" hidden>
-<div class="card"><h2>All jobs</h2><p>Click a job to see its runs, steps and failures. The trend shows the last 30 runs that passed. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
+<div class="card"><h2>All jobs</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
 <div class="card" id="quiet-card"><details><summary id="quiet-title"></summary><div class="scroll" id="quiet-list"></div></details></div>
 <div class="card"><h2>Latest failures</h2><p>In any job.</p><div class="scroll" id="failures"></div></div>
 </section>
@@ -448,13 +448,19 @@ function drawTrend(cell, jobs) {
     const size = Math.max(2, job.seconds / longest * height);
     add(chart, 'rect', { x: index * slot, y: height - size, width: slot - 1, height: size, fill: 'var(--blue)', 'fill-opacity': .7 });
   });
+  chart.addEventListener('pointermove', event => {
+    const box = chart.getBoundingClientRect(), job = jobs[Math.floor((event.clientX - box.x) / box.width * SHOWN_RUNS)];
+    if (job) showTip(event, { title: clock(job.seconds), note: `${moment(job.started)}, ${job.title}` });
+    else hideTip();
+  });
+  chart.addEventListener('pointerleave', hideTip);
 }
 
 function drawJobs(jobs) {
   const latest = Object.fromEntries(history.map(job => [job.key, job])), end = time(history.at(-1).started);
   const groups = Object.entries(Object.groupBy(jobs, job => job.key));
   const quiet = key => end - time(latest[key].started) > QUIET_DAYS * DAY;
-  const list = (id, entries) => table(id, ['Job', 'Workflow', 'Trend', '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
+  const list = (id, entries) => table(id, ['Job', 'Workflow', `Last ${SHOWN_RUNS} runs`, '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
     const good = runs.filter(passed), seconds = good.map(job => job.seconds), failed = runs.length - good.length;
     return [link(`#jobs/${encodeURIComponent(key)}`, nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
       runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(longestWait(runs.filter(job => !job.restored))),
@@ -485,7 +491,7 @@ function drawFilters() {
 function draw() {
   const [tab, ...rest] = location.hash.slice(1).split('/'), selected = decodeURIComponent(rest.join('/'));
   const current = TABS.some(([id]) => id === tab) ? tab : 'tests';
-  const renamed = names.renamed.jobs[selected] ?? selected;
+  const [workflow, ...job] = selected.split(' / '), renamed = currentKey(workflow, job.join(' / '));
   const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
   const section = current === 'health' || (current === 'jobs' && !key) ? current : 'job';
   $('tabs').replaceChildren();

@@ -1,4 +1,4 @@
-name: Site
+name: GitHub Pages
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
       - '.github/pages/**'
       - '.github/scripts/build_api_reference.sh'
       - '.github/scripts/smoke_test_site.py'
-      - '.github/workflows/site.yml'
+      - '.github/workflows/github-pages.yml'
   schedule:
     - cron: '47 1 * * *'
   workflow_dispatch:
@@ -17,12 +17,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: site
+  group: github-pages
   cancel-in-progress: false
 
 jobs:
   check:
-    name: Decide what to publish
+    name: Changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: ${{ github.ref == 'refs/heads/develop' }}
@@ -32,7 +32,7 @@ jobs:
       built: ${{ steps.cache.outputs.cache-hit }}
       publish: ${{ steps.published.outputs.publish }}
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Find the latest stable release
@@ -68,16 +68,16 @@ jobs:
           fi
 
   api-reference:
-    name: Build the API reference
+    name: API reference
     runs-on: macos-26
     timeout-minutes: 20
     needs: check
     if: ${{ needs.check.outputs.publish == 'true' && needs.check.outputs.built != 'true' }}
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Checkout the release
+      - name: Check out the release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.check.outputs.tag }}
@@ -105,14 +105,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Open the pages in a browser
         run: .github/scripts/smoke_test_site.py .github/pages
 
   publish:
-    name: Publish the site
+    name: Deployment
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [check, smoke-test, api-reference]
@@ -125,7 +125,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download the new API reference

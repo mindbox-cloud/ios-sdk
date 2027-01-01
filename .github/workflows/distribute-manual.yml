@@ -1,4 +1,4 @@
-name: Distribute PushOk (manual)
+name: PushOk build (manual)
 
 on:
   workflow_dispatch:
@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   call-reusable:
+    name: PushOk
     uses: ./.github/workflows/distribute-reusable.yml
     with:
       branch: ${{ github.ref_name }}

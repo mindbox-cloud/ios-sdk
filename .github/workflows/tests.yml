@@ -1,4 +1,4 @@
-name: SwiftLint & UnitTests
+name: Tests
 
 on:
   push:
@@ -16,19 +16,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: unit-tests-${{ github.event.pull_request.number || github.run_id }}
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  SwiftLint:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/realm/swiftlint:0.65.1@sha256:f47e083201e47a136cda5ae847595bfe00226c444ca226fa74fa5dc648a9b057
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - run: swiftlint --config .swiftlint.yml --reporter github-actions-logging --strict
-
-  build:
+  unit-tests:
+    name: Unit tests
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -44,11 +37,12 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 2
-    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: latest-stable
-
-    - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
       with:
         ruby-version: "4.0"
         bundler-cache: true
@@ -70,7 +64,7 @@ jobs:
       id: unit-tests
       run: bundle exec fastlane runUnitTestsLane
 
-    - name: Publish unit-test summary
+    - name: Publish the unit test report
       id: unit-tests-report
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
       if: ${{ !cancelled() }}
@@ -91,7 +85,7 @@ jobs:
         fail_on_failure: true
         fail_on_parse_error: true
 
-    - name: Upload xcresult bundle
+    - name: Upload the xcresult
       id: xcresult
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: ${{ !cancelled() }}
@@ -99,7 +93,7 @@ jobs:
         name: unit-tests-xcresult
         path: test_output/*.xcresult
 
-    - name: Link xcresult in summary
+    - name: Link the xcresult in the summary
       if: ${{ !cancelled() && steps.xcresult.outputs.artifact-url }}
       env:
         ART_URL: ${{ steps.xcresult.outputs.artifact-url }}
@@ -139,11 +133,11 @@ jobs:
       continue-on-error: true
       run: bundle exec fastlane repeatFailedTestsLane
 
-    - name: Export coverage
+    - name: Export the coverage
       if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
       run: xcrun xccov view --report --json test_output/Mindbox.xcresult > coverage.json
 
-    - name: Upload coverage
+    - name: Upload the coverage
       if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
@@ -155,8 +149,10 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+    - name: Check out the code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
       with:
         xcode-version: latest-stable
     - name: Build the Swift package

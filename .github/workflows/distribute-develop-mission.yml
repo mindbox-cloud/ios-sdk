@@ -1,4 +1,4 @@
-name: Distribute PushOk (Develop / Mission push)
+name: PushOk build (develop, mission)
 
 # Not pull_request: a merged stack closes every PR in it but lands as one push
 on:
@@ -27,6 +27,7 @@ permissions:
 
 jobs:
   call-reusable:
+    name: PushOk
     if: ${{ !github.event.created }}
     uses: ./.github/workflows/distribute-reusable.yml
     with:

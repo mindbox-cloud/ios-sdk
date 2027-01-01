@@ -1,4 +1,4 @@
-name: SDK publish
+name: SDK release (reusable)
 
 on:
   workflow_call:
@@ -15,23 +15,25 @@ permissions:
 
 jobs:
   set-tag:
+    name: Tag
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.branch }}
-      - name: Extract SDK version
+      - name: Get the SDK version
         id: version
         run: |
             SDK_VERSION=$(sed -n 's/^.*sdkVersion = "\(.*\)"/\1/p' SDKVersionProvider/SDKVersionProvider.swift)
             echo "SDK_VERSION=$SDK_VERSION" >> "$GITHUB_ENV"
             echo "version=$SDK_VERSION" >> "$GITHUB_OUTPUT"
             echo "Extracted SDK version: $SDK_VERSION"
-      - name: Create tag
+      - name: Create the tag
         run: |
             if git rev-parse -q --verify "refs/tags/$SDK_VERSION" >/dev/null; then
               echo "Local tag $SDK_VERSION already exists."
@@ -45,6 +47,7 @@ jobs:
             fi
 
   publish-specs-repo:
+    name: Spec repo
     needs: [set-tag]
     uses: ./.github/workflows/publish-specs.yml
     with:
@@ -53,26 +56,29 @@ jobs:
       MOBILE_CI_APP_PRIVATE_KEY: ${{ secrets.MOBILE_CI_APP_PRIVATE_KEY }}
 
   release-github:
+    name: GitHub release
     needs: [set-tag, publish-specs-repo]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.set-tag.outputs.version }}
-      - name: Release generation
+      - name: Create the GitHub release
         run: ./.github/git-release.sh
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_BRANCH: ${{ inputs.branch }}
 
   merge:
+    name: Merge into develop
     needs: [publish-specs-repo]
     if: startsWith(github.head_ref, 'release/') && github.base_ref == 'master'
     runs-on: ubuntu-latest
     steps:
-      - name: Create App token
+      - name: Create the app token
         id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
@@ -80,15 +86,15 @@ jobs:
           private-key: ${{ secrets.MOBILE_CI_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Checkout develop branch
+      - name: Check out develop
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop
-      - name: Create Pull Request
+      - name: Create the pull request
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: gh pr create --base develop --head master --title "Merge 'master' into 'develop' after release" --body "Automated Pull Request to merge 'master' into 'develop' after release"
-      - name: Merge Pull Request
+      - name: Turn on auto-merge
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
