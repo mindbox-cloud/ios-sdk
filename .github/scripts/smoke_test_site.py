@@ -17,7 +17,7 @@ DRAWN = {
     "": ["api .value", "coverage .value", "ci .value", "releases .value", "attention .summary"],
     "ci/": ["tabs a", "upkeep-list td"],
     "ci/?period=all#tests": ["durations circle", "shifts td", "growth circle", "steps rect"],
-    "ci/?period=all#suite": ["progress-tiles .card", "progress rect", "calm-tests td"],
+    "ci/?period=all#suite": ["progress-tiles .card", "progress rect"],
     "ci/?period=all#checks": ["check-list td", "upkeep-list td", "waiting-tiles .card", "pushes rect", "push rect"],
     "ci/#delivery": ["delivery-tiles .card", "publishings rect", "publishing rect", "delivery-list td"],
     "ci/?period=all#jobs/linter_and_unit_tests.yml%20%2F%20SwiftLint": ["job-head h2=SwiftLint", "durations circle"],

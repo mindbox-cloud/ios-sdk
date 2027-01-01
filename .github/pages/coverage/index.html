@@ -182,7 +182,7 @@ function drawFolders(before) {
     });
   }
   const isList = query || choice.view !== 'folders', depth = folder ? folder.split('/').length + 1 : 2;
-  const inside = query ? files.filter(file => file.path.toLowerCase().includes(query)) : ours.filter(file => isHere(file) && (choice.view !== 'never-run' || isNeverRun(file)));
+  const inside = (query ? files.filter(file => file.path.toLowerCase().includes(query)) : ours.filter(isHere)).filter(file => choice.view !== 'never-run' || isNeverRun(file));
   const placeOf = file => isList ? file.path : file.path.split('/').slice(0, depth).join('/');
   const groups = Map.groupBy(inside, file => placeOf(file) === file.path && isShared(file) ? `${file.path} ${file.module}` : placeOf(file));
   const rows = [...groups.values()].map(list => {
