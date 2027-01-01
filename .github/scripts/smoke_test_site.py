@@ -22,6 +22,7 @@ DRAWN = {
     "releases/": ["menu a", "version .card"],
     "releases/#compare": ["version circle", "sizes td", "process td"],
     "releases/?stages=all#compare": ["process td"],
+    "releases/#update/2.14.0/2.17.0": ["version h2=What an update brings", "version .card"],
     "releases/#2.17.0": ["version h2=2.17.0", "version .card", "version li"],
     "releases/#2.11.0": ["version h2=2.11.0", "version .api"],
     "releases/#2.16.0-rc": ["version h2=2.16.0-rc", "version .card", "version li"],
