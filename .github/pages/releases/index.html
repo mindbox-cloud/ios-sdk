@@ -55,7 +55,7 @@
 <script>
 const TRACKER = 'https://tracker.yandex.ru/';
 const SHOWN_MINORS = 8;
-const SHOWN_DELIVERIES = 16;
+const SHOWN_DELIVERIES = 24;
 const [choice, choose] = choiceInAddress({ stages: 'stable' });
 const COMPARED_RELEASES = 4;
 const LOGGER = 'MindboxLogger';
@@ -267,7 +267,7 @@ function drawRelease(box, release) {
     sdkTile(release),
     sizeTile(release.version, release.previous),
     ['Release pull request', release.opened ? days(release.opened, release.merged) : '–', 'from opening to the merge', release.pr && pullLink(release.pr)],
-    ['Publishing', publishing(release), 'from the merge to the release on GitHub'],
+    ['SDK code waited for it', waitCell(inSdk(release), release.published).text, 'the median after the merge to develop'],
     ['Failed jobs', failed ? failed.length || 'none' : '–', failed ? 'of this release and its candidates' : jobsError ? 'the runs did not load' : 'the runs of this release are not saved'],
   ]);
   changesCard(box, 'Changes in the SDK', `What a client gets with ${release.version}, by ticket.`, inSdk(release));
@@ -338,23 +338,28 @@ function drawDelivery(box) {
   ]);
   const card = add(box, 'div', { class: 'card' });
   add(card, 'h2', {}, 'From merge to release');
-  add(card, 'p', {}, 'How many days merged SDK code waits for its release, the median of the release. The longer the bar, the later clients get the code.');
-  drawWaits(add(card, 'div'), rows, daysOf);
+  add(card, 'p', {}, `How many days merged SDK code waits for its release, the median of ${COMPARED_RELEASES} releases in a row. When the line goes down, clients get the code sooner. The days of each release are in the last table.`);
+  drawWaits(add(card, 'div'), released, daysOf);
 }
 
-function drawWaits(box, rows, daysOf) {
-  const width = 780, left = 140, right = 690, row = 26, height = rows.length * row, waits = rows.map(({ changes }) => changes.map(change => change.wait)), longest = Math.max(...waits.map(median));
+function drawWaits(box, released, daysOf) {
+  const width = 780, left = 40, right = 690, top = 18, bottom = 190, height = bottom + 24, typical = list => median(list.flatMap(({ changes }) => changes.map(change => change.wait)));
+  const points = released.slice(0, 1 - COMPARED_RELEASES).map((release, index) => ({ ...release, usual: typical(released.slice(index, index + COMPARED_RELEASES)) })).toReversed();
+  const start = points[0].out, end = Date.now(), longest = Math.max(...points.map(({ usual }) => usual)), step = niceStep(longest, [1, 2, 5, 10, 20, 50]), limit = Math.ceil(longest / step) * step;
+  const x = at => left + 8 + (at - start) / (end - start) * (right - left - 16), y = value => bottom - value / limit * (bottom - top);
   const chart = add(add(box, 'div', { class: 'scroll' }), 'svg', { viewBox: `0 0 ${width} ${height}`, class: 'wide', role: 'img', 'aria-label': 'Days from the merge of SDK code to its release' });
-  rows.forEach(({ name, page, out, isOpen }, index) => {
-    const y = index * row + row / 2, typical = median(waits[index]), length = Math.max(4, typical / longest * (right - left));
-    add(chart, 'text', { x: 0, y: y + 4, style: 'fill:var(--fg);font-weight:600' }, name);
-    add(chart, 'text', { x: 50, y: y + 4 }, isOpen ? 'until today' : fullDay(out));
-    interactive(add(chart, 'rect', { x: left, y: y - 8, width: length, height: 16, rx: 5, fill: `var(--${isOpen ? 'unsupported' : 'blue'})`, 'fill-opacity': .6 }), {
-      title: name, note: isOpen ? 'not released yet, the days are counted until today' : `published on ${fullDay(out)}`,
-      rows: [[number(waits[index].length), waits[index].length === 1 ? 'pull request' : 'pull requests'], [daysOf(typical), 'from merge to release, the median'], [daysOf(Math.min(...waits[index])), 'the shortest'], [daysOf(Math.max(...waits[index])), 'the longest']],
-    }, `#${page}`);
-    add(chart, 'text', { x: left + length + 8, y: y + 4, style: 'fill:var(--fg)' }, daysOf(typical));
-  });
+  for (let value = 0; value <= limit; value += step) {
+    add(chart, 'line', { x1: left, x2: right, y1: y(value), y2: y(value), stroke: value ? 'var(--grid)' : 'var(--axis)' });
+    add(chart, 'text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end' }, value);
+  }
+  add(chart, 'path', { d: `M${points.map(({ out, usual }) => `${x(out)},${y(usual)}`).join('L')}`, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  for (const point of points) interactive(add(chart, 'circle', { cx: x(point.out), cy: y(point.usual), r: 4, fill: 'var(--blue)', stroke: 'var(--card)' }), {
+    title: point.name, note: `published on ${fullDay(point.out)}`, rows: [[daysOf(point.usual), `with the ${COMPARED_RELEASES - 1} releases before it`], [daysOf(typical([point])), 'this release alone']],
+  }, `#${point.page}`);
+  const { out, usual } = points.at(-1);
+  add(chart, 'text', { x: x(out) + 10, y: y(usual) + 4, style: 'fill:var(--fg)' }, daysOf(usual));
+  drawDays(chart, start, end, x, height - 4, monthYear);
+  showNewest(chart.parentNode);
 }
 
 const publishedBefore = release => releases.releases.filter(other => time(other.published) < time(release.published)).sort((a, b) => time(b.published) - time(a.published))[0];
@@ -387,6 +392,12 @@ function versionsTable(card, id, columns, rows, sort) {
 }
 
 const isOutdated = release => Boolean(release.version) && supportOf(release, minorVersions(releases.releases)).state === 'outdated';
+
+function waitCell(changes, published) {
+  if (!changes.length) return NOT_KNOWN;
+  const wait = median(changes.map(change => (time(published) - time(change.date)) / DAY));
+  return { text: count(Math.round(wait), 'day'), sort: wait };
+}
 
 function publications() {
   const isWithCandidates = choice.stages === 'all', minors = minorVersions(releases.releases);
@@ -618,8 +629,8 @@ function drawProcess(card) {
   add(text, 'h2', {}, 'How a release goes');
   add(text, 'p', {}, isWithCandidates ? 'Every publication with only the changes that are new in it.' : 'How often we release and how long each stage takes.');
   drawChoice(add(head, 'div'), [['stable', 'Stable'], ['all', 'With candidates']], choice.stages, value => { choose('stages', value); keepFocus(card, () => drawProcess(card)); });
-  versionsTable(card, 'process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', isWithCandidates ? '#New SDK PRs' : '#SDK PRs', '#Failed jobs'], rows.map(({ release, version, published, state, changes, failed, isOutdated }, index) => ({ page: version, isOutdated, cells: [
-    { ...link(`#${version}`, version), state }, { text: fullDay(published), sort: time(published) }, rows[index + 1] ? daysCell(rows[index + 1].published, published) : NOT_KNOWN,
+  versionsTable(card, 'process', ['Version', 'Published', '#After previous', '#Merge to release', '#RC to release', '#PR open', '#Publishing', isWithCandidates ? '#New SDK PRs' : '#SDK PRs', '#Failed jobs'], rows.map(({ release, version, published, state, changes, failed, isOutdated }, index) => ({ page: version, isOutdated, cells: [
+    { ...link(`#${version}`, version), state }, { text: fullDay(published), sort: time(published) }, rows[index + 1] ? daysCell(rows[index + 1].published, published) : NOT_KNOWN, waitCell(changes, published),
     release?.candidates.length ? daysCell(release.candidates.at(-1).published, published) : NOT_KNOWN, release?.opened ? daysCell(release.opened, release.merged) : NOT_KNOWN,
     release ? { text: publishing(release), sort: release.merged ? time(published) - time(release.merged) : '' } : NOT_KNOWN, changes.length, failed?.length ?? NOT_KNOWN,
   ] })), [1, true]);
