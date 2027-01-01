@@ -33,15 +33,15 @@ extension MBContainer {
             let appGroup = utilitiesFetcher.applicationGroupIdentifier
 
             guard !appGroup.isEmpty else {
-                return MBPersistenceStorage(defaults: .standard)
+                return MBPersistenceStorage(defaults: .standard, suiteName: nil)
             }
 
             guard let defaults = UserDefaults(suiteName: appGroup) else {
                 Logger.common(message: "[PersistenceStorage] UserDefaults(suiteName: \(appGroup)) failed; using .standard.", level: .fault, category: .general)
-                return MBPersistenceStorage(defaults: .standard)
+                return MBPersistenceStorage(defaults: .standard, suiteName: nil)
             }
 
-            return MBPersistenceStorage(defaults: defaults)
+            return MBPersistenceStorage(defaults: defaults, suiteName: appGroup)
         }
 
         register(WebViewLocalStateStorageProtocol.self, scope: .transient) {

@@ -7,13 +7,15 @@
 //
 
 import Foundation
+import MindboxLogger
 
 final class RemoveBackgroundTaskDataMigration: MigrationProtocol {
+
+    static let backgroundExecutionKey = "backgroundExecution"
 
     private let userDefaultsSuite = MBPersistenceStorage.defaults
     private let fileManager = FileManager.default
     
-    private let backgroundsExecutionKey = "backgroundExecution"
     private let backgroundExecutionPlistName = "BackgroundExecution.plist"
 
     var description: String {
@@ -22,7 +24,7 @@ final class RemoveBackgroundTaskDataMigration: MigrationProtocol {
 
     var isNeeded: Bool {
         
-        let userDefaultsDeleteNeeded = userDefaultsSuite.value(forKey: backgroundsExecutionKey) != nil
+        let userDefaultsDeleteNeeded = userDefaultsSuite.value(forKey: Self.backgroundExecutionKey) != nil
         
         guard let documentsURL = fileManager
             .urls(for: .documentDirectory, in: .userDomainMask)
@@ -41,7 +43,14 @@ final class RemoveBackgroundTaskDataMigration: MigrationProtocol {
     }
 
     func run() throws {
-        userDefaultsSuite.removeObject(forKey: backgroundsExecutionKey)
+        if let journal = userDefaultsSuite.data(forKey: Self.backgroundExecutionKey) {
+            Logger.common(
+                message: "[Migration] Background task data kept by SDK versions before 2.14.0 takes \(journal.count) bytes of UserDefaults, removing it.",
+                level: .info,
+                category: .migration
+            )
+        }
+        userDefaultsSuite.removeObject(forKey: Self.backgroundExecutionKey)
         
         guard let documentsURL = fileManager
             .urls(for: .documentDirectory, in: .userDomainMask)
