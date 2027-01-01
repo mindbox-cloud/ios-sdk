@@ -6,6 +6,7 @@
     "schedule:monthly"
   ],
   "separateMajorMinor": true,
+  "minimumReleaseAge": "7 days",
   "automerge": true,
   "automergeType": "pr",
   "automergeStrategy": "squash",
@@ -13,9 +14,22 @@
 
   "lockFileMaintenance": {
     "enabled": true,
+    "minimumReleaseAge": null,
     "extends": [
       "schedule:monthly"
     ]
   },
-  "timezone": "Europe/Moscow"
+  "timezone": "Europe/Moscow",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "simslim: the version and the checksum of its archive",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": [
+        "SIMSLIM_VERSION: (?<currentValue>v[\\d.]+)\\s+SIMSLIM_SHA256: (?<currentDigest>[a-f0-9]{64})"
+      ],
+      "depNameTemplate": "MobAI-App/simslim",
+      "datasourceTemplate": "github-release-attachments"
+    }
+  ]
 }

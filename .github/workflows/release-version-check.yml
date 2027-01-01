@@ -1,4 +1,4 @@
-name: Branch Protection
+name: Release version check
 
 on:
   pull_request:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ startsWith(github.head_ref, 'release/') }}
     steps:
-      - name: Check RC pattern
+      - name: Check that the branch is not an RC
         run: |
           if [[ "$HEAD_REF" =~ release/[0-9]+\.[0-9]+\.[0-9]+-rc ]]; then
             echo "Branch name contains release/version-rc pattern. Merging is not allowed. Only stable release should be merge into master"
@@ -31,19 +31,19 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ github.base_ref == 'master' && startsWith(github.head_ref, 'release/') }}
     steps:
-      - name: Checkout master branch
+      - name: Check out master
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
           path: master
           
-      - name: Checkout release branch
+      - name: Check out the release branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.head_ref }}
           path: release
           
-      - name: Print branch info
+      - name: Print the branches
         run: |
           echo "→ Pull Request target: ${GITHUB_BASE_REF}"
           echo "→ Pull Request source: ${GITHUB_HEAD_REF}"
@@ -53,13 +53,13 @@ jobs:
           GITHUB_HEAD_REF: ${{ github.head_ref }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
           
-      - name: Extract versions
+      - name: Get the SDK versions
         run: |
           MASTER_SDK_VERSION=$(grep 'static let sdkVersion' master/SDKVersionProvider/SDKVersionProvider.swift | awk -F '"' '{print $2}')
           RELEASE_SDK_VERSION=$(grep 'static let sdkVersion' release/SDKVersionProvider/SDKVersionProvider.swift | awk -F '"' '{print $2}')
           echo "MASTER_SDK_VERSION=$MASTER_SDK_VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_SDK_VERSION=$RELEASE_SDK_VERSION" >> "$GITHUB_ENV"
-      - name: Compare versions
+      - name: Compare the SDK versions
         uses: jackbilestech/semver-compare@b6b063c569b77bea4a0ab627192cbdabf75de3f5 # 1.0.4
         with:
           head: ${{ env.RELEASE_SDK_VERSION }}

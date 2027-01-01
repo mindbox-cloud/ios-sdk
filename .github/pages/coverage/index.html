@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test coverage · Mindbox iOS SDK</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+#since { max-height: 440px; overflow-y: auto; }
+.path { font-size: 14px; margin-top: 10px; }
+td .track { margin: 7px 0 0; }
+.label { paint-order: stroke; stroke: var(--card); stroke-width: 5px; }
+.point { fill: var(--blue); stroke: var(--card); }
+@media (max-width: 820px) { #trend { overflow-x: auto; } #trend svg { min-width: 680px; } }
+</style>
+</head>
+<body>
+<main>
+<script src="../site.js"></script>
+<div class="head">
+<div><h1>Test coverage</h1><p id="updated">Loading…</p></div>
+<p class="export"><a class="button" data-icon="download" id="files-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/coverage.json">Files CSV</a><a class="button" data-icon="download" id="trend-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/coverage.json">Trend JSON</a></p>
+</div>
+<div id="page" hidden>
+<div class="tiles" id="tiles"></div>
+<div class="card">
+<div class="title-line"><div><h2>Over time</h2><p>Coverage after each merge to develop. Dashed lines are releases.</p></div><div class="filters"><span id="module"></span><span id="period"></span></div></div>
+<div id="trend"></div>
+</div>
+<div class="card">
+<h2>Where the tests are missing</h2><p>Lines that no test runs. Click a folder to look inside.</p>
+<div class="tools"><input id="search" type="search" placeholder="Find a file…" aria-label="Find a file"></div>
+<nav class="path" id="path"></nav>
+<div class="scroll" id="folders"></div>
+<div class="tools"><button id="all"></button></div>
+</div>
+<div class="card" id="since-card">
+<div class="title-line"><div><h2 id="since-title"></h2><p id="since-note"></p></div><span id="release"></span></div>
+<div class="scroll" id="since"></div>
+</div>
+<div class="card"><h2>What changed the coverage</h2><p>Merges that moved it by 0.1 points or more.</p><div class="scroll" id="merges"></div></div>
+</div>
+</main>
+<script src="../tools.js"></script>
+<script>
+const ALL = 'All code';
+const NOTICEABLE = .1;
+const LABELLED = 1;
+const SHOWN_FILES = 15;
+const SHOWN_RELEASES = 3;
+const [choice, choose] = choiceInAddress({ module: ALL, period: 'all', release: '' });
+let points, files, measured, published, isLong = false;
+
+const moduleName = target => target.replace('.framework', '');
+const percent = value => `${value.toFixed(1)}%`;
+const signed = (value, digits = 0) => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(digits)}`;
+const changed = (value, digits) => ({ text: Number(value.toFixed(digits)) ? signed(value, digits) : '', sort: value });
+const total = list => list.reduce((sum, file) => ({ covered: sum.covered + file.covered, lines: sum.lines + file.lines }), { covered: 0, lines: 0 });
+const share = ({ covered, lines }) => lines ? covered / lines : 0;
+const uncovered = ({ covered, lines }) => lines - covered;
+const difference = (now, before) => Number((now - before).toFixed(2));
+const nameOf = path => path.split('/').at(-1);
+const newestFirst = (a, b) => b.localeCompare(a, 'en', { numeric: true });
+
+function listed(measured) {
+  return Object.entries(measured).flatMap(([target, list]) => Object.entries(list)
+    .map(([path, [covered, lines]]) => ({ module: moduleName(target), path, covered, lines })));
+}
+
+const csv = list => ['module,path,executable_lines,covered_lines,uncovered_lines,line_coverage_percent',
+  ...list.map(file => [file.module, file.path, file.lines, file.covered, uncovered(file), (100 * share(file)).toFixed(2)].join(','))].join('\n');
+
+function pairs(version) {
+  const key = file => `${file.module} ${file.path}`, before = new Map(listed(measured[version].files).map(file => [key(file), file]));
+  const added = files.filter(file => !before.has(key(file)));
+  const now = new Set(files.map(key)), gone = [...before.values()].filter(file => !now.has(key(file)));
+  const moved = file => {
+    const same = list => list.filter(other => other.module === file.module && nameOf(other.path) === nameOf(file.path));
+    return same(gone).length === 1 && same(added).length === 1 ? same(gone)[0] : undefined;
+  };
+  return new Map(files.map(file => [file, before.get(key(file)) || moved(file)]));
+}
+
+function drawSummary(version) {
+  const old = version && listed(measured[version].files), now = points.at(-1);
+  const tiles = [[ALL, files, old, now.coverage], ...Object.entries(now.targets).map(([target, value]) => {
+    const module = moduleName(target), inModule = file => file.module === module;
+    return [module, files.filter(inModule), old?.filter(inModule), value];
+  })];
+  drawTiles($('tiles'), tiles.map(([name, list, before, value]) => {
+    const earlier = before?.length ? 100 * share(total(before)) : null;
+    return [name, percent(value), `${number(uncovered(total(list)))} lines without a test${earlier == null ? '' : `, ${percent(earlier)} in ${version}`}`,
+      null, value / 100, earlier == null ? null : changeOf(value, earlier, 'points', true)];
+  }));
+}
+
+const merge = point => {
+  const previous = points[points.findIndex(({ sha }) => sha === point.sha) - 1];
+  if (!point.pr) return link(`${REPOSITORY}/commit/${point.sha}`, point.title);
+  if (!point.others.length) return link(pullLink(point.pr), `#${point.pr} ${point.title}`);
+  const others = point.others.length > 3 ? ` and ${point.others.length} more` : `, ${point.others.map(pull => `#${pull}`).join(', ')}`;
+  return link(previous ? `${REPOSITORY}/compare/${previous.sha}...${point.sha}` : pullLink(point.pr), `#${point.pr} ${point.title}${others}`);
+};
+
+function drawTrend() {
+  const targets = Object.keys(points.at(-1).targets);
+  drawChoice($('module'), [[ALL, ALL], ...targets.map(target => [moduleName(target), moduleName(target)])], choice.module, value => { choose('module', value); drawTrend(); });
+  drawChoice($('period'), [['all', 'All time'], ['90', '90 days'], ['30', '30 days']], choice.period, value => { choose('period', value); drawTrend(); });
+  const target = targets.find(name => moduleName(name) === choice.module), read = point => target ? point.targets[target] : point.coverage;
+  const end = Date.now(), start = choice.period === 'all' ? 0 : end - choice.period * DAY;
+  const known = points.map(point => ({ ...point, at: time(point.ts), value: read(point) })).filter(point => point.value != null);
+  known.forEach((point, index) => { point.change = index ? difference(point.value, known[index - 1].value) : 0; });
+  const earlier = known.findLast(point => point.at < start), shown = known.filter(point => point.at >= start);
+  if (earlier) shown.unshift({ ...earlier, at: start, change: 0, isStart: true });
+  const box = $('trend');
+  box.replaceChildren();
+  const width = 1000, height = 280, left = 44, right = width - 8, top = 34, bottom = height - 26;
+  const values = shown.map(point => point.value), step = niceStep(Math.max(...values) - Math.min(...values), [.2, .5, 1, 2, 5, 10, 20]);
+  const low = Math.max(0, Math.floor(Math.min(...values) / step - .2) * step), high = Math.min(100, Math.ceil(Math.max(...values) / step + .2) * step);
+  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Coverage over time, ${choice.module}` });
+  const first = shown[0].at, x = at => left + 8 + (at - first) / (end - first) * (right - left - 8), y = value => bottom - (value - low) / (high - low) * (bottom - top);
+  for (let line = 0; line <= Math.round((high - low) / step); line++) {
+    const value = low + line * step;
+    add(chart, 'line', { x1: left, x2: right, y1: y(value), y2: y(value), stroke: line ? 'var(--grid)' : 'var(--axis)' });
+    add(chart, 'text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end' }, `${step < 1 ? value.toFixed(1) : Math.round(value)}%`);
+  }
+  drawDays(chart, first, end, x, height - 6);
+  drawMarks(chart, published.filter(release => time(release.published) >= first).reverse().map(release => ({
+    at: time(release.published), label: release.version, href: `../releases/#${release.version}`,
+    about: { title: release.version, note: `Published on ${fullDay(release.published)}. Coverage of develop then: ${percent(shown.findLast(point => point.at <= time(release.published))?.value ?? shown[0].value)}` },
+  })), { x, left, right, top, bottom });
+  add(chart, 'path', { d: `M${x(first)} ${y(shown[0].value)}${shown.slice(1).map(point => `H${x(point.at)}V${y(point.value)}`).join('')}H${x(end)}`, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'pointer-events': 'none' });
+  const labels = [];
+  for (const point of shown.filter(({ change }) => Math.abs(change) >= LABELLED).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))) {
+    const label = `${signed(point.change, 1)} ${merge(point).text.split(' ')[0]}`, from = x(point.at) + 8, height = y(point.value) + (point.change > 0 ? 18 : -8);
+    if (from + label.length * 7 > right || labels.some(other => Math.abs(other.height - height) < 15 && Math.abs(other.from - from) < label.length * 7)) continue;
+    labels.push({ from, height });
+    add(chart, 'text', { x: from, y: height, class: 'label' }, label);
+  }
+  for (const point of shown.filter(({ isStart, change }) => !isStart && Math.abs(change) >= NOTICEABLE / 2)) {
+    const source = merge(point), node = add(chart, 'g');
+    add(node, 'circle', { cx: x(point.at), cy: y(point.value), r: 10, fill: 'transparent' });
+    add(node, 'circle', { cx: x(point.at), cy: y(point.value), r: 4, class: 'point' });
+    interactive(node, { title: percent(point.value), note: `${fullDay(point.ts)}, ${source.text}`, rows: [[signed(point.change, 2), 'points']] }, source.href);
+  }
+}
+
+function drawFolders(before) {
+  const released = before ? listed(measured[currentRelease()].files) : [];
+  const query = $('search').value.trim().toLowerCase(), here = decodeURIComponent(location.hash.slice(1));
+  const folder = files.some(file => file.path.startsWith(`${here}/`)) ? here : '';
+  const path = $('path');
+  path.replaceChildren();
+  if (query) path.append('Files with this name');
+  else if (folder) {
+    add(path, 'a', { href: '#' }, 'All folders').onclick = event => {
+      event.preventDefault();
+      window.history.pushState(null, '', location.pathname + location.search);
+      dispatchEvent(new Event('hashchange'));
+    };
+    folder.split('/').forEach((name, index, names) => {
+      path.append(' / ');
+      if (index === names.length - 1) add(path, 'b', {}, name);
+      else add(path, 'a', { href: `#${names.slice(0, index + 1).join('/')}` }, name);
+    });
+  }
+  const depth = folder ? folder.split('/').length + 1 : 2;
+  const inside = query ? files.filter(file => file.path.toLowerCase().includes(query)) : files.filter(file => !folder || file.path.startsWith(`${folder}/`));
+  const groups = Map.groupBy(inside, file => query ? file.path : file.path.split('/').slice(0, depth).join('/'));
+  const rows = [...groups].map(([name, list]) => {
+    const isFile = list[0].path === name, sum = total(list), atRelease = isFile ? [] : released.filter(file => file.path.startsWith(`${name}/`));
+    const old = atRelease.length ? atRelease : list.map(file => before?.get(file)).filter(Boolean);
+    const change = old.length ? 100 * (share(sum) - share(total(old))) : 0;
+    return { target: isFile ? null : `#${name}`, cells: [
+      link(isFile ? `${REPOSITORY}/blob/develop/${name}` : `#${name}`, query ? name : folder ? name.slice(folder.length + 1) : name),
+      uncovered(sum), { text: percent(100 * share(sum)), sort: share(sum) }, { draw: cell => drawShare(cell, share(sum)) },
+      changed(change, 1), sum.lines, isFile ? '' : list.length] };
+  }).sort((a, b) => b.cells[1] - a.cells[1]);
+  const most = isLong || rows.length <= SHOWN_FILES + 3 ? rows.length : SHOWN_FILES;
+  $('all').hidden = most === rows.length;
+  $('all').textContent = `Show all ${rows.length}`;
+  $('all').onclick = () => { isLong = true; drawFolders(before); };
+  table('folders', [folder || query ? 'Name' : 'Folder', '#Without a test', '#Coverage', '', before ? `#Since ${currentRelease()}` : '#Change', '#Lines', '#Files'], rows.map(row => row.cells), { targets: rows.map(row => row.target), most, sort: [1, true], empty: 'No such file.' });
+}
+
+function drawSince(version, before) {
+  $('since-card').hidden = !version;
+  if (!version) return;
+  $('release').hidden = measuredReleases().length < 2;
+  drawChoice($('release'), measuredReleases().slice(0, SHOWN_RELEASES).map(name => [name, name]), version, value => { choose('release', value); draw(); });
+  $('since-title').textContent = `Since ${version}`;
+  const kept = new Set([...before.values()].filter(Boolean).map(file => `${file.module} ${file.path}`));
+  const deleted = listed(measured[version].files).filter(file => !kept.has(`${file.module} ${file.path}`)).map(file => ({ file: { ...file, covered: 0, lines: 0 }, old: file, isDeleted: true }));
+  const rows = [...files.map(file => ({ file, old: before.get(file) })), ...deleted]
+    .map(row => ({ ...row, change: uncovered(row.file) - (row.old ? uncovered(row.old) : 0) })).filter(({ change }) => change);
+  const more = rows.filter(({ change }) => change > 0), fewer = rows.filter(({ change }) => change < 0), sum = list => Math.abs(list.reduce((all, { change }) => all + change, 0));
+  $('since-note').textContent = `develop compared with the release: ${number(sum(more))} more lines without a test in ${count(more.length, 'file')}, ${number(sum(fewer))} fewer in ${count(fewer.length, 'file')}.`;
+  table('since', ['File', '#Without a test', '#Change', '#Coverage', '#Was'], rows.map(({ file, old, change, isDeleted }) => [
+    link(`${REPOSITORY}/blob/${isDeleted ? version : 'develop'}/${file.path}`, nameOf(file.path)), uncovered(file), { text: signed(change), sort: change },
+    isDeleted ? { text: 'deleted', sort: -1 } : { text: percent(100 * share(file)), sort: share(file) }, old ? { text: percent(100 * share(old)), sort: share(old) } : { text: 'new file', sort: -1 }]), { sort: [2, true], empty: 'No file has changed.' });
+}
+
+function drawMerges() {
+  const rows = points.map((point, index) => ({ point, change: index ? difference(point.coverage, points[index - 1].coverage) : 0 })).filter(({ change }) => Math.abs(change) >= NOTICEABLE);
+  table('merges', ['When', 'Pull request', '#Change', '#Coverage'], rows.map(({ point, change }) => [
+    { text: fullDay(point.ts), sort: time(point.ts) }, merge(point), { text: signed(change, 1), sort: change }, { text: percent(point.coverage), sort: point.coverage }]), { sort: [0, true] });
+}
+
+const measuredReleases = () => Object.keys(measured).filter(version => published.some(release => release.version === version)).sort(newestFirst);
+const currentRelease = () => measuredReleases().find(version => version === choice.release) || measuredReleases()[0];
+
+function draw() {
+  const version = currentRelease(), before = version && pairs(version);
+  hideTip();
+  drawSummary(version);
+  drawTrend();
+  drawFolders(before);
+  drawSince(version, before);
+  drawMerges();
+  $('search').oninput = () => drawFolders(before);
+}
+
+addEventListener('hashchange', () => { $('search').value = ''; isLong = false; const version = currentRelease(); drawFolders(version && pairs(version)); });
+Promise.all([load(`${DATA}coverage.json`), load(`${DATA}releases.json`).catch(() => ({ releases: [] }))]).then(loaded => {
+  points = loaded[0].points;
+  files = listed(loaded[0].files);
+  measured = loaded[0].releases;
+  published = loaded[1].releases;
+  offerDownload('files-data', 'coverage.csv', csv(files));
+  offerDownload('trend-data', 'coverage.json', JSON.stringify(points));
+  const { sha, ts } = points.at(-1), updated = $('updated');
+  updated.replaceChildren('develop at ');
+  add(updated, 'a', { href: `${REPOSITORY}/commit/${sha}` }, sha);
+  updated.append(`, ${new Date(ts).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })} Moscow time. The tests themselves are not counted.`);
+  $('page').hidden = false;
+  draw();
+}).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
+</script>
+</body>
+</html>

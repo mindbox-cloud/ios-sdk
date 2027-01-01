@@ -1,4 +1,4 @@
-name: SDK publish from master or support branch
+name: SDK release
 
 on:
   pull_request:
@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   call-reusable:
+    name: Release
     if: ${{ github.event.pull_request.merged == true }}
     permissions:
       contents: write

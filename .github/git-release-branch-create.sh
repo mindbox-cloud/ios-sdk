@@ -1,18 +1,15 @@
 #!/bin/bash
 
-#Check if the parameter is provided
 if [ $# -eq 0 ]; then
 echo "Please provide the release version number as a parameter."
 exit 1
 fi
 
-#Check if the version number matches the semver format
 if ! [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc)?$ ]]; then
 echo "The release version number does not match the semver format (X.Y.Z or X.Y.Z-rc)."
 exit 1
 fi
 
-#Check the current Git branch
 current_branch=$(git symbolic-ref --short HEAD)
 echo "Currently on branch: $current_branch"
 
@@ -23,7 +20,6 @@ fi
 
 version=$1
 
-#Add changelog to the index and create a commit
 podspec_file="Mindbox.podspec"
 notification_podspec_file="MindboxNotifications.podspec"
 sdkversionprovider_file="SDKVersionProvider/SDKVersionProvider.swift"
@@ -32,7 +28,6 @@ logger_podspec_file="MindboxLogger.podspec"
 
 current_version=$(grep -E '^\s+spec.version\s+=' "$podspec_file" | cut -d'"' -f2)
 
-# Update Mindbox.podspec version
 echo "'Mindbox.podspec' Before updating version:"
 grep "spec.version" $podspec_file
 
@@ -44,7 +39,6 @@ sed -i '' "s/^\([[:space:]]*spec.version[[:space:]]*=[[:space:]]*\"\).*\(\"$\)/\
 echo "'Mindbox.podspec' After updating version:"
 grep "spec.version" $podspec_file
 
-# Update MindboxNotifications.podspec version
 echo "'MindboxNotifications.podspec' Before updating version:"
 grep "spec.version" $notification_podspec_file
 
@@ -56,7 +50,6 @@ sed -i '' "s/^\([[:space:]]*spec.version[[:space:]]*=[[:space:]]*\"\).*\(\"$\)/\
 echo "'MindboxNotifications.podspec' After updating version:"
 grep "spec.version" $notification_podspec_file
 
-# Update SDKVersionProvider.swift version
 echo "'SDKVersionProvider.swift' Before updating version:"
 grep "sdkVersion" $sdkversionprovider_file
 
@@ -65,7 +58,6 @@ sed -i '' "s/\(public static let sdkVersion = \"\).*\(\"$\)/\1$version\2/" $sdkv
 echo "'SDKVersionProvider.swift' After updating version:"
 grep "sdkVersion" $sdkversionprovider_file
 
-# Update SDKVersionConfig.xcconfig version
 echo "'SDKVersionConfig.xcconfig' Before updating version:"
 grep "MARKETING_VERSION" $sdkversionconfig_file
 
@@ -74,7 +66,6 @@ sed -i '' "s/\(MARKETING_VERSION = \).*\$/\1$version/" $sdkversionconfig_file
 echo "'SDKVersionConfig.xcconfig' After updating version:"
 grep "MARKETING_VERSION" $sdkversionconfig_file
 
-# Update MindboxLogger.podspec version
 echo "'MindboxLogger.podspec' Before updating version:"
 grep "spec.version" $logger_podspec_file
 
