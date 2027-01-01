@@ -41,6 +41,7 @@ summary { cursor: pointer; }
 .supported { --state: var(--supported); }
 .unsupported { --state: var(--unsupported); }
 .outdated { --state: var(--outdated); }
+.gone { --state: var(--gray); }
 .notice { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; padding: 9px 14px; margin-bottom: 12px; border-radius: 10px; font-size: 14px; background: color-mix(in srgb, var(--state) 11%, transparent); }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--grid); margin-bottom: 16px; }
 .tabs a { padding: 8px 0; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }

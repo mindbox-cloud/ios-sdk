@@ -271,6 +271,7 @@ fastlane/README.md
 fastlane/screenshots
 fastlane/test_output
 test_output
+repeat_output
 ### SwiftPackageManager ###
 Packages
 xcuserdata
