@@ -24,12 +24,13 @@ struct InappShowFailureSessionDedupTests {
                                           featureToggleManager: FeatureToggleManager())
     }
 
-    private func settledEventsCount(reaching expected: Int) async throws -> Int {
-        for _ in 0..<100 where repository.createdEvents.count < expected {
-            try await Task.sleep(nanoseconds: 20_000_000)
-        }
-        try await Task.sleep(nanoseconds: 100_000_000)
-        return repository.createdEvents.count
+    private func settledEvents() async -> [Event] {
+        let marker = "marker-\(UUID().uuidString)"
+        manager.sendFailure(inappId: marker, reason: .presentationFailed, details: nil, tags: nil)
+        let attempts = await pollUntil(value: { repository.attemptedEvents },
+                                       condition: { $0.last?.body.contains(marker) == true })
+        #expect(attempts.last?.body.contains(marker) == true, "the manager never reached the last failure")
+        return repository.createdEvents.filter { !$0.body.contains("marker-") }
     }
 
     @Test("The same network failure is reported once per session, later passes stay silent")
@@ -39,7 +40,7 @@ struct InappShowFailureSessionDedupTests {
         manager.addFailure(inappId: "inapp-1", reason: .customerSegmentRequestFailed, details: nil, tags: nil)
         manager.sendFailures()
 
-        #expect(try await settledEventsCount(reaching: 1) == 1)
+        #expect(await settledEvents().count == 1)
     }
 
     @Test("A different reason for the same in-app is its own report")
@@ -49,7 +50,7 @@ struct InappShowFailureSessionDedupTests {
         manager.addFailure(inappId: "inapp-1", reason: .geoRequestFailed, details: nil, tags: nil)
         manager.sendFailures()
 
-        #expect(try await settledEventsCount(reaching: 2) == 2)
+        #expect(await settledEvents().count == 2)
     }
 
     @Test("An outage already reported this session does not shadow a fresh failure of the same in-app")
@@ -60,8 +61,9 @@ struct InappShowFailureSessionDedupTests {
         manager.addFailure(inappId: "inapp-1", reason: .geoRequestFailed, details: nil, tags: nil)
         manager.sendFailures()
 
-        #expect(try await settledEventsCount(reaching: 2) == 2)
-        #expect(repository.createdEvents.last?.body.contains(InAppShowFailureReason.geoRequestFailed.rawValue) == true)
+        let events = await settledEvents()
+        #expect(events.count == 2)
+        #expect(events.last?.body.contains(InAppShowFailureReason.geoRequestFailed.rawValue) == true)
     }
 
     @Test("An image download failure is reported once per session")
@@ -71,7 +73,7 @@ struct InappShowFailureSessionDedupTests {
         manager.addFailure(inappId: "inapp-1", reason: .imageDownloadFailed, details: nil, tags: nil)
         manager.sendFailures()
 
-        #expect(try await settledEventsCount(reaching: 1) == 1)
+        #expect(await settledEvents().count == 1)
     }
 
     @Test("A buffered presentation failure, the overlay's path, repeats freely")
@@ -81,7 +83,7 @@ struct InappShowFailureSessionDedupTests {
         manager.addFailure(inappId: "inapp-1", reason: .presentationFailed, details: nil, tags: nil)
         manager.sendFailures()
 
-        #expect(try await settledEventsCount(reaching: 2) == 2)
+        #expect(await settledEvents().count == 2)
     }
 
     @Test("A failure sent past the buffer, the block's path, is reported once per session whatever the reason",
@@ -90,7 +92,7 @@ struct InappShowFailureSessionDedupTests {
         manager.sendBlockFailure(inappId: "inapp-1", reason: reason, details: nil, tags: nil)
         manager.sendBlockFailure(inappId: "inapp-1", reason: reason, details: nil, tags: nil)
 
-        #expect(try await settledEventsCount(reaching: 1) == 1)
+        #expect(await settledEvents().count == 1)
     }
 
     @Test("A different reason sent past the buffer for the same in-app is its own report")
@@ -98,19 +100,19 @@ struct InappShowFailureSessionDedupTests {
         manager.sendBlockFailure(inappId: "inapp-1", reason: .presentationFailed, details: nil, tags: nil)
         manager.sendBlockFailure(inappId: "inapp-1", reason: .webviewLoadFailed, details: nil, tags: nil)
 
-        #expect(try await settledEventsCount(reaching: 2) == 2)
+        #expect(await settledEvents().count == 2)
     }
 
     @Test("A failure sent past the buffer whose enqueue failed is not suppressed as a duplicate later")
     func failedDirectEnqueueDoesNotBurnTheDedupSlot() async throws {
         repository.createError = InappShowFailureRepositoryError.createFailed
         manager.sendBlockFailure(inappId: "inapp-1", reason: .presentationFailed, details: nil, tags: nil)
-        #expect(try await settledEventsCount(reaching: 0) == 0)
+        #expect(await settledEvents().count == 0)
 
         repository.createError = nil
         manager.sendBlockFailure(inappId: "inapp-1", reason: .presentationFailed, details: nil, tags: nil)
 
-        #expect(try await settledEventsCount(reaching: 1) == 1)
+        #expect(await settledEvents().count == 1)
     }
 
     @Test("A network failure whose enqueue failed retries later instead of being suppressed as a duplicate")
@@ -118,25 +120,25 @@ struct InappShowFailureSessionDedupTests {
         repository.createError = InappShowFailureRepositoryError.createFailed
         manager.addFailure(inappId: "inapp-1", reason: .customerSegmentRequestFailed, details: nil, tags: nil)
         manager.sendFailures()
-        #expect(try await settledEventsCount(reaching: 0) == 0)
+        #expect(await settledEvents().count == 0)
 
         repository.createError = nil
         manager.sendFailures()
 
-        #expect(try await settledEventsCount(reaching: 1) == 1)
+        #expect(await settledEvents().count == 1)
     }
 
     @Test("A new session reports the same outage again")
     func newSessionReportsAgain() async throws {
         manager.addFailure(inappId: "inapp-1", reason: .customerSegmentRequestFailed, details: nil, tags: nil)
         manager.sendFailures()
-        #expect(try await settledEventsCount(reaching: 1) == 1)
+        #expect(await settledEvents().count == 1)
 
         SessionTemporaryStorage.shared.erase()
 
         manager.addFailure(inappId: "inapp-1", reason: .customerSegmentRequestFailed, details: nil, tags: nil)
         manager.sendFailures()
-        #expect(try await settledEventsCount(reaching: 2) == 2)
+        #expect(await settledEvents().count == 2)
     }
 }
 
@@ -774,6 +776,7 @@ private final class InappShowFailureDatabaseRepositoryMock: DatabaseRepositoryPr
     private let stateQueue = DispatchQueue(label: "com.Mindbox.InappShowFailureDatabaseRepositoryMock.state")
     private var _createError: Error?
     private var _createdEvents: [Event] = []
+    private var _attemptedEvents: [Event] = []
 
     var createError: Error? {
         get { stateQueue.sync { _createError } }
@@ -784,8 +787,13 @@ private final class InappShowFailureDatabaseRepositoryMock: DatabaseRepositoryPr
         stateQueue.sync { _createdEvents }
     }
 
+    var attemptedEvents: [Event] {
+        stateQueue.sync { _attemptedEvents }
+    }
+
     func create(event: Event) throws {
         try stateQueue.sync {
+            _attemptedEvents.append(event)
             if let createError = _createError {
                 throw createError
             }

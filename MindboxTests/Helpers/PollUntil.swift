@@ -9,7 +9,8 @@
 import Foundation
 
 func pollUntil<T>(
-    deadline: TimeInterval = 10,
+    isolation: isolated (any Actor)? = #isolation,
+    deadline: TimeInterval = 30,
     pollInterval: TimeInterval = 0.02,
     value: () throws -> T,
     condition: (T) -> Bool

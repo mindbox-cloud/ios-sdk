@@ -34,7 +34,6 @@ struct InappSessionCheckTests {
 
         func discardEvents() {
             onDiscard?()
-            Thread.sleep(forTimeInterval: 0.2)
         }
     }
 
@@ -90,10 +89,17 @@ struct InappSessionCheckTests {
         manager.lastTrackVisitTimestamp = Date().addingTimeInterval(-2400)
         let sessionEpoch = SessionTemporaryStorage.shared.ledger.sessionEpoch
         let manager = manager
+        let bothArrived = DispatchGroup()
+        bothArrived.enter()
+        bothArrived.enter()
         var visitAtTheReset: Date?
-        coreManager.onDiscard = { visitAtTheReset = manager.lastTrackVisitTimestamp }
+        coreManager.onDiscard = {
+            visitAtTheReset = manager.lastTrackVisitTimestamp
+            _ = bothArrived.wait(timeout: .now() + 60)
+        }
 
         DispatchQueue.concurrentPerform(iterations: 2) { _ in
+            bothArrived.leave()
             manager.checkInappSession()
         }
         waitForMain()

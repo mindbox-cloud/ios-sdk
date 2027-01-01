@@ -1063,9 +1063,7 @@ struct InappScheduleManagerTests {
     }
 
     private func awaitHold(of inAppId: String) async {
-        for _ in 0..<40 where reservations[.overlay(inAppId)] == nil {
-            try? await Task.sleep(nanoseconds: 50_000_000)
-        }
+        _ = await pollUntil(value: { reservations[.overlay(inAppId)] }, condition: { $0 != nil })
         scheduleManager.queue.sync {}
     }
 

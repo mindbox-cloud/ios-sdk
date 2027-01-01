@@ -72,10 +72,16 @@ struct InAppWebViewPrewarmServiceTests {
     }
 
     private func waitUntil(_ condition: @autoclosure () -> Bool) async throws {
-        for _ in 0..<100 where !condition() {
-            try await Task.sleep(nanoseconds: 20_000_000)
-        }
-        #expect(condition())
+        let isMet = await pollUntil(value: condition, condition: { $0 })
+        #expect(isMet)
+    }
+
+    // FIXME: Another service only shows that there was time enough. Let InAppWebViewPrewarmService.init take the queue
+    // prewarmProcess() starts on, now DispatchQueue.global(qos: .utility), then wait here for a block put on it.
+    private func waitForTheHeadStartOfAnotherService() async throws {
+        let other = try Self.init(cachedConfig: loadPrewarmTestConfig("InAppWebviewValid"))
+        other.service.prewarmProcess()
+        try await other.waitUntil(other.spy.loadedHTMLCount == 2)
     }
 
     @Test("Without a cached webview config nothing is created at init")
@@ -463,7 +469,7 @@ struct InAppWebViewPrewarmServiceTests {
         let suite = try Self.init(cachedConfig: Self.config(prewarmToggle: false))
 
         suite.service.prewarmProcess()
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await waitForTheHeadStartOfAnotherService()
         await suite.drainMainQueue()
 
         #expect(suite.spy.loadedHTMLCount == 0)
@@ -500,7 +506,7 @@ struct InAppWebViewPrewarmServiceTests {
         await suite.drainMainQueue()
 
         suite.service.prewarmProcess()
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await waitForTheHeadStartOfAnotherService()
         await suite.drainMainQueue()
 
         #expect(suite.spy.loadedHTMLCount == 0)
@@ -515,7 +521,7 @@ struct InAppWebViewPrewarmServiceTests {
         await suite.drainMainQueue()
 
         suite.service.prewarmProcess()
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await waitForTheHeadStartOfAnotherService()
         await suite.drainMainQueue()
 
         #expect(suite.spy.loadedHTMLCount == 0)
