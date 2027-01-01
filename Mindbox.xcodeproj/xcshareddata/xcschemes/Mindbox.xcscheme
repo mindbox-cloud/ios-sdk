@@ -53,7 +53,7 @@
             reference = "container:TestPlans/AddressSanitizer.xctestplan">
          </TestPlanReference>
          <TestPlanReference
-            reference = "container:TestPlans/MemoryAndCoreData.xctestplan">
+            reference = "container:TestPlans/RuntimeChecks.xctestplan">
          </TestPlanReference>
          <TestPlanReference
             reference = "container:TestPlans/RegionalFormats.xctestplan">

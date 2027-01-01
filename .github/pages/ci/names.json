@@ -5,7 +5,7 @@
   "publishing": ["publish-from-master-or-support.yml", "publish-manual.yml", "publish-specs.yml"],
   "upkeep": ["github-pages.yml", "ci-history.yml", "simulator-cache.yml", "extended-tests.yml / Choice of tests"],
   "extended": {
-    "extended-tests.yml / Memory and Core Data": "Core Data used off its queue, use of freed memory",
+    "extended-tests.yml / Runtime checks": "use of freed memory, Core Data and UIKit off their threads, blocked Swift tasks",
     "extended-tests.yml / Regional formats": "Dates and numbers that depend on the region of the phone",
     "extended-tests.yml / ThreadSanitizer": "Data races",
     "extended-tests.yml / AddressSanitizer": "Reads and writes outside of allocated memory",

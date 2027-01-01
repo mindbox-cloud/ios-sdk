@@ -99,10 +99,13 @@ jobs:
       - name: Run unit tests
         run: bundle exec fastlane runUnitTestsLane
 
-      - name: Show what the sanitizers found
-        if: ${{ failure() && endsWith(matrix.plan, 'Sanitizer') }}
+      - name: Show what the checks found
+        if: ${{ !cancelled() && (endsWith(matrix.plan, 'Sanitizer') || matrix.plan == 'RuntimeChecks') }}
         run: |
-          { grep -rhE '^SUMMARY: (Thread|Address|UndefinedBehavior)Sanitizer' test_output/log || true; } | sort -u | head -10 | sed -E 's/^SUMMARY: ([A-Za-z]+): /::error title=\1::/'
+          found=$(grep -rhE '^(SUMMARY: (Thread|Address|UndefinedBehavior)Sanitizer|Main Thread Checker): ' test_output/log | sort -u | head -10 || true)
+          [ -z "$found" ] && exit 0
+          sed -E 's/^(SUMMARY: )?([A-Za-z ]+): /::error title=\2::/' <<< "$found"
+          exit 1
 
       - name: Publish the unit test report
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
