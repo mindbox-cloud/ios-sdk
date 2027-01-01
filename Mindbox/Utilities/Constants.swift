@@ -100,7 +100,7 @@ enum Constants {
         static let sdkVersionCode = 0
     }
     
-    enum InfoUpdateVersions {
+    enum InfoUpdateVersions: CaseIterable {
         
         case infoUpdated
         

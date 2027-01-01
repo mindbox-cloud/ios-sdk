@@ -27,7 +27,10 @@ final class CoreController {
 
     var controllerQueue: DispatchQueue
 
+    private let firstUnlockHold: FirstUnlockHold
+
     func initialization(configuration: MBConfiguration) {
+        let call = InitializationCall()
         controllerQueue.async {
             var configuration = configuration
             configuration.integrationFramework = configuration.integrationFramework.map { IntegrationFrameworkHeader.normalize($0) }
@@ -41,9 +44,9 @@ final class CoreController {
             self.persistenceStorage.configuration = configuration
             self.trackingHostResolver.reportIfMainHostIsDeclaredAsTracking()
             if !self.persistenceStorage.isInstalled {
-                self.primaryInitialization(with: configuration)
+                self.primaryInitialization(with: configuration, call: call)
             } else {
-                self.repeatInitialization(with: configuration)
+                self.repeatInitialization(with: configuration, call: call)
             }
             self.sendTrackingIdsIfChanged()
 
@@ -133,7 +136,7 @@ final class CoreController {
         return isNotificationsEnabled
     }
 
-    private func primaryInitialization(with configuration: MBConfiguration) {
+    private func primaryInitialization(with configuration: MBConfiguration, call: InitializationCall) {
         if persistenceStorage.firstInitializationDateTime == nil {
             let now = Date()
             persistenceStorage.firstInitializationDateTime = now
@@ -144,11 +147,12 @@ final class CoreController {
         startUUIDDebugServiceIfNeeded(deviceUUID: deviceUUID, configuration: configuration)
         install(
             deviceUUID: deviceUUID,
-            configuration: configuration
+            configuration: configuration,
+            call: call
         )
     }
 
-    private func repeatInitialization(with configuration: MBConfiguration) {
+    private func repeatInitialization(with configuration: MBConfiguration, call: InitializationCall) {
         guard let deviceUUID = persistenceStorage.deviceUUID else {
             Logger.common(message: "[Core] Unable to find deviceUUID in persistenceStorage", level: .error, category: .general)
             return
@@ -158,7 +162,8 @@ final class CoreController {
             Logger.common(message: "[Core] Mindbox Configuration changed", level: .info, category: .general)
             install(
                 deviceUUID: deviceUUID,
-                configuration: configuration
+                configuration: configuration,
+                call: call
             )
         } else {
             Logger.common(message: "[Core] Mindbox Configuration has no changes", level: .info, category: .general)
@@ -173,11 +178,11 @@ final class CoreController {
         uuidDebugService.start(with: deviceUUID)
     }
 
-    private func install(deviceUUID: String, configuration: MBConfiguration) {
+    private func install(deviceUUID: String, configuration: MBConfiguration, call: InitializationCall) {
         dispatchPrecondition(condition: .onQueue(controllerQueue))
         persistenceStorage.eraseMetadata()
         trackingIdsChangeDetector.reset()
-        try? databaseRepository.erase()
+        eraseEventsOfPreviousInstallation(before: call)
         
         guaranteedDeliveryManager.cancelAllOperations(restartsRequestedPass: true)
         guaranteedDeliveryManager.resetDeliveryPausesAndRetryDelay()
@@ -200,7 +205,7 @@ final class CoreController {
             ianaTimeZone: self.customerTimeZone(for: configuration)
         )
         do {
-            try installEvent(encodable, config: configuration)
+            try installEvent(encodable, config: configuration, call: call)
             persistenceStorage.isNotificationsEnabled = isNotificationsEnabled
             persistenceStorage.installationDate = Date()
             Logger.common(message: "[Core] Mobile application has been installed", level: .default, category: .general)
@@ -210,22 +215,29 @@ final class CoreController {
         }
     }
 
+    private func eraseEventsOfPreviousInstallation(before call: InitializationCall) {
+        let descriptionsOfInstallation = Event.Operation.installations + Constants.InfoUpdateVersions.allCases.map(\.operation)
+        try? databaseRepository.erase(createdBefore: call.time, orOfTypes: descriptionsOfInstallation)
+    }
+
     private func customerTimeZone(for config: MBConfiguration) -> String? {
         return config.shouldCreateCustomer ? TimeZone.current.identifier : nil
     }
 
-    private func installEvent<T: Encodable>(_ body: T, config: MBConfiguration) throws {
+    private func installEvent<T: Encodable>(_ body: T, config: MBConfiguration, call: InitializationCall) throws {
         guard let event: Event = {
             let body = BodyEncoder(encodable: body).body
             if config.shouldCreateCustomer {
                 return Event(
                     type: .installed,
-                    body: body
+                    body: body,
+                    enqueueDate: call.date
                 )
             } else if !persistenceStorage.isInstalled || configValidation.changedState == .rest {
                 return Event(
                     type: .installedWithoutCustomer,
-                    body: body
+                    body: body,
+                    enqueueDate: call.date
                 )
             } else {
                 return nil
@@ -273,7 +285,8 @@ final class CoreController {
         trackingHostResolver: TrackingHostResolver,
         pushDeliveryConfirmationQueue: PushDeliveryConfirmationQueue,
         controllerQueue: DispatchQueue = DispatchQueue(label: "com.Mindbox.controllerQueue"),
-        userVisitManager: UserVisitManagerProtocol
+        userVisitManager: UserVisitManagerProtocol,
+        hasBeenUnlockedSinceBoot: @escaping () -> Bool = { FirstUnlockProbe.hasBeenUnlockedSinceBoot() }
     ) {
         Logger.common(message: "════════════════ [Cold start] SDK initialization ════════════════", level: .info, category: .general)
         self.persistenceStorage = persistenceStorage
@@ -291,9 +304,13 @@ final class CoreController {
         self.sessionManager = sessionManager
         self.userVisitManager = userVisitManager
         self.pushDeliveryConfirmationQueue = pushDeliveryConfirmationQueue
+        self.firstUnlockHold = FirstUnlockHold(queue: controllerQueue,
+                                               persistenceStorage: persistenceStorage,
+                                               hasBeenUnlockedSinceBoot: hasBeenUnlockedSinceBoot)
         
         registerPushTokenKeepaliveObserver()
         registerDidBecomeActiveObserver()
+        firstUnlockHold.holdIfNeeded()
 
         sessionManager.sessionHandler = { [weak self] isActive in
             if isActive && SessionTemporaryStorage.shared.isInitializationCalled {
@@ -314,6 +331,11 @@ final class CoreController {
 
         timer.setupTimer()
     }
+}
+
+private struct InitializationCall {
+    let date = Date()
+    let time = DispatchTime.now()
 }
 
 // MARK: - Delivery confirmation queue
