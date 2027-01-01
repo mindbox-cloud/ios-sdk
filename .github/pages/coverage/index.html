@@ -126,7 +126,7 @@ function drawTrend() {
   }
   drawDays(chart, first, end, x, height - 6);
   drawMarks(chart, published.filter(release => time(release.published) >= first).reverse().map(release => ({
-    at: time(release.published), label: release.version, href: `../ci/#releases/${release.version}`,
+    at: time(release.published), label: release.version, href: `../releases/#${release.version}`,
     about: { title: release.version, note: `Published on ${fullDay(release.published)}. Coverage of develop then: ${percent(shown.findLast(point => point.at <= time(release.published))?.value ?? shown[0].value)}` },
   })), { x, left, right, top, bottom });
   add(chart, 'path', { d: `M${x(first)} ${y(shown[0].value)}${shown.slice(1).map(point => `H${x(point.at)}V${y(point.value)}`).join('')}H${x(end)}`, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'pointer-events': 'none' });
