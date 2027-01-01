@@ -18,6 +18,18 @@ def unit_test_simulator
   simulator.udid
 end
 
+SIMULATOR_ARCHIVE = File.expand_path("../simulator.tar.zst", __dir__)
+
+def simulator_folder(simulator)
+  File.expand_path("~/Library/Developer/CoreSimulator/Devices/#{simulator}")
+end
+
+def unpack_simulator(simulator)
+  folder = simulator_folder(simulator)
+  FileUtils.rm_rf("#{folder}/data")
+  sh("tar", "--zstd", "-xf", SIMULATOR_ARCHIVE, "-C", folder)
+end
+
 desc "Build the unit tests"
 lane :buildUnitTestsLane do
   scan(
@@ -38,8 +50,18 @@ end
 desc "Boot the simulator for the unit tests"
 lane :bootSimulatorLane do
   simulator = unit_test_simulator
-  sh("simslim", "on", simulator, "--no-boot") if is_ci
+  if is_ci
+    unpack_simulator(simulator) if File.exist?(SIMULATOR_ARCHIVE)
+    sh("simslim", "on", simulator, "--no-boot")
+  end
   sh("xcrun", "simctl", "bootstatus", simulator, "-b")
+end
+
+desc "Pack the booted simulator, so that the next boot is not its first one"
+lane :packSimulatorLane do
+  simulator = unit_test_simulator
+  sh("xcrun", "simctl", "shutdown", simulator)
+  sh("tar", "--zstd", "-cf", SIMULATOR_ARCHIVE, "-C", simulator_folder(simulator), "data")
 end
 
 def run_built_unit_tests(**options)
