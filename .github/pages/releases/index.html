@@ -52,6 +52,8 @@
 <script>
 const TRACKER = 'https://tracker.yandex.ru/';
 const SHOWN_MINORS = 8;
+const SHOWN_DELIVERIES = 16;
+const COMPARED_RELEASES = 4;
 const LOGGER = 'MindboxLogger';
 const SEARCH = 'search/';
 let releases, jobsError, publicApi;
@@ -296,11 +298,41 @@ function drawSupport(box) {
   showNewest(chart.parentNode);
 }
 
+function drawDelivery(box) {
+  const daysOf = value => count(Math.round(value), 'day'), rowOf = (name, page, out, item, isOpen) => ({ name, page, out, isOpen, changes: inSdk(item).map(change => ({ ...change, wait: (out - time(change.date)) / DAY })) });
+  const rows = [rowOf('Next', 'next', Date.now(), releases.next, true), ...releases.releases.slice(0, SHOWN_DELIVERIES).map(release => rowOf(release.version, release.version, time(release.published), release))].filter(row => row.changes.length);
+  const released = rows.filter(row => !row.isOpen), waits = list => median(list.flatMap(row => row.changes.map(change => change.wait)));
+  const lately = waits(released.slice(0, COMPARED_RELEASES)), earlier = waits(released.slice(COMPARED_RELEASES, 2 * COMPARED_RELEASES)), [open] = rows.filter(row => row.isOpen);
+  const gaps = releases.releases.slice(0, 2 * COMPARED_RELEASES).map(release => (time(release.published) - time(publishedBefore(release).published)) / DAY);
+  drawTiles(add(box, 'div'), [
+    ['A change waits for a release', daysOf(lately), `median of the last ${COMPARED_RELEASES} releases, ${Math.round(earlier)} in the ${COMPARED_RELEASES} before`, null, null, changeOf(lately, earlier, '%', false)],
+    ['Waiting now', open ? count(open.changes.length, 'SDK change') : 'none', open ? `the oldest for ${daysOf(Math.max(...open.changes.map(change => change.wait)))}` : ''],
+    ['Between releases', daysOf(median(gaps)), `median of the last ${gaps.length}`],
+  ]);
+  const card = add(box, 'div', { class: 'card' });
+  add(card, 'h2', {}, 'From merge to release');
+  add(card, 'p', {}, 'How long a finished SDK change waits before clients can have it. A dot is its merge, the line ends at the release, the number is the median.');
+  const width = 780, left = 56, right = 690, row = 26, height = rows.length * row + 26, end = Date.now(), dates = rows.flatMap(({ changes }) => changes.map(change => time(change.date))), start = Math.min(...dates);
+  const chart = add(add(card, 'div', { class: 'scroll' }), 'svg', { viewBox: `0 0 ${width} ${height}`, class: 'wide', role: 'img', 'aria-label': 'Days from the merge of a change to its release' }), x = at => left + 8 + (at - start) / (end - start) * (right - left - 8);
+  rows.forEach(({ name, page, out, isOpen, changes }, index) => {
+    const y = index * row + row / 2, color = `var(--${isOpen ? 'unsupported' : 'blue'})`;
+    interactive(add(chart, 'text', { x: 0, y: y + 4, style: 'fill:var(--fg);font-weight:600' }, name), { title: name, note: isOpen ? 'not released yet' : `published on ${fullDay(out)}` }, `#${page}`);
+    add(chart, 'line', { x1: x(Math.min(...changes.map(change => time(change.date)))), x2: x(out), y1: y, y2: y, stroke: color, 'stroke-width': 3, opacity: .35 });
+    for (const change of changes) interactive(add(chart, 'circle', { cx: x(time(change.date)), cy: y, r: 4.5, fill: color, 'fill-opacity': .7, stroke: 'var(--card)' }),
+      { title: daysOf(change.wait), note: `#${change.pr} ${change.title}`, foot: `merged on ${fullDay(change.date)}` }, pullLink(change.pr));
+    add(chart, 'line', { x1: x(out), x2: x(out), y1: y - 8, y2: y + 8, stroke: color, 'stroke-width': 2, ...(isOpen && { 'stroke-dasharray': '2 2' }) });
+    add(chart, 'text', { x: x(out) + 8, y: y + 4 }, daysOf(median(changes.map(change => change.wait))));
+  });
+  drawDays(chart, start, end, x, height - 4, monthYear);
+  showNewest(chart.parentNode);
+}
+
 const publishedBefore = release => releases.releases.filter(other => time(other.published) < time(release.published)).sort((a, b) => time(b.published) - time(a.published))[0];
 
 function drawComparison(box) {
   versionHead(box, 'Releases compared', []);
   drawSupport(box);
+  drawDelivery(box);
   const card = add(box, 'div', { class: 'card' });
   const minors = minorVersions(releases.releases);
   add(card, 'h2', {}, 'How a release goes');

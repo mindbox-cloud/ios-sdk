@@ -77,7 +77,7 @@ function interactive(node, about, href) {
   for (const name of ['pointermove', 'focus']) node.addEventListener(name, event => showTip(event, about));
   for (const name of ['pointerleave', 'blur']) node.addEventListener(name, hideTip);
   if (href) {
-    node.addEventListener('click', () => href.startsWith('#') ? location.assign(href) : open(href));
+    node.addEventListener('click', typeof href === 'function' ? href : () => href.startsWith('#') ? location.assign(href) : open(href));
     node.addEventListener('keydown', event => { if (event.key === 'Enter') node.dispatchEvent(new Event('click')); });
   }
 }

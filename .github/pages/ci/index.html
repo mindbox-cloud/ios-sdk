@@ -13,7 +13,8 @@
 .trend { width: 130px; padding-top: 4px; }
 .trend svg { margin: 0; }
 .title-line h2 { font-size: 22px; }
-@media (max-width: 820px) { #durations, #growth, #steps, #progress { overflow-x: auto; } #durations svg, #growth svg, #steps svg, #progress svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
+#push-title { margin: 20px 0 2px; font-size: 15px; }
+@media (max-width: 820px) { #durations, #growth, #steps, #progress, #pushes, #push { overflow-x: auto; } #durations svg, #growth svg, #steps svg, #progress svg, #pushes svg, #push svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -31,6 +32,7 @@
 <div id="tiles"></div>
 <div class="card"><h2>How long it takes</h2><p id="durations-note"></p><div id="durations"></div>
 <div class="legend"><span><i class="dot"></i>Passed</span><span><b class="bad">✕</b> Failed</span></div></div>
+<div class="card" id="shifts-card"><h2>What changed the time</h2><p>In all saved runs: after these pull requests the job stayed slower or faster. Found by the numbers, from the runs on develop and the last runs of each pull request.</p><div class="scroll" id="shifts"></div></div>
 <div class="card" id="growth-card"><h2>Does the time grow with the code?</h2><p id="growth-note"></p><div id="growth"></div></div>
 <div class="card" id="steps-card"><h2>Which steps take the time</h2><p>The last 30 runs that passed, oldest on the left.</p><div id="steps"></div><div class="legend" id="step-names"></div></div>
 <div class="card"><h2>Failed runs</h2><p>The errors and the end of the log stay here after GitHub deletes the run.</p><div class="scroll" id="job-failures"></div></div>
@@ -49,6 +51,10 @@
 </section>
 
 <section id="jobs-page" hidden>
+<div id="waiting"><div id="waiting-tiles"></div>
+<div class="card"><h2>How long a push waits</h2><p>From a push to a pull request to the end of its last required check, without repeated runs. Click a bar to see its checks.</p><div id="pushes"></div>
+<div class="legend"><span><i style="background:var(--gray)"></i>Until a machine is free</span><span><i style="background:var(--blue)"></i>The last check</span></div>
+<h3 id="push-title"></h3><p class="small" id="push-note"></p><div id="push"></div></div></div>
 <div class="card"><h2>All jobs</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
 <div class="card" id="quiet-card"><details><summary id="quiet-title"></summary><div class="scroll" id="quiet-list"></div></details></div>
 <div class="card"><h2>Latest failures</h2><p>In any job.</p><div class="scroll" id="failures"></div></div>
@@ -65,9 +71,7 @@ const ENOUGH_RUNS = 10;
 const SHOWN_RUNS = 30;
 const QUIET_DAYS = 60;
 const LONG_RUN = 15 * 60;
-const QUIET_TEST_DAYS = 30;
 const SHOWN_MONTHS = 24;
-const CLEAN_RUNS = { least: 30, usual: 150, most: 300 };
 const TABS = [['tests', 'Unit tests'], ['health', 'Test health'], ['jobs', 'All jobs']];
 const HOUR = DAY / 24;
 const MOSCOW = 3 * HOUR;
@@ -75,13 +79,15 @@ const SHORT_RANGE_DAYS = 2;
 const LONG_RANGE_DAYS = 60;
 const PERIODS = [['all', 'All time'], ['30', '30 days'], ['7', '7 days'], ['1', '1 day']];
 const DEFAULT_PERIOD = '7';
-const MARKS = [['2026-12-31T21:38:16Z', '#915 build first, slim simulator']];
 const MARK_DISTANCE = 10;
+const LEAST_STEP_CHANGE = 10;
+const SHOWN_STEPS = 4;
+const SHOWN_PUSHES = 120;
 const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: DEFAULT_PERIOD, where: 'all' });
-let flakyFixes = [], goneTests = [], coverage = [], testDays = [], timesOnDevelop = {};
+let coverage = [], testDays = [], timesOnDevelop = {};
 
 const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
 
@@ -148,7 +154,7 @@ function jobTiles(last, before, isUnitTests) {
 }
 
 function toolChanges(runs) {
-  const seen = {}, changes = MARKS.map(([at, text]) => ({ at: time(at), text, isMain: true }));
+  const seen = {}, changes = [];
   for (const job of runs.filter(job => job.branch === 'develop' && job.versions)) {
     for (const [tool, version] of Object.entries(job.versions)) {
       if (!seen[tool]) seen[tool] = new Set([version]);
@@ -158,7 +164,33 @@ function toolChanges(runs) {
       }
     }
   }
-  return changes.sort((a, b) => a.at - b.at);
+  return changes;
+}
+
+const shiftText = ({ before, after }) => changeOf(middleOf(after), middleOf(before), '%', false);
+const shiftMarks = shifts => shifts.map(shift => ({ at: time(shift.job.started), text: `${shift.job.pr ? `#${shift.job.pr} ` : ''}${shiftText(shift).text}`, isMain: true }));
+
+function stepTimes(runs) {
+  const times = {}, saved = runs.filter(({ job }) => job.steps.length);
+  for (const [name, seconds] of saved.flatMap(({ job }) => job.steps)) (times[name] ??= []).push(seconds);
+  return Object.fromEntries(Object.entries(times).filter(([, all]) => all.length > saved.length / 2).map(([name, all]) => [name, median(all)]));
+}
+
+function movedSteps({ before, after }) {
+  const [old, now] = [stepTimes(before), stepTimes(after)];
+  if (!Object.keys(old).length || !Object.keys(now).length) return 'not saved';
+  return [...new Set([...Object.keys(old), ...Object.keys(now)])].map(name => [name, old[name], now[name], Math.abs((now[name] || 0) - (old[name] || 0))])
+    .filter(([, , , change]) => change >= LEAST_STEP_CHANGE).sort((a, b) => b[3] - a[3]).slice(0, SHOWN_STEPS)
+    .map(([name, was, is]) => `${name}: ${was ? clock(was) : 'new'} → ${is ? clock(is) : 'gone'}`);
+}
+
+function drawShifts(shifts) {
+  $('shifts-card').hidden = !shifts.length;
+  table('shifts', ['Since', '#Before', '#After', '#Change', 'Steps that moved'], shifts.toReversed().map(shift => {
+    const { job, before, after } = shift, change = shiftText(shift);
+    return [[job.pr ? link(pullLink(job.pr), `#${job.pr} ${job.title}`, time(job.started)) : runLink(job), fullDay(job.started)], duration(middleOf(before)), duration(middleOf(after)),
+      { draw: cell => add(cell, 'span', { class: change.state }, change.text) }, movedSteps(shift)];
+  }));
 }
 
 function markOf(changes) {
@@ -325,66 +357,22 @@ function drawSteps(runs) {
   }
 }
 
-const testKey = name => name.replace(/\(.*\)$/, '').replace(' ', '.');
-const covers = (entry, test) => entry === test || entry === test.split('.')[0];
-const includesTest = (names = [], test) => names.some(name => testKey(name) === test);
-const passedWhenRepeated = (job, test) => passedOnRetry(job) || includesTest(job.passed_when_repeated, test);
-const hasFix = (job, fix) => time(job.develop) >= time(fix.develop);
-
-function flakyReason(failures, test) {
-  const again = failures.filter(job => passedWhenRepeated(job, test)).length;
-  if (again) return ['outdated', 'Flaky', again > 1 ? `passed when repeated ${again} times` : 'passed when repeated'];
-  if (failures.some(job => job.branch === 'develop')) return ['unsupported', 'Maybe flaky', 'failed on develop'];
-  const pulls = new Set(failures.filter(job => job.develop).map(job => job.pr)).size;
-  return pulls > 1 ? ['unsupported', 'Maybe flaky', `failed in ${pulls} pull requests`] : null;
-}
-
-function flakyState(test, failures, runs, fix) {
-  const recent = failures.filter(job => fix ? hasFix(job, fix) : passedWhenRepeated(job, test) || !includesTest(job.failed_when_repeated, test)), reason = flakyReason(recent, test);
-  if (fix && reason) return ['outdated', `🔁 Came back after #${fix.pr}`, reason[2]];
-  if (!fix && !reason) return null;
-  const since = time(fix ? fix.develop : failures.at(-1).started), isBefore = job => time(job.started) <= since;
-  const clean = runs.filter(job => passed(job) && (fix ? hasFix(job, fix) : job.develop && !isBefore(job))).length;
-  const before = runs.filter(isBefore).length, failed = failures.filter(isBefore).length;
-  const needed = failed ? Math.min(CLEAN_RUNS.most, Math.max(CLEAN_RUNS.least, Math.ceil(3 * before / failed))) : CLEAN_RUNS.usual;
-  const isQuiet = Date.now() - since > QUIET_TEST_DAYS * DAY && clean >= needed, runsSince = `${number(clean)} clean runs of ${needed}`;
-  if (fix) return isQuiet ? ['supported', 'Fixed', `${number(clean)} clean runs since`] : ['unsupported', 'Fixed, watching', runsSince];
-  return isQuiet ? ['supported', 'Has not failed lately', `${number(clean)} clean runs since`] : [...reason.slice(0, 2), `${reason[2]}, ${runsSince}`];
-}
-
 function drawFlaky() {
-  const runs = history.filter(job => job.key === names.unitTests && (passed(job) || job.failed_tests)), tests = {};
-  for (const job of runs) for (const name of job.failed_tests || []) (tests[testKey(name)] ??= { name, failures: [] }).failures.push(job);
-  for (const entry of flakyFixes.flatMap(fix => fix.tests)) if (!Object.keys(tests).some(test => covers(entry, test))) tests[entry] = { name: entry, failures: [] };
-  const rows = Object.entries(tests).flatMap(([test, { name, failures }]) => {
-    const fixes = flakyFixes.filter(fix => fix.tests.some(entry => covers(entry, test))).reverse();
-    const state = flakyState(test, failures, runs, fixes.filter(fix => fix.develop).sort((a, b) => time(b.develop) - time(a.develop))[0]) || (fixes.length && ['unsupported', 'Fix is not in develop yet', '']);
-    if (!state) return [];
-    const [color, title, note] = goneTests.includes(name) ? ['gone', 'No longer in the code', ''] : state, last = failures.at(-1);
-    return [[testCell(name, failures), { draw: cell => { add(cell, 'span', { class: `state ${color}` }, title); add(cell, 'div', { class: 'small' }, note); } },
-      failures.length || '–', last ? runLink(last) : 'not saved', fixes.map(fix => link(pullLink(fix.pr), `🩹 #${fix.pr}, ${fullMoment(fix.merged)}${fix.develop ? '' : ', not in develop yet'}`)), color, last?.started || fixes[0].merged]];
+  const rows = flakyTests().map(({ name, failures, fixes, state: [color, title, note] }) => {
+    const last = failures.at(-1);
+    return [testCell(name, failures), { draw: cell => { add(cell, 'span', { class: `state ${color}` }, title); add(cell, 'div', { class: 'small' }, note); } },
+      failures.length || '–', last ? runLink(last) : 'not saved', fixes.map(fix => link(pullLink(fix.pr), `🩹 #${fix.pr}, ${fullMoment(fix.merged)}${fix.develop ? '' : ', not in develop yet'}`)), color, last?.started || fixes[0].merged];
   });
   const order = ['outdated', 'unsupported', 'supported', 'gone'];
   rows.sort((a, b) => order.indexOf(a[5]) - order.indexOf(b[5]) || time(b[6]) - time(a[6]));
   table('flaky', ['Test', 'State', '#Failed', 'Last failure', 'Fix'], rows.map(row => row.slice(0, 5)), { empty: 'No flaky tests found yet.' });
 }
 
-const RUNS_TO_TRUST = 3, LEAST_CHANGE_SECONDS = .5, LEAST_CHANGE_SHARE = .3;
+const RUNS_TO_TRUST = 3, LEAST_CHANGE_SHARE = .3;
+const TEST_SHIFT = { least: RUNS_TO_TRUST, share: LEAST_CHANGE_SHARE, seconds: .5, explained: .5 };
 const shownSeconds = value => value && value < .1 ? '<0.1' : value.toFixed(1);
-const middleOf = runs => median(runs.map(run => run.seconds));
-
-function speedChanges(runs) {
-  const spread = part => { const middle = middleOf(part); return part.reduce((sum, run) => sum + Math.abs(run.seconds - middle), 0); };
-  let best;
-  for (let cut = RUNS_TO_TRUST; cut <= runs.length - RUNS_TO_TRUST; cut++) {
-    const [before, after] = [runs.slice(0, cut), runs.slice(cut)], left = spread(before) + spread(after), change = Math.abs(middleOf(after) - middleOf(before));
-    if (change >= LEAST_CHANGE_SECONDS && change >= LEAST_CHANGE_SHARE * middleOf(before) && left < spread(runs) / 2 && !(best?.left <= left)) best = { cut, left };
-  }
-  return best ? [...speedChanges(runs.slice(0, best.cut)), { job: runs[best.cut].job, before: middleOf(runs.slice(0, best.cut)), after: middleOf(runs.slice(best.cut)) }, ...speedChanges(runs.slice(best.cut))] : [];
-}
-
 function drawSpeed() {
-  const tests = Object.entries(timesOnDevelop), changes = tests.flatMap(([name, runs]) => speedChanges(runs).map(change => ({ name, ...change })))
+  const tests = Object.entries(timesOnDevelop), changes = tests.flatMap(([name, runs]) => findShifts(runs, TEST_SHIFT).map(({ job, before, after }) => ({ name, job, before: middleOf(before), after: middleOf(after) })))
     .sort((a, b) => time(b.job.started) - time(a.job.started) || Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
   $('speed-note').textContent = `Tests that take a second or more, watched on develop. A change counts after ${RUNS_TO_TRUST} runs.`;
   table('speed', ['Test', '#Before, s', '#After, s', '#Change, s', 'Since'], changes.map(({ name, job, before, after }) => [testCell(name, history), { text: shownSeconds(before), sort: before }, { text: shownSeconds(after), sort: after },
@@ -460,9 +448,11 @@ function drawJob(key, jobs, jobsBefore) {
   const runs = jobs.filter(job => job.key === key), isUnitTests = key === names.unitTests;
   $('job-title').textContent = nameOf(key);
   $('job-workflow').textContent = workflowOf(key);
-  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''}${runs.some(job => job.restored) ? ' Some runs were restored later from other records: a hollow dot is one that passed.' : ''}${matchMedia('(pointer: fine)').matches ? ' Drag across the chart to zoom in.' : ''}`;
+  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark new versions of tools and lasting changes of the time.' : ''}${runs.some(job => job.restored) ? ' Some runs were restored later from other records: a hollow dot is one that passed.' : ''}${matchMedia('(pointer: fine)').matches ? ' Drag across the chart to zoom in.' : ''}`;
   drawTiles($('tiles'), jobTiles(runs, jobsBefore.filter(job => job.key === key), isUnitTests));
-  drawDurations(runs, isUnitTests ? toolChanges(history.filter(job => job.key === key)) : []);
+  const shifts = timeShifts(key);
+  drawDurations(runs, [...(isUnitTests ? toolChanges(history.filter(job => job.key === key)) : []), ...shiftMarks(shifts)].sort((a, b) => a.at - b.at));
+  drawShifts(shifts);
   drawGrowth(runs);
   drawSteps(runs);
   table('job-failures', ['When', 'Pull request or branch', 'Step', 'Errors', ''], runs.filter(job => !passed(job)).reverse()
@@ -507,6 +497,71 @@ function drawJobs(jobs, finished) {
   ]), { sort: [0, true] });
 }
 
+function pushesOf(jobs) {
+  const checks = jobs.filter(job => names.required.includes(job.key) && job.event === 'pull_request' && job.attempt === 1 && job.queue != null && job.sha);
+  return [...Map.groupBy(checks, job => `${job.pr} ${job.sha}`).values()].map(all => {
+    const first = all.filter((job, index) => all.findIndex(other => other.key === job.key) === index), ended = job => time(job.started) + job.seconds * 1000;
+    const asked = Math.min(...first.map(job => time(job.started) - job.queue * 1000)), last = first.reduce((a, b) => ended(a) > ended(b) ? a : b);
+    return { jobs: first, asked, last, queue: (time(last.started) - asked) / 1000, total: (ended(last) - asked) / 1000 };
+  }).filter(push => push.jobs.some(job => job.key === names.unitTests)).sort((a, b) => a.asked - b.asked);
+}
+
+function waitingTiles(pushes, before) {
+  const { isAllTime, before: earlier, during } = shownTime(), isComparable = !isAllTime && Math.min(pushes.length, before.length) >= ENOUGH_RUNS;
+  return [
+    [`Median of ${count(pushes.length, 'push', 'pushes')}`, list => median(list.map(push => push.total))],
+    ['90% of pushes wait less than', list => percentile90(list.map(push => push.total))],
+    ['Of it, until a machine is free', list => median(list.map(push => push.queue))],
+  ].map(([name, measure]) => [name, clock(measure(pushes)), isComparable ? `${clock(measure(before))} in the ${earlier}` : isAllTime ? during : 'too few pushes to compare', null, null,
+    isComparable && changeOf(measure(pushes), measure(before), '%', false)]);
+}
+
+function drawPush(push) {
+  const { pr, title, sha } = push.last, width = 1000, left = 180, row = 28, height = push.jobs.length * row + 24, box = $('push');
+  $('push-title').textContent = `${clock(push.total)} for #${pr} ${title}`;
+  $('push-note').textContent = `${moment(push.asked)}, commit ${sha.slice(0, 9)}, ${nameOf(push.last.key)} was the last one.`;
+  box.replaceChildren();
+  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Checks of one push' });
+  const x = seconds => left + seconds / push.total * (width - left - 30), step = niceStep(push.total, [10, 30, 60, 120, 300, 600, 1200]);
+  for (let at = 0; at <= push.total; at += step) {
+    add(chart, 'line', { x1: x(at), x2: x(at), y1: 0, y2: height - 20, stroke: 'var(--grid)' });
+    add(chart, 'text', { x: x(at), y: height - 4, 'text-anchor': 'middle' }, clock(at));
+  }
+  push.jobs.toSorted((a, b) => time(a.started) - time(b.started)).forEach((job, index) => {
+    const start = (time(job.started) - push.asked) / 1000, y = index * row + 4, line = add(chart, 'g');
+    add(chart, 'text', { x: left - 10, y: y + 14, 'text-anchor': 'end' }, nameOf(job.key));
+    add(line, 'rect', { x: x(start - job.queue), y: y + 7, width: Math.max(1, x(start) - x(start - job.queue)), height: 6, rx: 3, fill: 'var(--gray)' });
+    add(line, 'rect', { x: x(start), y, width: Math.max(2, x(start + job.seconds) - x(start)), height: 20, rx: 3, fill: `var(${passed(job) ? '--blue' : '--bad'})` });
+    interactive(line, describe(job), jobLink(job));
+  });
+}
+
+function drawWaiting(jobs, before) {
+  const pushes = pushesOf(jobs), shown = pushes.slice(-SHOWN_PUSHES), box = $('pushes');
+  $('waiting').hidden = !pushes.length;
+  if (!pushes.length) return;
+  drawTiles($('waiting-tiles'), waitingTiles(pushes, pushesOf(before)));
+  box.replaceChildren();
+  const width = 1000, height = 250, left = 36, bottom = 24, top = 24, longest = Math.max(...shown.map(push => push.total)) / 60, step = niceStep(longest, [1, 2, 5, 10, 20, 30, 60]), limit = Math.ceil(longest / step) * step;
+  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'How long each push waited' });
+  const y = seconds => height - bottom - seconds / 60 / limit * (height - bottom - top), slot = (width - left) / Math.max(shown.length, SHOWN_RUNS), bar = Math.min(22, slot * .75);
+  for (let minutes = 0; minutes <= limit; minutes += step) {
+    add(chart, 'line', { x1: left, x2: width, y1: y(minutes * 60), y2: y(minutes * 60), stroke: minutes ? 'var(--grid)' : 'var(--axis)' });
+    add(chart, 'text', { x: left - 8, y: y(minutes * 60) + 4, 'text-anchor': 'end' }, minutes);
+  }
+  add(chart, 'text', { x: 0, y: 10 }, 'min');
+  shown.forEach((push, index) => {
+    const group = add(chart, 'g'), x = left + index * slot;
+    add(group, 'rect', { x, y: top, width: slot, height: height - bottom - top, fill: 'transparent' });
+    add(group, 'rect', { x, y: y(push.queue), width: bar, height: y(0) - y(push.queue), fill: 'var(--gray)' });
+    add(group, 'rect', { x, y: y(push.total), width: bar, height: y(push.queue) - y(push.total), fill: 'var(--blue)' });
+    interactive(group, { title: clock(push.total), note: `${moment(push.asked)}, #${push.last.pr} ${push.last.title}`, rows: [[clock(push.queue), 'until a machine is free'], [clock(push.total - push.queue), nameOf(push.last.key)]] }, () => drawPush(push));
+  });
+  add(chart, 'text', { x: left, y: height - 6 }, moment(shown[0].asked));
+  if (shown.length > 1) add(chart, 'text', { x: left + shown.length * slot, y: height - 6, 'text-anchor': 'end' }, moment(shown.at(-1).asked));
+  drawPush(shown.at(-1));
+}
+
 function drawFilters() {
   const { from, to } = shownTime(), isRange = choice.period.includes('-');
   const choices = {
@@ -536,11 +591,14 @@ function draw() {
   const finished = history.filter(job => job.result !== 'cancelled'
     && (choice.where === 'all' || (choice.where === 'develop' ? job.branch === 'develop' : job.event === 'pull_request')));
   const between = (from, to) => finished.filter(job => time(job.started) >= from && time(job.started) < to);
-  const jobs = between(from, to);
-  if (section === 'jobs') drawJobs(jobs, finished);
+  const jobs = between(from, to), before = between(2 * from - to, from);
+  if (section === 'jobs') {
+    drawWaiting(jobs, before);
+    drawJobs(jobs, finished);
+  }
   else if (section === 'health') drawTests(jobs.filter(job => job.key === names.unitTests));
-  else drawJob(key, jobs, between(2 * from - to, from));
-  for (const id of ['durations', 'growth', 'steps', 'progress']) showNewest($(id));
+  else drawJob(key, jobs, before);
+  for (const id of ['durations', 'growth', 'steps', 'progress', 'pushes']) showNewest($(id));
 }
 
 function leadToReleases() {
@@ -551,10 +609,9 @@ function leadToReleases() {
 
 addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); scrollTo(0, 0); });
 if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] })), load(`${DATA}tests.json`).catch(() => [])]).then(([saved, { points }, days]) => {
-  ({ flakyFixes = [], goneTests = [] } = saved);
   const jobs = new Map(history.map(job => [String(job.job), job]));
   timesOnDevelop = Object.fromEntries(Object.entries(saved.testTimes || {}).map(([name, times]) => [name,
-    Object.entries(times).map(([job, seconds]) => ({ job: jobs.get(job), seconds })).filter(run => run.job).sort((a, b) => time(a.job.started) - time(b.job.started))]));
+    Object.entries(times).map(([job, seconds]) => ({ job: jobs.get(job), group: jobs.get(job)?.pr || job, seconds })).filter(run => run.job).sort((a, b) => time(a.job.started) - time(b.job.started))]));
   coverage = points;
   testDays = days;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(saved));

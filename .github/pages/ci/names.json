@@ -1,5 +1,6 @@
 {
   "unitTests": "tests.yml / Unit tests",
+  "required": ["swiftlint.yml / SwiftLint", "tests.yml / Unit tests", "secrets-check.yml / gitleaks", "release-version-check.yml / Check RC pattern", "release-version-check.yml / Check master version"],
   "renamed": {
     "workflows": {
       "gitleaks-secrets-validate.yml": "secrets-check.yml",
