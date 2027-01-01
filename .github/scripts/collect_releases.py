@@ -34,6 +34,10 @@ def is_saved(commit):
     return subprocess.run(["git", "cat-file", "-e", commit], capture_output=True).returncode == 0
 
 
+def is_saved_merge(commit):
+    return is_saved(commit) and is_merge(commit)
+
+
 def contains(version, commit):
     return subprocess.run(["git", "merge-base", "--is-ancestor", commit, version], capture_output=True).returncode == 0
 
@@ -55,7 +59,7 @@ def merged_between(pulls, start, end):
     named = {pull_in_subject(subject) for subject in subjects.values()}
     merged = [pull for pull in pulls if pull["merge_commit_sha"] in subjects or pull["number"] in named]
     listed = {pull["number"] for pull in merged}
-    for mission in [pull for pull in merged if pull["head"]["ref"].startswith("mission/") and not is_merge(pull["merge_commit_sha"])]:
+    for mission in [pull for pull in merged if pull["head"]["ref"].startswith("mission/") and not is_saved_merge(pull["merge_commit_sha"])]:
         branch, end = mission["head"]["ref"], mission["merged_at"]
         start = max((pull["merged_at"] for pull in pulls if pull["head"]["ref"] == branch and pull["merged_at"] < end), default="")
         merged += [pull for pull in pulls if pull["base"]["ref"] == branch and start < pull["merged_at"] <= end and pull["number"] not in listed]
@@ -65,7 +69,7 @@ def merged_between(pulls, start, end):
 def is_listed_by_parts(mission, merged):
     commit, branch = mission["merge_commit_sha"], mission["head"]["ref"]
     parts = [pull for pull in merged if pull["base"]["ref"] == branch]
-    if not parts or not is_saved(commit) or not is_merge(commit):
+    if not parts or not is_saved_merge(commit):
         return bool(parts)
     numbers, covered = {pull["number"] for pull in merged}, set()
     for part in parts:
@@ -119,11 +123,12 @@ def releases(merged_pulls):
         tags = [tag for tag in released_in if released_in[tag] == version]
         return [{"tag": tag, "published": published[tag]} | content(merged_pulls, previous, tag) for tag in sorted(tags, key=published.get)]
 
-    result, listed = [], set()
+    result, listed = [], {}
     for previous, version in zip(stable, stable[1:]):
         pull = pulls.get(git("rev-list", "-1", version).strip()) or pulls.get(f"release/{version}", {})
-        merged = content([pull for pull in merged_pulls if pull["number"] not in listed], previous, version)
-        listed |= {change["pr"] for change in merged["changes"]}
+        released = set().union(*(numbers for older, numbers in listed.items() if published[older] < published[version]))
+        merged = content([pull for pull in merged_pulls if pull["number"] not in released], previous, version)
+        listed[version] = {change["pr"] for change in merged["changes"]}
         result.append({
             "version": version,
             "previous": previous,
