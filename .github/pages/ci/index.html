@@ -388,7 +388,7 @@ function drawSpeed() {
     .sort((a, b) => time(b.job.started) - time(a.job.started) || Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
   $('speed-note').textContent = `Tests that take a second or more, watched on develop. A change counts after ${RUNS_TO_TRUST} runs.`;
   table('speed', ['Test', '#Before, s', '#After, s', '#Change, s', 'Since'], changes.map(({ name, job, before, after }) => [testCell(name, history), { text: shownSeconds(before), sort: before }, { text: shownSeconds(after), sort: after },
-    { draw: cell => add(cell, 'span', { class: after < before ? 'good' : 'bad' }, `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`) }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`) : runLink(job)]), { empty: 'No changes yet.', most: 15 });
+    { draw: cell => add(cell, 'span', { class: after < before ? 'good' : 'bad' }, `${after < before ? '−' : '+'}${Math.abs(after - before).toFixed(1)}`) }, job.pr ? link(pullLink(job.pr), `#${job.pr}, ${day(job.started)}`, time(job.started)) : runLink(job)]), { empty: 'No changes yet.', most: 15 });
 }
 
 function drawTests(runs) {
