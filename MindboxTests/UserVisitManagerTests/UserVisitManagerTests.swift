@@ -20,6 +20,9 @@ final class UserVisitManagerTests: XCTestCase {
         persistenceStorageMock = DI.injectOrFail(PersistenceStorage.self)
         userVisitManager = DI.injectOrFail(UserVisitManagerProtocol.self)
         persistenceStorageMock.deviceUUID = "00000000-0000-0000-0000-000000000000"
+        persistenceStorageMock.userVisitCount = nil
+        SessionTemporaryStorage.shared.isUserVisitSaved = false
+        SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = false
     }
 
     override func tearDown() {
