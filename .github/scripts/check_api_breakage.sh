@@ -65,13 +65,18 @@ describe_api() {
           | join("")
         );
       def other_module: sub("^c:objc\\(cs\\)"; "") | sub("^s:"; "$s");
+      def implicit: IN("Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype");
+      def conditions:
+        {sameType: " == ", superclass: ": ", conformance: ": "} as $signs
+        | [.swiftConstraints[]? | select("Swift.\(.rhs)" | implicit | not) | .lhs + $signs[.kind] + .rhs]
+        | if length > 0 then " where " + (sort | join(", ")) else "" end;
       (.symbols | map({key: .identifier.precise, value: (.pathComponents | join("."))}) | from_entries) as $paths
       | ([.relationships[]
         | select(.kind == "conformsTo" or .kind == "inheritsFrom")
         | ($paths[.source] // (.source | other_module)) as $source
         | (.targetFallback // $paths[.target] // (.target | other_module)) as $target
-        | select($target | IN("Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype") | not)
-        | "\($module) \($source): \(if .kind == "conformsTo" then "conforms to" else "inherits from" end) \($target)"] | unique[]),
+        | select($target | implicit | not)
+        | "\($module) \($source): \(if .kind == "conformsTo" then "conforms to" else "inherits from" end) \($target)\(conditions)"] | unique[]),
       (.symbols[]
       | "\($module) \(.pathComponents | join(".")): \([.declarationFragments[].spelling] | join("") | gsub("\\s+"; " "))"
         + ([.availability[]? | " [\(availability)]"] | join("")))
