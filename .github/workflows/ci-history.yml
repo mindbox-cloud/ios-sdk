@@ -130,6 +130,7 @@ jobs:
         run: git worktree add --detach data origin/ci-history
 
       - name: Measure the versions without a size
+        timeout-minutes: 68
         run: python3 .github/scripts/measure_sdk_size.py data/sdk-size.json data/releases.json 60
 
       - name: Save the history

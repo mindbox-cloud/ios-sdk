@@ -74,8 +74,9 @@ def main(path, releases, minutes):
             size = measure(develop if ref == DEVELOP else ref)
             print(f"{ref}: {size['app']['installed'] / 1e6:.2f} MB", flush=True)
         except subprocess.CalledProcessError as error:
-            reasons = re.findall(r".*error: .*", error.stdout.decode(errors="replace"))
-            print(f"{ref} does not build with Xcode {xcode}: {' '.join(reasons[:2])}", flush=True)
+            output = (error.stdout + error.stderr).decode(errors="replace").strip()
+            reasons = re.findall(r".*error: .*", output)[:2] or output.splitlines()[-2:]
+            print(f"{ref} is not measured with Xcode {xcode}: {' '.join(reasons)}", flush=True)
             before = known.get(xcode, {})
             size = {"failed": before.get("failed", 0) + 1 if before.get("sha", develop) == develop else 1}
         if ref == DEVELOP:

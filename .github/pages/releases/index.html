@@ -407,7 +407,7 @@ function drawSize(card) {
   if (card.hidden) return;
   add(card, 'h2', {}, 'How much the SDK weighs');
   add(card, 'p', {}, 'An iPhone app with the SDK minus the same app without it, built for release with Swift Package Manager. The change is from the release before. The App Store compresses apps in its own way, so its numbers differ a little.');
-  drawSizeChart(card, rows.toReversed());
+  drawSizeChart(card, rows.toSorted((one, other) => one.at - other.at));
   add(card, 'div', { class: 'scroll', id: 'sizes' });
   table('sizes', ['Version', '#In an app', '#Change', '#Compressed', '#Push extension', '#Change', 'Xcode'], rows.map(({ version, page, at, size: { app, extension, previous, xcode } }) => [
     { ...link(`#${page}`, version), sort: at }, { text: megabytes(app.installed), sort: app.installed }, growth(app.installed, previous?.app.installed, megabytes), { text: megabytes(app.compressed), sort: app.compressed },
