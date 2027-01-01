@@ -57,7 +57,7 @@ const [choice, choose] = choiceInAddress({ stages: 'stable' });
 const COMPARED_RELEASES = 4;
 const LOGGER = 'MindboxLogger';
 const SEARCH = 'search/';
-let releases, jobsError, publicApi;
+let releases, jobsError, publicApi, sizes;
 
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
 
@@ -348,6 +348,7 @@ function drawComparison(box) {
   versionHead(box, 'Releases compared', []);
   drawSupport(box);
   drawDelivery(box);
+  drawSize(add(box, 'div', { class: 'card' }));
   drawProcess(add(box, 'div', { class: 'card' }));
 }
 
@@ -361,6 +362,56 @@ function publications() {
   const ofCandidate = (candidate, earlier, release) => ({ version: candidate.tag, published: candidate.published, state: 'gone', changes: earlier ? notIn(earlier, inSdk(candidate)) : inSdk(candidate), failed: failedJobs(release, [candidate.tag]) });
   const candidates = [releases.next, ...releases.releases].flatMap(release => release.candidates.map((candidate, index) => ofCandidate(candidate, release.candidates[index - 1], release)));
   return [...releases.releases.map(ofRelease), ...(isWithCandidates ? candidates : [])].sort((a, b) => time(b.published) - time(a.published));
+}
+
+const megabytes = size => `${(size / 1e6).toFixed(2)} MB`, kilobytes = size => `${number(Math.round(size / 1e3))} KB`;
+
+function sizeOf(version, previous) {
+  const measured = ref => Object.keys(sizes?.[ref] || {}).filter(xcode => sizes[ref][xcode].app).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  const ofPrevious = measured(previous), ofVersion = measured(version), shared = ofVersion.find(xcode => ofPrevious.includes(xcode)), xcode = shared || ofVersion[0];
+  return xcode && { ...sizes[version][xcode], xcode, previous: shared && sizes[previous][shared] };
+}
+
+function growth(size, before, format) {
+  if (before == null) return '';
+  const change = size - before, isSame = format(Math.abs(change)) === format(0);
+  return isSame ? { text: 'same', sort: 0 } : { text: `${change < 0 ? '−' : '+'}${format(Math.abs(change))}, ${changeOf(size, before, '%', false).text}`, sort: change, kind: change < 0 ? 'good' : 'bad' };
+}
+
+function drawSizeChart(box, rows) {
+  const width = 780, left = 40, right = 672, top = 18, bottom = 190, height = bottom + 24, start = rows[0].at, end = rows.at(-1).at;
+  const largest = Math.max(...rows.map(({ size }) => size.app.installed)), step = niceStep(largest, [1e5, 2e5, 5e5, 1e6, 2e6, 5e6]), limit = Math.ceil(largest / step) * step;
+  const x = at => left + 8 + (at - start) / (end - start || 1) * (right - left - 16), y = size => bottom - size / limit * (bottom - top);
+  const chart = add(add(box, 'div', { class: 'scroll' }), 'svg', { viewBox: `0 0 ${width} ${height}`, class: 'wide', role: 'img', 'aria-label': 'Size of the SDK in an app by release' });
+  for (let size = 0; size <= limit; size += step) {
+    add(chart, 'line', { x1: left, x2: right, y1: y(size), y2: y(size), stroke: size ? 'var(--grid)' : 'var(--axis)' });
+    add(chart, 'text', { x: left - 8, y: y(size) + 4, 'text-anchor': 'end' }, size ? `${size / 1e6} MB`.replace(' MB', size + step > limit ? ' MB' : '') : '0');
+  }
+  for (const [read, color, name] of [[size => size.app.installed, 'blue', 'in an app'], [size => size.app.compressed, 'violet', 'compressed']]) {
+    add(chart, 'path', { d: rows.map(({ at, size }, index) => `${index ? 'L' : 'M'}${x(at)},${y(read(size))}`).join(''), fill: 'none', stroke: `var(--${color})`, 'stroke-width': 2, 'stroke-linejoin': 'round' });
+    add(chart, 'text', { x: right + 4, y: y(read(rows.at(-1).size)) + 4, style: 'fill:var(--fg)' }, name);
+    for (const { version, page, at, size, note } of rows) interactive(add(chart, 'circle', { cx: x(at), cy: y(read(size)), r: 4, fill: `var(--${color})`, stroke: 'var(--card)' }),
+      { title: version, note, rows: [[megabytes(size.app.installed), 'in an app'], [megabytes(size.app.compressed), 'compressed']] }, `#${page}`);
+  }
+  drawDays(chart, start, end, x, height - 4, monthYear);
+  showNewest(chart.parentNode);
+}
+
+function drawSize(card) {
+  const { next } = releases, published = ({ version, previous, published }) => ({ version, page: version, previous, at: time(published), note: `published on ${fullDay(published)}` });
+  const rows = [{ version: 'develop', page: 'next', previous: next.previous, at: Date.now(), note: 'not released yet' },
+    ...next.candidates.map(candidate => published({ ...candidate, version: candidate.tag, previous: next.previous })).toReversed(), ...releases.releases.map(published),
+  ].map(row => ({ ...row, size: sizeOf(row.version, row.previous) })).filter(({ size }) => size);
+  card.replaceChildren();
+  card.hidden = rows.length < 2;
+  if (card.hidden) return;
+  add(card, 'h2', {}, 'How much the SDK weighs');
+  add(card, 'p', {}, 'An iPhone app with the SDK minus the same app without it, built for release with Swift Package Manager. The change is from the release before. The App Store compresses apps in its own way, so its numbers differ a little.');
+  drawSizeChart(card, rows.toReversed());
+  add(card, 'div', { class: 'scroll', id: 'sizes' });
+  table('sizes', ['Version', '#In an app', '#Change', '#Compressed', '#Push extension', '#Change', 'Xcode'], rows.map(({ version, page, at, size: { app, extension, previous, xcode } }) => [
+    { ...link(`#${page}`, version), sort: at }, { text: megabytes(app.installed), sort: app.installed }, growth(app.installed, previous?.app.installed, megabytes), { text: megabytes(app.compressed), sort: app.compressed },
+    { text: kilobytes(extension.installed), sort: extension.installed }, growth(extension.installed, previous?.extension.installed, kilobytes), xcode]), { targets: rows.map(({ page }) => `#${page}`), sort: [0, true] });
 }
 
 function drawProcess(card) {
@@ -451,9 +502,10 @@ $('search').addEventListener('input', () => {
   draw();
 });
 addEventListener('hashchange', () => { openPage(); scrollTo(0, 0); });
-Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null)]).then(([loaded, { updated }, api]) => {
+Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null), load(`${DATA}sdk-size.json`).catch(() => null)]).then(([loaded, { updated }, api, measured]) => {
   releases = loaded;
   publicApi = api;
+  sizes = measured;
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   $('search').disabled = false;
   openPage();
