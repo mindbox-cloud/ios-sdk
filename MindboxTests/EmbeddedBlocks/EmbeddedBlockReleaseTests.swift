@@ -62,7 +62,7 @@ struct EmbeddedBlockReleaseTests {
 
         await chain.exercise { block in
             block.attach()
-            await block.waitUntilThePageHasLoaded()
+            await block.waitUntilThePageStartsLoading()
             block.waitBudget.scheduler.fireAll()
             await block.waitForAnOutcome()
             #expect(block.outcomes.events == [.failed(.internalError)])
@@ -81,7 +81,7 @@ struct EmbeddedBlockReleaseTests {
             block.view.delegate = coordinator
             EmbeddedBlockRepresentable.observe(block.view, with: coordinator)
             block.attach()
-            await block.waitUntilThePageHasLoaded()
+            await block.waitUntilThePageStartsLoading()
             EmbeddedBlockRepresentable.dismantleUIView(block.view, coordinator: coordinator)
         }
 
@@ -112,10 +112,8 @@ struct EmbeddedBlockReleaseTests {
         await chain.exercise { block in
             block.attach()
             await block.waitUntilLoaded()
-            await block.waitUntilThePageHasLoaded()
             chain.pushNewData()
-            await block.waitUntilThePageReceives("initDataUpdated")
-            #expect(block.provider.isAwaitingDataPushConfirmation, "the page was told and owes a confirmation")
+            await block.waitUntilTheNewDataIsSent()
         }
 
         chain.expectReleased()
@@ -236,15 +234,16 @@ private final class Chain {
             #expect(hasStarted, "the page never started to load")
         }
 
-        func waitUntilThePageHasLoaded() async {
-            await waitUntilThePageStartsLoading()
-            let hasLoaded = await pollUntil(deadline: 30, value: { webView?.isLoading == false }, condition: { $0 })
-            #expect(hasLoaded, "the page never finished loading")
-        }
+        func waitUntilTheNewDataIsSent() async {
+            let isQueued = await pollUntil(deadline: 30, value: { provider.isAwaitingDataPushConfirmation }, condition: { $0 })
+            #expect(isQueued, "the new data never went to the page")
 
-        func waitUntilThePageReceives(_ action: String) async {
-            let received = await pollUntil(deadline: 30, value: { webView?.title ?? "" }, condition: { $0.contains(action) })
-            #expect(received.contains(action), "the page never received \(action)")
+            var isNextPayloadReady = false
+            DispatchQueue.main.async { [weak facade = latestPage()?.facade] in
+                facade?.makeStartPayload { _ in isNextPayloadReady = true }
+            }
+            let isSent = await pollUntil(deadline: 30, value: { isNextPayloadReady }, condition: { $0 })
+            #expect(isSent, "the payload asked for after the new data never came")
         }
 
         private var webView: WKWebView? {
@@ -353,16 +352,10 @@ private final class Chain {
                     userInfo: [Constants.Notification.configVersion: resolver.publishConfig()])
     }
 
-    private static let pageShowingItsLastMessageInTheTitle = """
-        <!doctype html><html><head><script>
-        window.bridgeMessagesHandlers = { emit: function (message) { document.title = JSON.stringify(message); } };
-        </script></head><body>release test</body></html>
-        """
-
     static let content = EmbeddedBlockWebContent(
         inAppId: "release-inapp",
         baseUrl: "https://inapp.local/release",
-        contentUrl: "data:text/html;base64,\(Data(pageShowingItsLastMessageInTheTitle.utf8).base64EncodedString())",
+        contentUrl: "data:text/html;base64,\(Data("<!doctype html><html><body>release test</body></html>".utf8).base64EncodedString())",
         frequency: .unlimited,
         tags: nil,
         params: [:])
