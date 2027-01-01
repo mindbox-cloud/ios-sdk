@@ -106,14 +106,20 @@ const middleOf = runs => median(runs.map(run => run.seconds));
 
 function findCuts(runs, rule, start = 0) {
   const spread = part => { const middle = middleOf(part); return part.reduce((sum, run) => sum + Math.abs(run.seconds - middle), 0); };
-  const whole = runs.length ? spread(runs) : 0;
-  let best;
-  for (let cut = rule.least; cut <= runs.length - rule.least; cut++) {
-    if (runs[cut].group === runs[cut - 1].group) continue;
-    const before = runs.slice(0, cut), after = runs.slice(cut), left = spread(before) + spread(after), change = Math.abs(middleOf(after) - middleOf(before));
-    if (change >= rule.seconds && change >= rule.share * middleOf(before) && left < whole * (1 - rule.explained) && !(best?.left <= left)) best = { cut, left };
-  }
-  return best ? [...findCuts(runs.slice(0, best.cut), rule, start), start + best.cut, ...findCuts(runs.slice(best.cut), rule, start + best.cut)] : [];
+  const isShift = (before, after) => { const change = Math.abs(middleOf(after) - middleOf(before)); return change >= rule.seconds && change >= rule.share * middleOf(before); };
+  const splitAt = cuts => [0, ...cuts].map((from, index) => runs.slice(from, cuts[index]));
+  const edges = runs.flatMap((run, index) => index >= rule.least && index <= runs.length - rule.least && run.group !== runs[index - 1].group ? [index] : []);
+  const best = ways => {
+    let found, least = runs.length ? spread(runs) * (1 - rule.explained) : 0;
+    for (const cuts of ways) {
+      const parts = splitAt(cuts), left = parts.reduce((sum, part) => sum + spread(part), 0);
+      if (left < least && parts.slice(1).every((part, index) => isShift(parts[index], part))) [found, least] = [cuts, left];
+    }
+    return found;
+  };
+  // After a change that was later taken back the time is the same on both ends, so no single cut explains it.
+  const cuts = best(edges.map(edge => [edge])) || best(edges.flatMap(from => edges.filter(to => to >= from + rule.least).map(to => [from, to])));
+  return cuts ? [0, ...cuts].flatMap((from, index) => [...(index ? [start + from] : []), ...findCuts(runs.slice(from, cuts[index]), rule, start + from)]) : [];
 }
 
 function findShifts(runs, rule) {
