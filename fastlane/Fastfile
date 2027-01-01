@@ -12,10 +12,23 @@ lane :buildLane do
   )
 end
 
+TEST_PLAN = ENV.fetch("TEST_PLAN", "Mindbox")
+TEST_CONFIGURATION = ENV.fetch("TEST_CONFIGURATION", "Debug")
+TEST_IOS = ENV.fetch("TEST_IOS", "")
+
 def unit_test_simulator
-  simulator = FastlaneCore::Simulator.all.find { |device| device.name.start_with?("iPhone") }
-  UI.user_error!("No iPhone simulator is installed") unless simulator
-  simulator.udid
+  simulator = FastlaneCore::Simulator.all.find { |device| device.name.start_with?("iPhone") && device.os_version.start_with?(TEST_IOS) }
+  UI.user_error!("No iPhone simulator with iOS #{TEST_IOS} is installed") unless simulator
+  simulator
+end
+
+def unit_test_destination
+  "platform=iOS Simulator,id=#{unit_test_simulator.udid}"
+end
+
+# Xcode 26 silently leaves ThreadSanitizer out of a build for the generic destination.
+def unit_test_build_destination
+  TEST_PLAN == "ThreadSanitizer" ? unit_test_destination : "generic/platform=iOS Simulator"
 end
 
 SIMULATOR_ARCHIVE = File.expand_path("../simulator.tar.zst", __dir__)
@@ -35,21 +48,24 @@ lane :buildUnitTestsLane do
   scan(
     project: PROJECT,
     scheme: "Mindbox",
-    testplan: "Mindbox",
+    testplan: TEST_PLAN,
+    configuration: TEST_CONFIGURATION,
     clean: true,
     build_for_testing: true,
-    destination: "generic/platform=iOS Simulator",
+    destination: unit_test_build_destination,
     disallow_xcodebuild_settings_lookup: true,
     skip_package_dependencies_resolution: true,
     derived_data_path: "derivedData",
     xcodebuild_formatter: "xcbeautify -q",
-    xcargs: "CI=true ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO"
+    xcargs: "CI=true ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO ENABLE_TESTABILITY=YES"
   )
 end
 
 desc "Boot the simulator for the unit tests"
 lane :bootSimulatorLane do
-  simulator = unit_test_simulator
+  device = unit_test_simulator
+  simulator = device.udid
+  UI.message("Simulator: #{device.name}, iOS #{device.os_version}")
   if is_ci
     unpack_simulator(simulator) if File.exist?(SIMULATOR_ARCHIVE)
     sh("simslim", "on", simulator, "--no-boot")
@@ -59,7 +75,7 @@ end
 
 desc "Pack the booted simulator, so that the next boot is not its first one"
 lane :packSimulatorLane do
-  simulator = unit_test_simulator
+  simulator = unit_test_simulator.udid
   sh("xcrun", "simctl", "shutdown", simulator)
   sh("tar", "--zstd", "-cf", SIMULATOR_ARCHIVE, "-C", simulator_folder(simulator), "data")
 end
@@ -68,9 +84,10 @@ def run_built_unit_tests(**options)
   scan(
     project: PROJECT,
     scheme: "Mindbox",
-    testplan: "Mindbox",
+    testplan: TEST_PLAN,
+    configuration: TEST_CONFIGURATION,
     test_without_building: true,
-    destination: "platform=iOS Simulator,id=#{unit_test_simulator}",
+    destination: unit_test_destination,
     disallow_xcodebuild_settings_lookup: true,
     skip_package_dependencies_resolution: true,
     derived_data_path: "derivedData",
@@ -96,7 +113,7 @@ end
 
 desc "Run the unit tests that are already built"
 lane :runUnitTestsLane do
-  run_built_unit_tests(output_directory: "test_output")
+  run_built_unit_tests(output_directory: "test_output", buildlog_path: "test_output/log")
 end
 
 MOST_TESTS_TO_REPEAT = 20
@@ -123,47 +140,4 @@ lane :unitTestLane do
   buildUnitTestsLane
   bootSimulatorLane
   runUnitTestsLane
-end
-
-# MARK: - Sanitizer lanes (nightly scaffolding — intentionally NOT wired into CI yet)
-# Each runs the full unit-test set under a dedicated sanitizer test plan.
-# They take longer than the plain run, so keep them off the PR/develop pipeline
-# and run on a schedule.
-
-desc "Run tests under ThreadSanitizer (nightly; not wired to CI yet)"
-lane :threadSanitizerLane do
-  scan(
-    project: PROJECT,
-    scheme: "Mindbox",
-    prelaunch_simulator: true,
-    testplan: "ThreadSanitizer",
-    clean: true,
-    output_directory: "test_output_tsan",
-    output_types: "junit",
-    xcodebuild_formatter: "xcbeautify",
-    result_bundle: true,
-    disable_concurrent_testing: true,
-    skip_package_dependencies_resolution: true,
-    test_without_building: false,
-    xcargs: "CI=true -collect-test-diagnostics never"
-  )
-end
-
-desc "Run tests under AddressSanitizer (nightly; not wired to CI yet)"
-lane :addressSanitizerLane do
-  scan(
-    project: PROJECT,
-    scheme: "Mindbox",
-    prelaunch_simulator: true,
-    testplan: "AddressSanitizer",
-    clean: true,
-    output_directory: "test_output_asan",
-    output_types: "junit",
-    xcodebuild_formatter: "xcbeautify",
-    result_bundle: true,
-    disable_concurrent_testing: true,
-    skip_package_dependencies_resolution: true,
-    test_without_building: false,
-    xcargs: "CI=true -collect-test-diagnostics never"
-  )
 end

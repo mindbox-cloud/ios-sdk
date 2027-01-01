@@ -41,6 +41,7 @@ function applyNames(job) {
 }
 
 const workflowOf = key => key.split(' / ')[0];
+const isUpkeep = key => names.upkeep.includes(workflowOf(key)) || names.upkeep.includes(key);
 const nameOf = key => key === names.unitTests ? 'Unit tests' : key.split(' / ').at(-1);
 
 function testCell(name, runs) {

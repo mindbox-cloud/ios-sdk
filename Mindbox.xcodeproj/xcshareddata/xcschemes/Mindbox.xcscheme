@@ -52,6 +52,15 @@
          <TestPlanReference
             reference = "container:TestPlans/AddressSanitizer.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:TestPlans/RuntimeChecks.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:TestPlans/GuardMalloc.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:TestPlans/RegionalFormats.xctestplan">
+         </TestPlanReference>
       </TestPlans>
       <Testables>
          <TestableReference

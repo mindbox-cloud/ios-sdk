@@ -1,0 +1,147 @@
+name: Extended tests
+
+on:
+  schedule:
+    - cron: '17 22 * * *'
+    - cron: '47 22 * * *'
+    - cron: '17 23 * * *'
+    - cron: '47 23 * * *'
+    - cron: '17 0 * * *'
+  pull_request:
+    branches:
+      - master
+      - support/*
+      - mission/*
+    types:
+      - opened
+      - reopened
+      - synchronize
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extended-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  choice:
+    name: Choice of tests
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      checks: ${{ steps.choice.outputs.checks }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Choose the tests to run
+        id: choice
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRON: ${{ github.event.schedule }}
+        run: python3 .github/scripts/choose_extended_tests.py
+
+  tests:
+    name: ${{ matrix.name }}
+    needs: choice
+    if: ${{ needs.choice.outputs.checks != '[]' }}
+    runs-on: ${{ matrix.image || 'macos-26' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.choice.outputs.checks) }}
+    env:
+      TEST_PLAN: ${{ matrix.plan }}
+      TEST_CONFIGURATION: ${{ matrix.configuration || 'Debug' }}
+      TEST_IOS: ${{ matrix.ios }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      - name: Install simslim
+        uses: ./.github/actions/install-simslim
+
+      - name: Read the image version
+        id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Download the saved simulator
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: simulator.tar.zst
+          key: simulator-${{ steps.image.outputs.version }}-${{ hashFiles('.github/actions/install-simslim/action.yml') }}
+
+      - name: Build unit tests
+        run: bundle exec fastlane buildUnitTestsLane
+
+      - name: Boot the simulator
+        run: bundle exec fastlane bootSimulatorLane
+
+      - name: Run unit tests
+        timeout-minutes: 15
+        run: bundle exec fastlane runUnitTestsLane
+
+      - name: Check that the tool was switched on
+        if: ${{ !cancelled() }}
+        run: |
+          case "$TEST_PLAN" in
+            ThreadSanitizer) find derivedData/Build/Products -name 'libclang_rt.tsan_*' | grep . ;;
+            AddressSanitizer) find derivedData/Build/Products -name 'libclang_rt.asan_*' | grep . ;;
+            GuardMalloc) grep -rhm 1 'GuardMalloc\[' test_output/log ;;
+          esac
+
+      - name: Show what the checks found
+        if: ${{ !cancelled() && (endsWith(matrix.plan, 'Sanitizer') || matrix.plan == 'RuntimeChecks') }}
+        run: |
+          found=$(grep -rhE '^(SUMMARY: (Thread|Address|UndefinedBehavior)Sanitizer|Main Thread Checker): ' test_output/log | sort -u | head -10 || true)
+          [ -z "$found" ] && exit 0
+          sed -E 's/^(SUMMARY: )?([A-Za-z ]+): /::error title=\2::/' <<< "$found"
+          exit 1
+
+      - name: Publish the unit test report
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+        if: ${{ !cancelled() }}
+        with:
+          report_paths: test_output/report.junit
+          check_name: ${{ matrix.name }}
+          annotate_only: true
+          check_title_template: '{{TEST_NAME}}'
+          detailed_summary: true
+          failed_summary_logs: true
+          include_passed: false
+          include_time_in_summary: true
+          group_suite: true
+          simplified_summary: true
+          include_empty_in_summary: false
+          verbose_summary: false
+          require_tests: true
+          fail_on_failure: true
+          fail_on_parse_error: true
+
+      - name: Upload the xcresult and the log
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: ${{ matrix.plan }}-${{ matrix.configuration || 'Debug' }}-${{ matrix.ios || 'latest' }}
+          path: |
+            test_output/*.xcresult
+            test_output/log

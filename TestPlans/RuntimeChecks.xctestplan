@@ -1,0 +1,85 @@
+{
+  "configurations" : [
+    {
+      "id" : "929986C0-92D6-451D-BDB6-7C2BE943DBD5",
+      "name" : "Runtime checks",
+      "options" : {
+        "commandLineArgumentEntries" : [
+          {
+            "argument" : "-com.apple.CoreData.ConcurrencyDebug 1"
+          },
+          {
+            "argument" : "-com.apple.CoreData.SQLiteIntegrityCheck 1"
+          }
+        ],
+        "environmentVariableEntries" : [
+          {
+            "key" : "OS_ACTIVITY_MODE",
+            "value" : "disable"
+          },
+          {
+            "key" : "IDEPreferLogStreaming",
+            "value" : "YES"
+          },
+          {
+            "key" : "LIBDISPATCH_COOPERATIVE_POOL_STRICT",
+            "value" : "1"
+          },
+          {
+            "key" : "MTC_CRASH_ON_REPORT",
+            "value" : "1"
+          },
+          {
+            "key" : "SQLITE_ENABLE_FILE_ASSERTIONS",
+            "value" : "1"
+          }
+        ],
+        "mallocGuardEdgesEnabled" : true,
+        "mallocScribbleEnabled" : true,
+        "nsZombieEnabled" : true
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "defaultTestExecutionTimeAllowance" : 60,
+    "environmentVariableEntries" : [
+      {
+        "key" : "OS_ACTIVITY_MODE",
+        "value" : "disable"
+      },
+      {
+        "key" : "IDEPreferLogStreaming",
+        "value" : "YES"
+      }
+    ],
+    "performanceAntipatternCheckerEnabled" : true,
+    "testTimeoutsEnabled" : true,
+    "uiTestingScreenshotsLifetime" : "keepNever"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "313B233825ADEA0F00A1CB72",
+        "name" : "MindboxTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "3333C19F2681D3CF00B60D84",
+        "name" : "MindboxNotificationsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "A17853C429AF7E950072578F",
+        "name" : "MindboxLoggerTests"
+      }
+    }
+  ],
+  "version" : 1
+}

@@ -3,7 +3,16 @@
   "required": ["swiftlint.yml / SwiftLint", "tests.yml / Unit tests", "secrets-check.yml / gitleaks", "release-version-check.yml / Check RC pattern", "release-version-check.yml / Check master version"],
   "delivery": ["publish-from-master-or-support.yml", "publish-manual.yml", "publish-specs.yml", "manual-prepare_release_branch.yml", "distribute-develop-mission.yml", "distribute-release-support-mission.yml", "distribute-manual.yml"],
   "publishing": ["publish-from-master-or-support.yml", "publish-manual.yml", "publish-specs.yml"],
-  "upkeep": ["github-pages.yml", "ci-history.yml", "simulator-cache.yml"],
+  "upkeep": ["github-pages.yml", "ci-history.yml", "simulator-cache.yml", "extended-tests.yml / Choice of tests"],
+  "extended": {
+    "extended-tests.yml / Runtime checks": "Use of freed memory, Core Data and UIKit off their threads, blocked Swift tasks",
+    "extended-tests.yml / Guard Malloc": "Reads and writes past the end of allocated memory, in system code too",
+    "extended-tests.yml / Regional formats": "Dates and numbers that depend on the region of the phone",
+    "extended-tests.yml / ThreadSanitizer": "Data races",
+    "extended-tests.yml / AddressSanitizer": "Reads and writes outside of allocated memory",
+    "extended-tests.yml / Release configuration": "What breaks only in the optimized build, the one clients get",
+    "extended-tests.yml / iOS 18": "What breaks only on an older iOS"
+  },
   "renamed": {
     "workflows": {
       "gitleaks-secrets-validate.yml": "secrets-check.yml",

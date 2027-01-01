@@ -59,6 +59,8 @@
 <div class="legend"><span><i style="background:var(--gray)"></i>Until a machine is free</span><span><i style="background:var(--blue)"></i>The last check</span></div>
 <h3 id="push-title"></h3><p class="small" id="push-note"></p><div id="push"></div></div></div>
 <div class="card" id="check-card"><h2>Checks</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is one run, the newest on the right: the taller, the longer it took, red if it failed. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="check-list"></div></div>
+<div class="card" id="extended-card"><h2>Extended tests</h2><p>The same unit tests under other conditions: every night on develop and in every release pull request. Each square is one night, the newest on the right. Nothing runs on a night when develop did not change. The period and the branches chosen above do not change this card.</p><div class="scroll" id="extended-list"></div>
+<div class="legend"><span><i style="background:var(--blue)"></i>Passed</span><span><i style="background:var(--bad)"></i>Failed</span><span><i style="background:var(--grid)"></i>Did not run</span></div></div>
 <div class="card" id="upkeep-card"><h2>Behind the scenes</h2><p>Jobs that publish this site, collect its data and keep the saved simulator. No pull request waits for them.</p><div class="scroll" id="upkeep-list"></div></div>
 <div class="card"><h2>Latest failures</h2><div class="scroll" id="check-failures"></div></div>
 </section>
@@ -81,10 +83,11 @@ const COVERAGE = '../coverage/';
 const COMPARED_RUNS = 20;
 const ENOUGH_RUNS = 10;
 const SHOWN_RUNS = 30;
+const SHOWN_NIGHTS = 30;
 const LONG_RUN = 15 * 60;
 const SHOWN_MONTHS = 24;
 const TABS = [
-  ['checks', 'Pull request checks', 'How long a pull request waits for CI and which job holds it.'],
+  ['checks', 'Pull request checks', 'How long a pull request waits for CI, which job holds it, and the tests that run at night.'],
   ['tests', 'Test runs', 'The Unit tests job: how long a run takes, what moved the time and why runs fail.'],
   ['suite', 'Test suite', 'The tests themselves: flaky, failing and slow ones, and the move to Swift Testing.'],
   ['delivery', 'Delivery', 'How a version gets from a merged release to clients, and the PushOk builds.'],
@@ -103,7 +106,8 @@ const SHOWN_PUSHES = 120;
 const SHOWN_RELEASES = 20;
 const SHOWN_FAILURES = 15;
 const ALL_TIME = '?period=all';
-const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
+const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image', simulator: '' };
+const toolText = ([tool, version]) => `${TOOLS[tool]} ${version}`.trim();
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: DEFAULT_PERIOD, where: 'all' });
@@ -141,7 +145,7 @@ function describe(job) {
     state: passed(job) ? null : 'bad',
     note: `${moment(job.started)}, ${job.pr ? `#${job.pr} ` : ''}${job.title}${job.failed_step ? `. Failed step: ${job.failed_step}` : ''}`,
     rows,
-    foot: job.restored ? 'Restored later from other records, may include the wait for a machine' : job.versions && Object.entries(job.versions).map(([key, version]) => `${TOOLS[key]} ${version}`).join(', '),
+    foot: job.restored ? 'Restored later from other records, may include the wait for a machine' : job.versions && Object.entries(job.versions).map(toolText).join(', '),
   };
 }
 
@@ -178,7 +182,7 @@ function toolChanges(runs) {
       if (!seen[tool]) seen[tool] = new Set([version]);
       else if (!seen[tool].has(version)) {
         seen[tool].add(version);
-        changes.push({ at: time(job.started), text: `${TOOLS[tool]} ${version}` });
+        changes.push({ at: time(job.started), text: toolText([tool, version]) });
       }
     }
   }
@@ -486,7 +490,8 @@ function drawMonths() {
 function drawJob(key, jobs, jobsBefore) {
   const runs = jobs.filter(job => job.key === key), isUnitTests = key === names.unitTests;
   $('job-title').textContent = nameOf(key);
-  $('job-workflow').textContent = workflowOf(key);
+  const { simulator, xcode } = runs.findLast(job => job.versions)?.versions || {};
+  $('job-workflow').textContent = [workflowOf(key), simulator && `last run on ${simulator}`, xcode && toolText(['xcode', xcode])].filter(Boolean).join(', ');
   $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark new versions of tools and lasting changes of the time.' : ''}${runs.some(job => job.restored) ? ' Some runs were restored later from other records: a hollow dot is one that passed.' : ''}${matchMedia('(pointer: fine)').matches ? ' Drag across the chart to zoom in.' : ''}`;
   drawTiles($('tiles'), jobTiles(runs, jobsBefore.filter(job => job.key === key), isUnitTests));
   const shifts = timeShifts(key);
@@ -524,6 +529,28 @@ function drawJobList(id, jobs, period = '') {
       failed || '', runLink(runs.at(-1))];
   }), { targets: entries.map(([key]) => address(key)), sort: [3, true] });
   return entries.length;
+}
+
+const moscowDay = value => Math.floor((time(value) + MOSCOW) / DAY);
+
+function drawNights(cell, runs, last) {
+  const size = 12, chart = add(cell, 'svg', { style: `display:block;margin-top:5px;min-width:${SHOWN_NIGHTS * size}px`, viewBox: `0 0 ${SHOWN_NIGHTS * size} ${size}`, role: 'img', 'aria-label': `The last ${SHOWN_NIGHTS} nights` });
+  for (let index = 0; index < SHOWN_NIGHTS; index++) {
+    const job = runs.findLast(job => moscowDay(job.started) === last - SHOWN_NIGHTS + 1 + index), group = add(chart, 'g');
+    add(group, 'rect', { x: index * size, width: size - 2, height: size - 2, y: 1, rx: 2, fill: `var(${!job ? '--grid' : passed(job) ? '--blue' : '--bad'})` });
+    if (job) interactive(group, describe(job), jobLink(job));
+  }
+}
+
+function drawExtended() {
+  const keys = Object.keys(names.extended).filter(key => history.some(job => job.key === key)), last = moscowDay(history.at(-1).started);
+  $('extended-card').hidden = !keys.length;
+  table('extended-list', ['Tests', 'What they find', `Last ${SHOWN_NIGHTS} nights`, '#Median', '#Failed', 'Last release'], keys.map(key => {
+    const runs = history.filter(job => job.key === key && job.result !== 'cancelled'), nights = runs.filter(job => job.event === 'schedule'), release = runs.findLast(job => /^release\//.test(job.branch));
+    return [link(`${ALL_TIME}#jobs/${encodeURIComponent(key)}`, nameOf(key)), names.extended[key], { draw: cell => drawNights(cell, nights, last) },
+      duration(median(runs.filter(passed).map(job => job.seconds))), nights.filter(job => !passed(job)).length || '',
+      release ? link(jobLink(release), `${release.branch.slice(8)} ${passed(release) ? 'passed' : 'failed'}`) : '–'];
+  }));
 }
 
 function drawFailures(id, jobs, period = '') {
@@ -663,10 +690,11 @@ function drawPublishings() {
 }
 
 function drawChecks(jobs, before) {
-  const isUpkeep = job => names.upkeep.includes(workflowOf(job.key)), checks = jobs.filter(job => !isDelivery(job.key));
+  const checks = jobs.filter(job => !isDelivery(job.key));
   drawWaiting(jobs, before);
-  $('check-card').hidden = !drawJobList('check-list', checks.filter(job => !isUpkeep(job)));
-  $('upkeep-card').hidden = !drawJobList('upkeep-list', checks.filter(isUpkeep));
+  $('check-card').hidden = !drawJobList('check-list', checks.filter(job => !isUpkeep(job.key) && !names.extended[job.key]));
+  drawExtended();
+  $('upkeep-card').hidden = !drawJobList('upkeep-list', checks.filter(job => isUpkeep(job.key)));
   drawFailures('check-failures', checks);
 }
 
