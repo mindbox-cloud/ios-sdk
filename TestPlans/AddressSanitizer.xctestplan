@@ -46,6 +46,14 @@
       }
     },
     {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "1EAF58DE7CAAD7A82A0F8D6E",
+        "name" : "MindboxNotificationsIntegrationTests"
+      }
+    },
+    {
       "target" : {
         "containerPath" : "container:Mindbox.xcodeproj",
         "identifier" : "3333C19F2681D3CF00B60D84",

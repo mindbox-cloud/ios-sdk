@@ -60,6 +60,7 @@
 		3328FE4426303F30000A30D0 /* TimeInterval+TimeSpan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3328FE4326303F30000A30D0 /* TimeInterval+TimeSpan.swift */; };
 		3333C1A12681D3CF00B60D84 /* MindboxNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3333C1982681D3CF00B60D84 /* MindboxNotifications.framework */; };
 		7001C72706A0BF3A4D5D4AD5 /* Mindbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 313B233025ADEA0F00A1CB72 /* Mindbox.framework */; };
+		AE782018714C854364EB0C5A /* MindboxNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3333C1982681D3CF00B60D84 /* MindboxNotifications.framework */; };
 		3333C1A82681D3CF00B60D84 /* MindboxNotifications.h in Headers */ = {isa = PBXBuildFile; fileRef = 3333C19A2681D3CF00B60D84 /* MindboxNotifications.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		3333C1AF2681D3DB00B60D84 /* MindboxNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337EDF332636DA3F0089559F /* MindboxNotificationService.swift */; };
 		3333C1B22681D42000B60D84 /* Payload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3333C1B12681D42000B60D84 /* Payload.swift */; };
@@ -806,6 +807,13 @@
 			remoteGlobalIDString = 313B232F25ADEA0F00A1CB72;
 			remoteInfo = Mindbox;
 		};
+		DF368B50D93D66116A0EF4B4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 313B232725ADEA0F00A1CB72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3333C1972681D3CF00B60D84;
+			remoteInfo = MindboxNotifications;
+		};
 		A170EDDE29B0883800CE547F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 313B232725ADEA0F00A1CB72 /* Project object */;
@@ -882,6 +890,7 @@
 		3333C19B2681D3CF00B60D84 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		3333C1A02681D3CF00B60D84 /* MindboxNotificationsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MindboxNotificationsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E78D18E03B9A48DCA32366A2 /* MindboxIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MindboxIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		63BAEF5B4FF9030481A4B3CA /* MindboxNotificationsIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MindboxNotificationsIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3333C1B12681D42000B60D84 /* Payload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Payload.swift; sourceTree = "<group>"; };
 		3333C1B32681D43C00B60D84 /* ImageFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageFormat.swift; sourceTree = "<group>"; };
 		3333C1DD2681E9F300B60D84 /* URLRequestBuilder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = URLRequestBuilder.swift; sourceTree = "<group>"; };
@@ -1605,6 +1614,7 @@
 		471D4C2D2FEECF8800856EA5 /* MindboxNotificationsTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MindboxNotificationsTests; sourceTree = "<group>"; };
 		C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = IntegrationTestsSetup; sourceTree = "<group>"; };
 		A43E54CADEF9BB5C375AE52A /* MindboxIntegrationTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MindboxIntegrationTests; sourceTree = "<group>"; };
+		397DABB4F4D45BC68666F874 /* MindboxNotificationsIntegrationTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MindboxNotificationsIntegrationTests; sourceTree = "<group>"; };
 		471D4C3B2FEED16200856EA5 /* TestPlans */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = TestPlans; sourceTree = "<group>"; };
 		57A1B3230000000000000203 /* EmbeddedBlocks */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = EmbeddedBlocks; sourceTree = "<group>"; };
 		57A1B3230000000000000300 /* EmbeddedBlocks */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = EmbeddedBlocks; sourceTree = "<group>"; };
@@ -1656,6 +1666,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				7001C72706A0BF3A4D5D4AD5 /* Mindbox.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D390CDE013E833D0CB40C6E4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE782018714C854364EB0C5A /* MindboxNotifications.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1732,6 +1750,7 @@
 				471D4C2D2FEECF8800856EA5 /* MindboxNotificationsTests */,
 				C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */,
 				A43E54CADEF9BB5C375AE52A /* MindboxIntegrationTests */,
+				397DABB4F4D45BC68666F874 /* MindboxNotificationsIntegrationTests */,
 				9BC24E6C28F694CA00C2619C /* SDKVersionProvider */,
 				57A1B3A10000000000000001 /* MindboxShared */,
 				A17853BF29AF7E940072578F /* MindboxLogger */,
@@ -1750,6 +1769,7 @@
 				3333C1982681D3CF00B60D84 /* MindboxNotifications.framework */,
 				3333C1A02681D3CF00B60D84 /* MindboxNotificationsTests.xctest */,
 				E78D18E03B9A48DCA32366A2 /* MindboxIntegrationTests.xctest */,
+				63BAEF5B4FF9030481A4B3CA /* MindboxNotificationsIntegrationTests.xctest */,
 				A17853BE29AF7E940072578F /* MindboxLogger.framework */,
 				A17853C529AF7E950072578F /* MindboxLoggerTests.xctest */,
 			);
@@ -4238,6 +4258,28 @@
 			productReference = E78D18E03B9A48DCA32366A2 /* MindboxIntegrationTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		1EAF58DE7CAAD7A82A0F8D6E /* MindboxNotificationsIntegrationTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 55A1629F6CD807DE8F20ADF1 /* Build configuration list for PBXNativeTarget "MindboxNotificationsIntegrationTests" */;
+			buildPhases = (
+				1E684056DC475D02DFCD974D /* Sources */,
+				D390CDE013E833D0CB40C6E4 /* Frameworks */,
+				C986C2532FC750DD98BFDD27 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D4F7FD3E396164CA6E75E46D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */,
+				397DABB4F4D45BC68666F874 /* MindboxNotificationsIntegrationTests */,
+			);
+			name = MindboxNotificationsIntegrationTests;
+			productName = MindboxNotificationsIntegrationTests;
+			productReference = 63BAEF5B4FF9030481A4B3CA /* MindboxNotificationsIntegrationTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		A17853BD29AF7E940072578F /* MindboxLogger */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A17853D129AF7E950072578F /* Build configuration list for PBXNativeTarget "MindboxLogger" */;
@@ -4304,6 +4346,9 @@
 					BC144096CA76F54499FBF1BA = {
 						CreatedOnToolsVersion = 27.0;
 					};
+					1EAF58DE7CAAD7A82A0F8D6E = {
+						CreatedOnToolsVersion = 27.0;
+					};
 					A17853BD29AF7E940072578F = {
 						CreatedOnToolsVersion = 14.1;
 					};
@@ -4330,6 +4375,7 @@
 				3333C1972681D3CF00B60D84 /* MindboxNotifications */,
 				3333C19F2681D3CF00B60D84 /* MindboxNotificationsTests */,
 				BC144096CA76F54499FBF1BA /* MindboxIntegrationTests */,
+				1EAF58DE7CAAD7A82A0F8D6E /* MindboxNotificationsIntegrationTests */,
 				A17853BD29AF7E940072578F /* MindboxLogger */,
 				A17853C429AF7E950072578F /* MindboxLoggerTests */,
 			);
@@ -4536,6 +4582,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		37D9FABC175F6D4C4BDE0E7D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C986C2532FC750DD98BFDD27 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -5204,6 +5257,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1E684056DC475D02DFCD974D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A17853BA29AF7E940072578F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -5263,6 +5323,11 @@
 			isa = PBXTargetDependency;
 			target = 313B232F25ADEA0F00A1CB72 /* Mindbox */;
 			targetProxy = 3418A92990DF7563A962FD48 /* PBXContainerItemProxy */;
+		};
+		D4F7FD3E396164CA6E75E46D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3333C1972681D3CF00B60D84 /* MindboxNotifications */;
+			targetProxy = DF368B50D93D66116A0EF4B4 /* PBXContainerItemProxy */;
 		};
 		A170EDDF29B0883800CE547F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -5618,6 +5683,26 @@
 			};
 			name = Debug;
 		};
+		F468365931BAA57BBB568551 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 11.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cloud.MindboxNotificationsIntegrationTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		3333C1AC2681D3CF00B60D84 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -5652,6 +5737,26 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = cloud.MindboxIntegrationTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		0EC57DE33338E5B9F819DF51 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 11.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cloud.MindboxNotificationsIntegrationTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -5819,6 +5924,15 @@
 			buildConfigurations = (
 				7C44C61A6190182E6850A8AC /* Debug */,
 				25FABDEBFAF58CC520B2B825 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		55A1629F6CD807DE8F20ADF1 /* Build configuration list for PBXNativeTarget "MindboxNotificationsIntegrationTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F468365931BAA57BBB568551 /* Debug */,
+				0EC57DE33338E5B9F819DF51 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -12,6 +12,7 @@ on:
       - MindboxTests/**
       - IntegrationTestsSetup/**
       - MindboxIntegrationTests/**
+      - MindboxNotificationsIntegrationTests/**
       - MindboxLoggerTests/**
       - MindboxNotificationsTests/**
       - TestPlans/**
