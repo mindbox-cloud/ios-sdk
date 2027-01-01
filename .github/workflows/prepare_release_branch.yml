@@ -1,4 +1,4 @@
-name: Prepare release branch
+name: Release branch
 
 on:
   push:
@@ -12,12 +12,12 @@ permissions:
 jobs:
   extract_version:
     if: github.event.created
-    name: Extract Version
+    name: Version
     runs-on: macos-26
     outputs:
       version: ${{ steps.extract.outputs.version }}
     steps:
-      - name: Extract version from branch name
+      - name: Get the version from the branch name
         id: extract
         env:
           REF_NAME: ${{ github.ref_name }}
@@ -30,7 +30,7 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           
   bump_version:
-    name: Bump Version
+    name: Version bump
     runs-on: macos-26
     needs: extract_version
     permissions:
@@ -38,15 +38,15 @@ jobs:
     outputs:
       version2: ${{ steps.bump.outputs.version2 }}
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       
-      - name: Bump version
+      - name: Bump the version
         env:
           VERSION: ${{ needs.extract_version.outputs.version }}
         run: ./.github/git-release-branch-create.sh "$VERSION"
 
-      - name: Output version
+      - name: Pass the version on
         id: bump
         env:
           VERSION: ${{ needs.extract_version.outputs.version }}
@@ -54,19 +54,19 @@ jobs:
           echo "version2=$VERSION" >> "$GITHUB_OUTPUT"
           
   check_sdk_version:
-    name: Check SDK Version
+    name: SDK version check
     runs-on: macos-26
     needs: bump_version
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Pull latest changes
+      - name: Pull the latest changes
         run: git pull
 
-      - name: Check if sdkVersion matches VERSION
+      - name: Compare the SDK version with the branch
         env:
           VERSION2: ${{ needs.bump_version.outputs.version2 }}
         run: |
@@ -78,14 +78,14 @@ jobs:
         shell: bash
 
   create_pull_request:
-    name: Create Pull Request
+    name: Pull request
     runs-on: ubuntu-latest
     needs: check_sdk_version
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     
-      - name: Create App token
+      - name: Create the app token
         id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
@@ -94,7 +94,7 @@ jobs:
           permission-contents: read
           permission-pull-requests: write
 
-      - name: Create Pull Request
+      - name: Create the pull request
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REF_NAME: ${{ github.ref_name }}

@@ -1,11 +1,43 @@
 {
-  "unitTests": "linter_and_unit_tests.yml / build",
+  "unitTests": "tests.yml / Unit tests",
   "renamed": {
-    "workflows": {},
+    "workflows": {
+      "gitleaks-secrets-validate.yml": "secrets-check.yml",
+      "site.yml": "github-pages.yml"
+    },
     "jobs": {
-      "linter_and_unit_tests.yml / api-reference-version": "site.yml / Decide what to publish",
-      "linter_and_unit_tests.yml / api-reference": "site.yml / Build the API reference",
-      "linter_and_unit_tests.yml / pages": "site.yml / Publish the site"
+      "linter_and_unit_tests.yml / build": "tests.yml / Unit tests",
+      "linter_and_unit_tests.yml / SPM build": "tests.yml / SPM build",
+      "linter_and_unit_tests.yml / SwiftLint": "swiftlint.yml / SwiftLint",
+      "linter_and_unit_tests.yml / api-reference-version": "github-pages.yml / Changes",
+      "linter_and_unit_tests.yml / api-reference": "github-pages.yml / API reference",
+      "linter_and_unit_tests.yml / pages": "github-pages.yml / Deployment",
+      "github-pages.yml / Decide what to publish": "github-pages.yml / Changes",
+      "github-pages.yml / Build the API reference": "github-pages.yml / API reference",
+      "github-pages.yml / Open the pages in a browser": "github-pages.yml / Smoke test",
+      "github-pages.yml / Publish the site": "github-pages.yml / Deployment",
+      "ci-history.yml / Collect CI history": "ci-history.yml / CI history",
+      "distribute-develop-mission.yml / call-reusable / distribution": "distribute-develop-mission.yml / PushOk / GitLab trigger",
+      "distribute-release-support-mission.yml / call-reusable / distribution": "distribute-release-support-mission.yml / PushOk / GitLab trigger",
+      "distribute-manual.yml / call-reusable / distribution": "distribute-manual.yml / PushOk / GitLab trigger",
+      "manual-prepare_release_branch.yml / Validate release_version format": "manual-prepare_release_branch.yml / Version format",
+      "manual-prepare_release_branch.yml / Validate branch names": "manual-prepare_release_branch.yml / Branch names",
+      "manual-prepare_release_branch.yml / Create release branch & bump version": "manual-prepare_release_branch.yml / Branch and version bump",
+      "manual-prepare_release_branch.yml / Check SDK Version": "manual-prepare_release_branch.yml / SDK version check",
+      "manual-prepare_release_branch.yml / Create Pull Request": "manual-prepare_release_branch.yml / Pull request",
+      "prepare_release_branch.yml / Extract Version": "prepare_release_branch.yml / Version",
+      "prepare_release_branch.yml / Bump Version": "prepare_release_branch.yml / Version bump",
+      "prepare_release_branch.yml / Check SDK Version": "prepare_release_branch.yml / SDK version check",
+      "prepare_release_branch.yml / Create Pull Request": "prepare_release_branch.yml / Pull request",
+      "publish-from-master-or-support.yml / call-reusable / set-tag": "publish-from-master-or-support.yml / Release / Tag",
+      "publish-from-master-or-support.yml / call-reusable / publish-specs-repo / publish": "publish-from-master-or-support.yml / Release / Spec repo / Podspecs",
+      "publish-from-master-or-support.yml / call-reusable / release-github": "publish-from-master-or-support.yml / Release / GitHub release",
+      "publish-from-master-or-support.yml / call-reusable / merge": "publish-from-master-or-support.yml / Release / Merge into develop",
+      "publish-manual.yml / call-publish-reusable / set-tag": "publish-manual.yml / Release / Tag",
+      "publish-manual.yml / call-publish-reusable / publish-specs-repo / publish": "publish-manual.yml / Release / Spec repo / Podspecs",
+      "publish-manual.yml / call-publish-reusable / release-github": "publish-manual.yml / Release / GitHub release",
+      "publish-manual.yml / Check RC pattern for publish": "publish-manual.yml / RC pattern",
+      "publish-specs.yml / publish": "publish-specs.yml / Podspecs"
     },
     "steps": {
       "Look up the built API reference": "Look for the built API reference",
@@ -14,7 +46,24 @@
       "Restore API reference": "Take the API reference from the cache",
       "Assemble site": "Assemble the site",
       "Run actions/upload-pages-artifact": "Upload the site",
-      "Collect the coverage of releases": "Collect the coverage"
+      "Collect the coverage of releases": "Collect the coverage",
+      "Checkout code": "Check out the code",
+      "Checkout repository": "Check out the code",
+      "Run actions/checkout": "Check out the code",
+      "Checkout code with all branches and tags": "Check out the code with all branches and tags",
+      "Run maxim-lobanov/setup-xcode": "Select Xcode",
+      "Run ruby/setup-ruby": "Set up Ruby",
+      "Run swiftlint --config .swiftlint.yml --reporter github-actions-logging --strict": "Run SwiftLint",
+      "Publish unit-test summary": "Publish the unit test report",
+      "Upload xcresult bundle": "Upload the xcresult",
+      "Link xcresult in summary": "Link the xcresult in the summary",
+      "Export coverage": "Export the coverage",
+      "Upload coverage": "Upload the coverage",
+      "Add new CI jobs": "Collect new CI jobs",
+      "Get last 3 commit messages": "Get the last 3 commit messages",
+      "Get Mindbox SDK Version": "Get the SDK version",
+      "Debug payload that will be sent to GitLab": "Print the payload for GitLab",
+      "Trigger build workflow in ios-app repo (override strict; else same->develop)": "Trigger the PushOk build in GitLab"
     }
   }
 }

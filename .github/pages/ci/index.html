@@ -485,7 +485,7 @@ function drawFilters() {
 function draw() {
   const [tab, ...rest] = location.hash.slice(1).split('/'), selected = decodeURIComponent(rest.join('/'));
   const current = TABS.some(([id]) => id === tab) ? tab : 'tests';
-  const renamed = names.renamed.jobs[selected] ?? selected;
+  const [workflow, ...job] = selected.split(' / '), renamed = currentKey(workflow, job.join(' / '));
   const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
   const section = current === 'health' || (current === 'jobs' && !key) ? current : 'job';
   $('tabs').replaceChildren();

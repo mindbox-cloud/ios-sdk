@@ -20,12 +20,16 @@ const runLink = job => link(jobLink(job), day(job.started), time(job.started));
 
 const passedOnRetry = job => history.some(other => other.run === job.run && other.key === job.key && other.attempt > job.attempt && passed(other));
 
+function currentKey(workflow, name) {
+  const { workflows, jobs } = names.renamed, key = `${workflows[workflow] || workflow} / ${name}`;
+  return jobs[key] || key;
+}
+
 function applyNames(job) {
-  const { workflows, jobs, steps } = names.renamed;
-  const key = `${workflows[job.workflow] || job.workflow} / ${job.name}`;
-  job.key = jobs[key] || key;
+  const { steps } = names.renamed;
+  job.key = currentKey(job.workflow, job.name);
   job.steps = (job.steps || []).map(([name, seconds]) => {
-    const plain = name.replace(/@[0-9a-f]{40}$/, ''), current = steps[plain] || plain;
+    const [, post, plain] = name.match(/^(Post )?(.*?)(?:@[0-9a-f]{40})?$/), current = `${post || ''}${steps[plain] || plain}`;
     return [name === job.whole_step ? `${current}, with the build` : current, seconds];
   });
 }

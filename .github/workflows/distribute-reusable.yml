@@ -1,4 +1,4 @@
-name: Distribute PushOk - Reusable
+name: PushOk build (reusable)
 
 on:
   workflow_call:
@@ -21,15 +21,16 @@ permissions:
 
 jobs:
   distribution:
+    name: GitLab trigger
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.branch }}
           fetch-depth: 3
 
-      - name: Get last 3 commit messages
+      - name: Get the last 3 commit messages
         shell: bash
         run: |
           set -euo pipefail
@@ -41,14 +42,14 @@ jobs:
             echo "$delim"
           } >> "$GITHUB_ENV"
 
-      - name: Get Mindbox SDK Version
+      - name: Get the SDK version
         shell: bash
         run: |
           set -euo pipefail
           sdkVersion="$(grep 'static let sdkVersion' SDKVersionProvider/SDKVersionProvider.swift | awk -F '"' '{print $2}')"
           echo "sdkVersion=$sdkVersion" >> "$GITHUB_ENV"
 
-      - name: Debug payload that will be sent to GitLab
+      - name: Print the payload for GitLab
         shell: bash
         env:
           SOURCE_BRANCH: ${{ inputs.branch }}
@@ -74,7 +75,7 @@ jobs:
           printf '%q\n' "${INPUT_COMMITS:-}"
           echo "--------------------------------------------------"
 
-      - name: Trigger build workflow in ios-app repo (override strict; else same->develop)
+      - name: Trigger the PushOk build in GitLab
         shell: bash
         env:
           GITLAB_HOST: ${{ secrets.GITLAB_HOST }}

@@ -1,4 +1,4 @@
-name: SDK publish RC manual
+name: SDK release (RC, manual)
 
 on:
   workflow_dispatch:
@@ -8,19 +8,20 @@ permissions:
 
 jobs:
   check-branch:
-    name: Check RC pattern for publish
+    name: RC pattern
     runs-on: ubuntu-latest
     steps:
-      - name: Check if branch matches pattern
+      - name: Check that the branch is an RC
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if ! echo "$REF_NAME" | grep -q "release/.*-rc"; then
+          if [[ ! "$REF_NAME" =~ release/.*-rc ]]; then
             echo "Branch name must match pattern 'release/*-rc' (e.g. release/2.13.2-rc)"
             exit 1
           fi
            
   call-publish-reusable:
+    name: Release
     needs: check-branch
     permissions:
       contents: write
