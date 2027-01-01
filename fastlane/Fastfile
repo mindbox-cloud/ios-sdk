@@ -42,8 +42,7 @@ lane :bootSimulatorLane do
   sh("xcrun", "simctl", "bootstatus", simulator, "-b")
 end
 
-desc "Run the unit tests that are already built"
-lane :runUnitTestsLane do
+def run_built_unit_tests(**options)
   scan(
     project: PROJECT,
     scheme: "Mindbox",
@@ -53,13 +52,45 @@ lane :runUnitTestsLane do
     disallow_xcodebuild_settings_lookup: true,
     skip_package_dependencies_resolution: true,
     derived_data_path: "derivedData",
-    output_directory: "test_output",
     output_types: "junit",
     xcodebuild_formatter: "xcbeautify",
     result_bundle: true,
     disable_concurrent_testing: true,
-    xcargs: "CI=true -collect-test-diagnostics never"
+    xcargs: "CI=true -collect-test-diagnostics never",
+    **options
   )
+end
+
+def test_results(folder)
+  JSON.parse(sh("xcrun", "xcresulttool", "get", "test-results", "summary", "--path", "../#{folder}/Mindbox.xcresult", log: false))
+end
+
+# When the test process crashes, Xcode blames the tests that were running, not the one that crashed it.
+def failed_tests(results)
+  results["testFailures"].reject { |failure| failure["failureText"].start_with?("Crash:") }
+    .map { |failure| "#{failure["targetName"]}/#{failure["testIdentifierString"]}" }.uniq
+end
+
+desc "Run the unit tests that are already built"
+lane :runUnitTestsLane do
+  run_built_unit_tests(output_directory: "test_output")
+end
+
+MOST_TESTS_TO_REPEAT = 20
+
+desc "Run the failed unit tests once more to tell a flaky test from a broken one"
+lane :repeatFailedTestsLane do
+  failed = failed_tests(test_results("test_output"))
+  next UI.important("Nothing to repeat: #{failed.count} tests failed on their own") unless failed.count.between?(1, MOST_TESTS_TO_REPEAT)
+
+  run_built_unit_tests(output_directory: "repeat_output", only_testing: failed, fail_build: false)
+  results = test_results("repeat_output")
+  next UI.important("Not every test was repeated") unless results["totalTestCount"] == failed.count
+
+  failed_again = failed_tests(results)
+  failed.each do |test|
+    UI.message("#{failed_again.include?(test) ? "Failed" : "Passed"} when repeated: #{test}")
+  end
 end
 
 desc "Build and run the unit tests"

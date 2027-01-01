@@ -28,6 +28,7 @@ NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
 FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
 RELEASE_INPUT = re.compile(r"^\s*(?:RELEASE_VERSION|ref): (\d+\.\d+\.\d+(?:-rc)?)$")
 RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml")
+FIXES_FLAKY = re.compile(r"^[\s*-]*Fixes flaky:(.+)$", re.IGNORECASE | re.MULTILINE)
 STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
 
 VERSIONS = {
@@ -116,6 +117,17 @@ def failed_tests(lines):
     return []
 
 
+def passed_when_repeated(lines):
+    return [f"{match[1]} {match[2]}" for _, text in lines
+            if (match := re.search(r"Passed when repeated: \S+/(\w+)/(\w+\(.*\))$", text))]
+
+
+def flaky_fixes(pulls):
+    return [{"pr": pull["number"], "title": pull["title"], "merged": pull["merged_at"], "tests": re.findall(r"\b[A-Z]\w+(?:\.\w+)?", line)}
+            for pull in sorted(pulls, key=lambda pull: pull["merged_at"] or "") if pull["merged_at"]
+            for line in FIXES_FLAKY.findall(pull["body"] or "")]
+
+
 def annotations(job_id):
     found = json.loads(api(f"check-runs/{job_id}/annotations?per_page=100") or "[]")
     return [": ".join(filter(None, (note["title"], note["message"]))) for note in found if note["annotation_level"] != "notice"]
@@ -164,6 +176,17 @@ def matching_lines(pattern, commit, folders):
     return sum(int(line.rsplit(":", 1)[1]) for line in found.splitlines())
 
 
+def current_branches(pulls):
+    opened = {pull["head"]["ref"] for pull in pulls if pull["state"] == "open"}
+    branches = git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin").stdout.split()
+    return [f"origin/{branch}" for branch in branches if branch == "develop" or branch.startswith("mission/") or branch in opened]
+
+
+def is_gone(test, branches):
+    words = re.findall(r"\w+", test.split("(")[0])
+    return git("grep", "-qwF", "--all-match", *[part for word in words for part in ("-e", word)], *branches, "--", *TEST_SOURCES).returncode == 1
+
+
 def test_places(commit, tests):
     places = {}
     for test in tests:
@@ -201,6 +224,7 @@ def unit_test_details(run, job, steps, lines):
         "size": size,
         "slow": slow,
         "failed_tests": failed,
+        "passed_when_repeated": passed_when_repeated(lines),
         "places": test_places(run["head_sha"], [name for name, _ in slow] + failed) if size else None,
     }
 
@@ -225,6 +249,7 @@ def record(run, job, pull=None):
         "branch": run["head_branch"],
         "sha": run["head_sha"][:12],
         "pr": pull["number"] if pull else None,
+        "base": pull["base"]["ref"] if pull and run["event"] == "pull_request" else None,
         "title": pull["title"] if pull else run["display_title"],
         "result": "timed_out" if stopped else job["conclusion"],
         "started": job["started_at"],
@@ -277,9 +302,17 @@ def main(path, since):
         del job["slow"]
         if not job.get("failed_tests"):
             job.pop("places", None)
+    bases = {pull["number"]: pull["base"]["ref"] for pull in pulls}
+    for job in history:
+        if job["event"] == "pull_request" and "base" not in job and job.get("pr") in bases:
+            job["base"] = bases[job["pr"]]
+    fixes = flaky_fixes(pulls)
+    tests = {test for job in history for test in job.get("failed_tests", [])} | {test for fix in fixes for test in fix["tests"]}
+    branches = current_branches(pulls)
+    flaky = json.dumps({"flakyFixes": fixes, "goneTests": sorted(test for test in tests if is_gone(test, branches))}, ensure_ascii=False, separators=(",", ":"))
     updated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     jobs = ",\n".join(json.dumps(job, ensure_ascii=False, separators=(",", ":")) for job in history)
-    Path(path).write_text(f'{{"updated":"{updated}","jobs":[\n{jobs}\n]}}\n')
+    Path(path).write_text(f'{{"updated":"{updated}",{flaky[1:-1]},"jobs":[\n{jobs}\n]}}\n')
     print(f"{len(added)} new jobs, {len(history)} in total")
 
 

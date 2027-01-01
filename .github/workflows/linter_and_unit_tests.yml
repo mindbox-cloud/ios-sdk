@@ -67,6 +67,7 @@ jobs:
     - name: Boot the simulator
       run: bundle exec fastlane bootSimulatorLane
     - name: Run unit tests
+      id: unit-tests
       run: bundle exec fastlane runUnitTestsLane
 
     - name: Publish unit-test summary
@@ -132,6 +133,11 @@ jobs:
         python3 .github/scripts/changed_lines_coverage.py test_output/Mindbox.xcresult "$BASE_COMMIT" > "$RUNNER_TEMP/coverage.md"
         cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
         .github/scripts/publish_pr_artifact.sh changed-lines-coverage "$RUNNER_TEMP/coverage.md"
+
+    - name: Repeat the failed tests to find flaky ones
+      if: ${{ !cancelled() && steps.unit-tests.outcome == 'failure' }}
+      continue-on-error: true
+      run: bundle exec fastlane repeatFailedTestsLane
 
     - name: Export coverage
       if: ${{ github.ref == 'refs/heads/develop' || (startsWith(github.head_ref, 'release/') && github.base_ref != 'develop') }}
