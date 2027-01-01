@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   check:
-    name: Check the API reference
+    name: Decide what to publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: ${{ github.ref == 'refs/heads/develop' }}

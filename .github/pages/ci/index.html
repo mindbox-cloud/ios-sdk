@@ -618,7 +618,8 @@ function drawFilters() {
 function draw() {
   const [tab, ...rest] = location.hash.slice(1).split('/'), selected = decodeURIComponent(rest.join('/'));
   const current = TABS.some(([id]) => id === tab) ? tab : 'tests';
-  const key = current === 'tests' ? names.unitTests : history.some(job => job.key === selected) ? selected : null;
+  const renamed = names.renamed.jobs[selected] ?? selected;
+  const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
   const section = current === 'releases' ? 'releases' : current === 'jobs' && !key ? 'jobs' : 'job';
   $('tabs').replaceChildren();
   for (const [id, name] of TABS) add($('tabs'), 'a', { href: `#${id}`, ...(id === current && { 'aria-current': 'page' }) }, name);
