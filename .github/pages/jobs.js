@@ -50,7 +50,7 @@ function testCell(name, runs) {
 
 // A release is published from its own branch, or by hand from the branch it was merged to.
 function jobsOfRelease({ version, merged, published, base }) {
-  const isByHand = job => (base ? job.branch === base : /^(master|support\/.+)$/.test(job.branch)) && names.publishing.includes(workflowOf(job.key)) && time(job.started) >= time(merged) && time(job.started) <= time(published);
+  const isByHand = job => (base ? job.branch === base : /^(master|support\/.+)$/.test(job.branch)) && names.publishing.includes(workflowOf(job.key)) && (job.release || version) === version && time(job.started) >= time(merged) && time(job.started) <= time(published);
   const byHand = new Set(history.filter(isByHand).map(job => job.run));
   return history.filter(job => job.branch === `release/${version}` || byHand.has(job.run));
 }
