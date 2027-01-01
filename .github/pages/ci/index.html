@@ -58,7 +58,7 @@
 <div class="card"><h2>How long a push waits</h2><p>From a push to a pull request to the end of its last required check, without repeated runs. Click a bar to see its checks.</p><div id="pushes"></div>
 <div class="legend"><span><i style="background:var(--gray)"></i>Until a machine is free</span><span><i style="background:var(--blue)"></i>The last check</span></div>
 <h3 id="push-title"></h3><p class="small" id="push-note"></p><div id="push"></div></div></div>
-<div class="card" id="check-card"><h2>Checks</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="check-list"></div></div>
+<div class="card" id="check-card"><h2>Checks</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is one run, the newest on the right: the taller, the longer it took, red if it failed. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="check-list"></div></div>
 <div class="card" id="upkeep-card"><h2>Behind the scenes</h2><p>Jobs that publish this site, collect its data and keep the saved simulator. No pull request waits for them.</p><div class="scroll" id="upkeep-list"></div></div>
 <div class="card"><h2>Latest failures</h2><div class="scroll" id="check-failures"></div></div>
 </section>
@@ -68,7 +68,7 @@
 <div class="card" id="publishings-card"><h2>From the merge of a release to its publication</h2><p>The release pull request is merged, and CI tags the version, publishes the podspecs and the GitHub release. Days before the merge are in <a href="../releases/#compare">Releases compared</a>. Click a bar to see the jobs, a name to see all runs of the job.</p><div id="publishings"></div>
 <div class="legend"><span><i style="background:var(--blue)"></i>Its jobs are saved</span><span><i style="background:var(--blue);opacity:.45"></i>Only the time is known</span></div>
 <h3 id="publishing-title"></h3><p class="small" id="publishing-note"></p><div id="publishing"></div></div>
-<div class="card"><h2>Release branches and PushOk builds</h2><p>All saved runs of the jobs that prepare a release branch and start the builds of the PushOk test app. PushOk itself is built in GitLab. Click a job to see its runs, steps and failures.</p><div class="scroll" id="delivery-list"></div></div>
+<div class="card"><h2>Release branches and PushOk builds</h2><p>All saved runs of the jobs that prepare a release branch and start the builds of the PushOk test app. PushOk itself is built in GitLab. Each bar is one run, the newest on the right: the taller, the longer it took, red if it failed. Click a job to see its runs, steps and failures.</p><div class="scroll" id="delivery-list"></div></div>
 <div class="card"><h2>Latest failures</h2><div class="scroll" id="delivery-failures"></div></div>
 </section>
 
@@ -496,15 +496,15 @@ function drawJob(key, jobs, jobsBefore) {
 }
 
 function drawTrend(cell, jobs) {
-  const width = 130, height = 26, slot = width / SHOWN_RUNS, longest = Math.max(...jobs.map(job => job.seconds));
+  const width = 130, height = 26, slot = width / SHOWN_RUNS, good = jobs.filter(passed), longest = Math.max(...(good.length ? good : jobs).map(job => job.seconds));
   const chart = add(add(cell, 'div', { class: 'trend' }), 'svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': true });
   jobs.forEach((job, index) => {
-    const size = Math.max(2, job.seconds / longest * height);
-    add(chart, 'rect', { x: index * slot, y: height - size, width: slot - 1, height: size, fill: 'var(--blue)', 'fill-opacity': .7 });
+    const isGood = passed(job), size = Math.min(height, Math.max(isGood ? 2 : 6, job.seconds / longest * height));
+    add(chart, 'rect', { x: index * slot, y: height - size, width: slot - 1, height: size, fill: `var(${isGood ? '--blue' : '--bad'})`, 'fill-opacity': isGood ? .7 : 1 });
   });
   chart.addEventListener('pointermove', event => {
     const box = chart.getBoundingClientRect(), job = jobs[Math.floor((event.clientX - box.x) / box.width * SHOWN_RUNS)];
-    if (job) showTip(event, { title: clock(job.seconds), note: `${moment(job.started)}, ${job.title}` });
+    if (job) showTip(event, describe(job));
     else hideTip();
   });
   chart.addEventListener('pointerleave', hideTip);
@@ -516,7 +516,7 @@ function drawJobList(id, jobs, period = '') {
   const address = key => `${period}#jobs/${encodeURIComponent(key)}`, entries = Object.entries(Object.groupBy(jobs, job => job.key));
   table(id, ['Job', 'Workflow', `Last ${SHOWN_RUNS} runs`, '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
     const good = runs.filter(passed), seconds = good.map(job => job.seconds), failed = runs.length - good.length;
-    return [link(address(key), nameOf(key)), runs.at(-1).workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
+    return [link(address(key), nameOf(key)), runs.at(-1).workflow_name || workflowOf(key), { draw: cell => drawTrend(cell, runs.slice(-SHOWN_RUNS)) },
       runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(longestWait(runs.filter(job => !job.restored))),
       failed || '', runLink(runs.at(-1))];
   }), { targets: entries.map(([key]) => address(key)), sort: [3, true] });
