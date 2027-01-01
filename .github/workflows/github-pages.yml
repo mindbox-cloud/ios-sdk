@@ -150,11 +150,14 @@ jobs:
           key: ${{ needs.check.outputs.key }}
           restore-keys: api-reference-
 
+      # Browsers keep a file for 10 minutes: with the version in its address a new page never gets an old script.
       - name: Assemble the site
         env:
+          PAGES_HASH: ${{ hashFiles('.github/pages/**') }}
           VERSION: ${{ steps.cached.outputs.cache-matched-key || needs.check.outputs.key }} ${{ hashFiles('.github/pages/**') }}
         run: |
           cp -R .github/pages site
+          sed -Ei "s/(src|href)=\"((\.\.\/)?[a-z]+\.(js|css))\"/\1=\"\2?v=${PAGES_HASH:0:8}\"/" site/index.html site/*/index.html
           [ -f api-reference.tar ] || { echo "::error::No API reference to deploy; the published site stays as it is"; exit 1; }
           mkdir site/api
           tar -xf api-reference.tar -C site/api
@@ -163,12 +166,15 @@ jobs:
       - name: Upload the site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site
 
       - name: Deploy to GitHub Pages
         id: deploy
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
       # Workaround for https://github.com/actions/deploy-pages/issues/451
       - name: Wait until GitHub lists the new artifact
@@ -179,3 +185,5 @@ jobs:
         id: deploy-retry
         if: ${{ steps.deploy.outcome == 'failure' }}
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

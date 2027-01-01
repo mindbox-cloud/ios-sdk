@@ -3,18 +3,24 @@ import json
 import sys
 from pathlib import Path
 
+ATTEMPTS = 3
+
 
 def find(collected, releases):
-    for release in releases:
-        if collected.get(release["version"], {}).get("previous") != release["previous"]:
-            return release
-    return None
+    def attempts(release):
+        saved = collected.get(release["version"], {})
+        return saved.get("failed", ATTEMPTS) if saved.get("previous") == release["previous"] else 0
+
+    return min((release for release in releases if attempts(release) < ATTEMPTS), key=attempts, default=None)
 
 
 def add(collected, previous, version, changes):
-    # No changes file: one of the two does not build. Saved as null, so that the next night goes on to another release.
-    lines = changes.read_text().splitlines() if changes.exists() else None
-    return collected | {version: {"previous": previous, "changes": lines}}
+    if changes.exists():
+        return collected | {version: {"previous": previous, "changes": changes.read_text().splitlines()}}
+    # One of the two does not build: the release itself or the machine. Other releases go first, then it is tried again.
+    saved = collected.get(version, {})
+    failed = saved.get("failed", 0) if saved.get("previous") == previous else 0
+    return collected | {version: {"previous": previous, "changes": None, "failed": failed + 1}}
 
 
 if __name__ == "__main__":

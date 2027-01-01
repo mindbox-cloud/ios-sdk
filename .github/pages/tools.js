@@ -1,6 +1,7 @@
 const REPOSITORY = 'https://github.com/mindbox-cloud/ios-sdk';
 const DATA = 'https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/';
 const DAY = 864e5;
+const LETTER = 6.4;
 const $ = id => document.getElementById(id);
 const add = (parent, name, attributes = {}, text) => {
   const node = parent.namespaceURI.endsWith('svg') || name === 'svg'
@@ -102,6 +103,12 @@ function compare(a, b) {
   return typeof first === 'number' && typeof second === 'number' ? first - second : String(first).localeCompare(String(second), 'en', { numeric: true });
 }
 
+function keepFocus(box, redraw) {
+  const controls = () => [...box.querySelectorAll('a, button')], focused = controls().indexOf(document.activeElement);
+  redraw();
+  if (focused >= 0) (controls()[focused] || controls().at(-1))?.focus({ preventScroll: true });
+}
+
 function table(id, columns, rows, { empty = 'Nothing in this period.', targets, sort, most = Infinity } = {}) {
   const box = $(id), [sorted, descending] = sorting[id] || sort || [];
   box.replaceChildren();
@@ -113,7 +120,7 @@ function table(id, columns, rows, { empty = 'Nothing in this period.', targets, 
     if (!column || rows.some(row => row[index]?.draw)) return cell.append(column);
     add(cell, 'button', {}, `${column.replace('#', '')}${isSorted ? (descending ? ' ↓' : ' ↑') : ''}`).onclick = () => {
       sorting[id] = [index, isSorted ? !descending : numeric(column) || rows.some(row => typeof row[index]?.sort === 'number')];
-      table(id, columns, rows, { empty, targets, sort, most });
+      keepFocus(box, () => table(id, columns, rows, { empty, targets, sort, most }));
     };
   });
   const order = rows.map((row, position) => [row, targets?.[position]]);
@@ -124,7 +131,7 @@ function table(id, columns, rows, { empty = 'Nothing in this period.', targets, 
   for (const [row, target] of order.slice(0, most)) {
     const line = add(body, 'tr', target ? { class: 'row' } : {});
     row.forEach((value, index) => fill(add(line, 'td', numeric(columns[index]) ? { class: 'number' } : {}), value));
-    if (target) line.addEventListener('click', event => { if (!event.target.closest('a')) location.hash = target; });
+    if (target) line.addEventListener('click', event => { if (!event.target.closest('a')) location.assign(target); });
   }
 }
 
@@ -154,10 +161,11 @@ function drawTiles(box, tiles) {
 }
 
 function drawDays(chart, first, last, x, y, format = day) {
+  const room = format(first).length * LETTER * 1.5 + 8, ticks = Math.max(1, Math.min(7, Math.floor((x(last) - x(first)) / room)));
   let previousDay = '';
-  for (let tick = 0; tick <= 7; tick++) {
-    const at = first + (last - first) * tick / 7;
-    if (format(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === 7 ? 'end' : 'middle' }, format(at));
+  for (let tick = 0; tick <= ticks; tick++) {
+    const at = first + (last - first) * tick / ticks;
+    if (format(at) !== previousDay) add(chart, 'text', { x: x(at), y, 'text-anchor': tick === 0 ? 'start' : tick === ticks ? 'end' : 'middle' }, format(at));
     previousDay = format(at);
   }
 }
@@ -195,6 +203,21 @@ function selectable(chart, { left, right, top, bottom, choose }) {
   });
 }
 
+const keptAtEnd = new WeakSet();
+function showNewest(box) {
+  const scroll = () => { box.scrollLeft = box.scrollWidth; };
+  scroll();
+  if (keptAtEnd.has(box)) return;
+  keptAtEnd.add(box);
+  let width = box.clientWidth, isAtEnd = true;
+  box.addEventListener('scroll', () => { if (box.clientWidth === width) isAtEnd = box.scrollLeft + width >= box.scrollWidth - 2; });
+  new ResizeObserver(() => {
+    if (box.clientWidth === width) return;
+    width = box.clientWidth;
+    if (isAtEnd) scroll();
+  }).observe(box);
+}
+
 function niceStep(longest, steps) {
   return steps.find(size => longest / size <= 5) || steps.at(-1);
 }
@@ -215,14 +238,14 @@ function drawChoice(box, options, chosen, choose) {
   box.className = 'choice';
   box.replaceChildren();
   for (const [value, text] of options) {
-    add(box, 'button', { 'aria-pressed': value === chosen }, text).onclick = () => choose(value);
+    add(box, 'button', { 'aria-pressed': value === chosen }, text).onclick = () => keepFocus(box, () => choose(value));
   }
 }
 
 function drawMarks(chart, marks, { x, left, right, top, bottom }) {
   let labelStart = right + 20;
   for (const { at, label, about, href } of marks.toReversed()) {
-    const place = x(at), start = place - label.length * 6.4 - 4;
+    const place = x(at), start = place - label.length * LETTER - 4;
     if (place < left || place > right) continue;
     const mark = add(chart, 'g');
     add(mark, 'line', { x1: place, x2: place, y1: top - 14, y2: bottom, stroke: 'var(--muted)', 'stroke-dasharray': '3 3' });

@@ -28,7 +28,7 @@ ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |
 NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
 FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
 RELEASE_INPUT = re.compile(r"^\s*(?:RELEASE_VERSION|ref): (\d+\.\d+\.\d+(?:-rc)?)$")
-RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml")
+RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml", "publish-specs.yml")
 FIXES_FLAKY = re.compile(r"^[\s*-]*Fixes flaky:(.+)$", re.IGNORECASE | re.MULTILINE)
 STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
 
@@ -72,6 +72,11 @@ def pull_of(run, pulls):
                 and (pull["head"]["repo"] or {}).get("full_name") == repository), key=lambda pull: pull["created_at"], default=None)
 
 
+def branch_of(run):
+    repository = (run["head_repository"] or {}).get("full_name", "deleted fork/")
+    return run["head_branch"] if repository == REPOSITORY else f"{repository.split('/')[0]}:{run['head_branch']}"
+
+
 def seconds(start, end):
     return round((moment(end) - moment(start)).total_seconds()) if start and end else None
 
@@ -85,9 +90,9 @@ def log_lines(job_id):
     if not log:
         return []
     lines = []
-    for line in re.sub(r"\x1b\[[0-9;]*m", "", log).splitlines():
-        time, _, text = line.partition(" ")
-        if re.match(r"\d{4}-\d\d-\d\dT", time):
+    for line in re.sub(r"\x1b\[[0-9;]*m", "", log).split("\n"):
+        time, _, text = line.rstrip("\r").partition(" ")
+        if re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:.]+Z", time):
             lines.append((time, re.sub(r"^\[[\d:]+\]: (▸ )?", "", text)))
     return lines
 
@@ -146,7 +151,7 @@ def reached_develop(pull, merged):
 def flaky_fixes(pulls):
     merged = sorted((pull for pull in pulls if pull["merged_at"]), key=lambda pull: pull["merged_at"])
     return [{"pr": pull["number"], "merged": pull["merged_at"], "develop": reached_develop(pull, merged), "tests": re.findall(r"\b[A-Z]\w+(?:\.\w+)?", line)}
-            for pull in merged for line in FIXES_FLAKY.findall(pull["body"] or "")]
+            for pull in merged if (pull["head"]["repo"] or {}).get("full_name") == REPOSITORY for line in FIXES_FLAKY.findall(pull["body"] or "")]
 
 
 def annotations(job_id):
@@ -292,7 +297,7 @@ def record(run, job, pull=None):
         "workflow_name": run["name"],
         "name": job["name"],
         "event": run["event"],
-        "branch": run["head_branch"],
+        "branch": branch_of(run),
         "sha": run["head_sha"][:12],
         "pr": pull["number"] if pull else None,
         "title": pull["title"] if pull else run["display_title"],

@@ -1,9 +1,9 @@
-const SITE = document.currentScript.src.replace(/[^/]*$/, '');
+const SITE = document.currentScript.src.replace(/[^/]*$/, ''), VERSION = new URL(document.currentScript.src).search;
 const SHOWN_ERRORS = 3;
 const GITHUB_KEEPS_DAYS = 7;
 let names, history = [];
 
-const clock = seconds => seconds == null ? '–' : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+const clock = seconds => seconds == null ? '–' : `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
 const hourAndMinute = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 const moment = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 const median = values => {
@@ -52,7 +52,7 @@ const failureErrors = job => {
 };
 
 async function loadJobs() {
-  const [loadedNames, saved] = await Promise.all([load(`${SITE}ci/names.json`), load(`${DATA}history.json`)]);
+  const [loadedNames, saved] = await Promise.all([load(`${SITE}ci/names.json${VERSION}`), load(`${DATA}history.json`)]);
   names = loadedNames;
   history = structuredClone(saved.jobs);
   history.forEach(applyNames);

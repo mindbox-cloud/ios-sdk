@@ -4,8 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 modules=(Mindbox MindboxNotifications MindboxLogger)
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+if [ -n "${WORK:-}" ]; then
+  mkdir -p "$WORK"
+  work=$(cd "$WORK" && pwd)
+else
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+fi
 
 report() {
   tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "${REPORT:-/dev/null}"
@@ -86,16 +91,23 @@ describe_api() {
 
 baseline=${1:-$(last_stable_release)}
 version=${2:-HEAD}
+stage=${3:-all}
 git rev-parse --quiet --verify "$baseline^{commit}" > /dev/null || fail_as_not_run "There is no commit '$baseline' to compare with."
 git rev-parse --quiet --verify "$version^{commit}" > /dev/null || fail_as_not_run "There is no commit '$version' to check."
 accepted=.github/accepted-api-breakages.txt
 accepted_url=https://github.com/mindbox-cloud/ios-sdk/edit/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-develop}}/$accepted
 
+if [[ $stage =~ ^(all|old)$ ]]; then
+  build "$baseline" "$work/old"
+  describe_api "$baseline" "$work/old"
+fi
+if [[ $stage =~ ^(all|new)$ ]]; then
+  build "$version" "$work/new"
+  describe_api "$version" "$work/new"
+fi
+[[ $stage =~ ^(all|compare)$ ]] || exit 0
+
 echo "Comparing the public API of $(git rev-parse --short "$version^{commit}") with $baseline"
-build "$baseline" "$work/old"
-build "$version" "$work/new"
-describe_api "$baseline" "$work/old"
-describe_api "$version" "$work/new"
 
 breakages=
 for module in "${modules[@]}"; do
