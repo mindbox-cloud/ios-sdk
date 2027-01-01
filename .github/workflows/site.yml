@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/pages/**'
       - '.github/scripts/build_api_reference.sh'
+      - '.github/scripts/check_pages.py'
       - '.github/workflows/site.yml'
   schedule:
     - cron: '47 1 * * *'
@@ -99,12 +100,23 @@ jobs:
           path: api-reference.tar
           retention-days: 1
 
+  pages:
+    name: Open the pages in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open the pages in a browser
+        run: .github/scripts/check_pages.py .github/pages
+
   publish:
     name: Publish the site
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [check, api-reference]
-    if: ${{ !cancelled() && needs.check.outputs.publish == 'true' }}
+    needs: [check, pages, api-reference]
+    if: ${{ !cancelled() && needs.pages.result == 'success' && needs.check.outputs.publish == 'true' }}
     permissions:
       contents: read
       pages: write
