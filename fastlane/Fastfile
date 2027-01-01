@@ -66,9 +66,10 @@ def test_results(folder)
 end
 
 # When the test process crashes, Xcode blames the tests that were running, not the one that crashed it.
-def failed_tests(results)
-  results["testFailures"].reject { |failure| failure["failureText"].start_with?("Crash:") }
-    .map { |failure| "#{failure["targetName"]}/#{failure["testIdentifierString"]}" }.uniq
+def failed_and_crashed_tests(results)
+  crashed, failed = results["testFailures"].partition { |failure| failure["failureText"].start_with?("Crash:") }
+    .map { |failures| failures.map { |failure| "#{failure["targetName"]}/#{failure["testIdentifierString"]}" }.uniq }
+  [failed, crashed - failed]
 end
 
 desc "Run the unit tests that are already built"
@@ -80,16 +81,18 @@ MOST_TESTS_TO_REPEAT = 20
 
 desc "Run the failed unit tests once more to tell a flaky test from a broken one"
 lane :repeatFailedTestsLane do
-  failed = failed_tests(test_results("test_output"))
+  failed, crashed = failed_and_crashed_tests(test_results("test_output"))
+  crashed.each { |test| UI.message("Was running during a crash: #{test}") }
   next UI.important("Nothing to repeat: #{failed.count} tests failed on their own") unless failed.count.between?(1, MOST_TESTS_TO_REPEAT)
 
   run_built_unit_tests(output_directory: "repeat_output", only_testing: failed, fail_build: false)
   results = test_results("repeat_output")
   next UI.important("Not every test was repeated") unless results["totalTestCount"] == failed.count
 
-  failed_again = failed_tests(results)
+  failed_again, crashed_again = failed_and_crashed_tests(results)
   failed.each do |test|
-    UI.message("#{failed_again.include?(test) ? "Failed" : "Passed"} when repeated: #{test}")
+    result = failed_again.include?(test) ? "Failed" : crashed_again.include?(test) ? "Crashed" : "Passed"
+    UI.message("#{result} when repeated: #{test}")
   end
 end
 
