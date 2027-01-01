@@ -1,4 +1,4 @@
-name: SDK release (RC, manual)
+name: SDK release (manual)
 
 on:
   workflow_dispatch:
@@ -7,22 +7,34 @@ permissions:
   contents: read
 
 jobs:
-  check-branch:
-    name: RC pattern
+  check-release:
+    name: Release check
     runs-on: ubuntu-latest
     steps:
-      - name: Check that the branch is an RC
+      - name: Check the branch name
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if [[ ! "$REF_NAME" =~ release/.*-rc ]]; then
-            echo "Branch name must match pattern 'release/*-rc' (e.g. release/2.13.2-rc)"
+          if [[ ! "$REF_NAME" =~ ^(master|support/.+|release/.+-rc)$ ]]; then
+            echo "::error::Start the release from master, support/* or release/*-rc, not from $REF_NAME"
             exit 1
           fi
-           
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check that the version is not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SDK_VERSION=$(sed -n 's/^.*sdkVersion = "\(.*\)"/\1/p' SDKVersionProvider/SDKVersionProvider.swift)
+          RELEASED=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qxF "$SDK_VERSION" <<< "$RELEASED"; then
+            echo "::error::$SDK_VERSION is already released, raise the SDK version first"
+            exit 1
+          fi
+
   call-publish-reusable:
     name: Release
-    needs: check-branch
+    needs: check-release
     permissions:
       contents: write
     uses: ./.github/workflows/publish-reusable.yml

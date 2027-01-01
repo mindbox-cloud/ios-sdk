@@ -13,8 +13,8 @@ fi
 current_branch=$(git symbolic-ref --short HEAD)
 echo "Currently on branch: $current_branch"
 
-if [[ ! $current_branch =~ ^(release|support)/[0-9]+\.[0-9]+\.[0-9]+(-rc)?$ ]]; then
-    echo "The current Git branch ($current_branch) is not in the format 'release/X.Y.Z', 'release/X.Y.Z-rc', 'support/X.Y.Z' or 'support/X.Y.Z-rc'."
+if [[ ! $current_branch =~ ^release/[0-9]+\.[0-9]+\.[0-9]+(-rc)?$ ]]; then
+    echo "The current Git branch ($current_branch) is not in the format 'release/X.Y.Z' or 'release/X.Y.Z-rc'."
     exit 1
 fi
 

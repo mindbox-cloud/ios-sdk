@@ -25,10 +25,6 @@
       "manual-prepare_release_branch.yml / Create release branch & bump version": "manual-prepare_release_branch.yml / Branch and version bump",
       "manual-prepare_release_branch.yml / Check SDK Version": "manual-prepare_release_branch.yml / SDK version check",
       "manual-prepare_release_branch.yml / Create Pull Request": "manual-prepare_release_branch.yml / Pull request",
-      "prepare_release_branch.yml / Extract Version": "prepare_release_branch.yml / Version",
-      "prepare_release_branch.yml / Bump Version": "prepare_release_branch.yml / Version bump",
-      "prepare_release_branch.yml / Check SDK Version": "prepare_release_branch.yml / SDK version check",
-      "prepare_release_branch.yml / Create Pull Request": "prepare_release_branch.yml / Pull request",
       "publish-from-master-or-support.yml / call-reusable / set-tag": "publish-from-master-or-support.yml / Release / Tag",
       "publish-from-master-or-support.yml / call-reusable / publish-specs-repo / publish": "publish-from-master-or-support.yml / Release / Spec repo / Podspecs",
       "publish-from-master-or-support.yml / call-reusable / release-github": "publish-from-master-or-support.yml / Release / GitHub release",
@@ -36,7 +32,8 @@
       "publish-manual.yml / call-publish-reusable / set-tag": "publish-manual.yml / Release / Tag",
       "publish-manual.yml / call-publish-reusable / publish-specs-repo / publish": "publish-manual.yml / Release / Spec repo / Podspecs",
       "publish-manual.yml / call-publish-reusable / release-github": "publish-manual.yml / Release / GitHub release",
-      "publish-manual.yml / Check RC pattern for publish": "publish-manual.yml / RC pattern",
+      "publish-manual.yml / Check RC pattern for publish": "publish-manual.yml / Release check",
+      "publish-manual.yml / RC pattern": "publish-manual.yml / Release check",
       "publish-specs.yml / publish": "publish-specs.yml / Podspecs"
     },
     "steps": {
