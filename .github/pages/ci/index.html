@@ -429,9 +429,7 @@ function drawFilters() {
 }
 
 function draw() {
-  const [tab, ...rest] = location.hash.slice(1).split('/');
-  if (tab === 'releases') return location.replace(`../releases/#${rest.join('/')}`);
-  const selected = decodeURIComponent(rest.join('/'));
+  const [tab, ...rest] = location.hash.slice(1).split('/'), selected = decodeURIComponent(rest.join('/'));
   const current = TABS.some(([id]) => id === tab) ? tab : 'tests';
   const renamed = names.renamed.jobs[selected] ?? selected;
   const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
@@ -452,8 +450,14 @@ function draw() {
   else drawJob(key, jobs, between(2 * from - to, from));
 }
 
-addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
-Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] }))]).then(([saved, { points }]) => {
+function leadToReleases() {
+  const isMoved = /^#releases(\/|$)/.test(location.hash);
+  if (isMoved) location.replace(location.hash.replace(/^#releases\/?/, '../releases/#'));
+  return isMoved;
+}
+
+addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); scrollTo(0, 0); });
+if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] }))]).then(([saved, { points }]) => {
   ({ flakyFixes = [], goneTests = [] } = saved);
   coverage = points;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(saved));

@@ -44,8 +44,8 @@ load(`${DATA}coverage.json`).then(({ points }) => {
   show('coverage', `${coverage.toFixed(1)}%`, `on ${fullDay(ts)}`);
 }).catch(() => {});
 loadJobs().then(() => {
-  const last = history.filter(job => job.key === names.unitTests && passed(job)).slice(-20);
-  show('ci', clock(median(last.map(job => job.seconds))), `median of the last ${last.length} unit test runs`);
+  const last = history.filter(job => job.key === names.unitTests && job.result !== 'cancelled').slice(-20);
+  show('ci', clock(median(last.filter(passed).map(job => job.seconds))), `median of the last ${last.length} unit test runs`);
 }).catch(() => {});
 </script>
 </body>

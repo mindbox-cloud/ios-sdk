@@ -37,13 +37,14 @@
 <p class="export"><a class="button" data-icon="download" id="releases-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/releases.json">Releases JSON</a></p>
 </div>
 <div class="versions"><nav class="menu" id="menu"></nav><div id="version"></div></div>
+<p class="small">GitHub keeps runs for 7 days, this page keeps them for a year. Links of older runs open the pull request or the commit.</p>
 </main>
 <script src="../tools.js"></script>
 <script src="../jobs.js"></script>
 <script>
 const TRACKER = 'https://tracker.yandex.ru/';
 const SHOWN_MINORS = 8;
-let releases;
+let releases, jobsError;
 
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
 
@@ -117,7 +118,7 @@ function drawMission(box, mission) {
   versionHead(box, mission.branch, [[`${REPOSITORY}/compare/develop...${mission.branch}`, 'Compare with develop']]);
   drawTiles(add(box, 'div'), [
     ['Last commit', fullDay(mission.updated), mission.behind ? `${count(mission.behind, 'commit')} of develop not merged in` : 'has everything from develop'],
-    ['Unit tests', tests ? (passed(tests) ? 'passed' : 'failed') : 'no runs', tests ? `on ${fullDay(tests.started)}` : '', tests && jobLink(tests)],
+    ['Unit tests', tests ? (passed(tests) ? 'passed' : 'failed') : jobsError ? 'not loaded' : 'no runs', tests ? `on ${fullDay(tests.started)}` : '', tests && jobLink(tests)],
     sdkTile(mission),
   ]);
   changesCard(box, 'Changes in the SDK', 'Merged to this branch and not in develop yet.', inSdk(mission));
@@ -159,7 +160,7 @@ function drawRelease(box, release) {
     ['Release candidate', candidate ? candidate.tag : 'none', candidate ? `${fullDay(candidate.published)}, ${days(candidate.published, release.published)} before the release` : '', candidate && `#${candidate.tag}`],
     ['Release pull request', release.opened ? days(release.opened, release.merged) : '–', 'from opening to the merge', release.pr && pullLink(release.pr)],
     ['Publishing', publishing(release), 'from the merge to the release on GitHub'],
-    ['Failed jobs', failed ? failed.length || 'none' : '–', failed ? 'of this release and its candidates' : 'the runs of this release are not saved'],
+    ['Failed jobs', failed ? failed.length || 'none' : '–', failed ? 'of this release and its candidates' : jobsError ? 'the runs did not load' : 'the runs of this release are not saved'],
     sdkTile(release),
   ]);
   changesCard(box, 'Changes in the SDK', `What a client gets with ${release.version}, by ticket.`, inSdk(release));
@@ -264,11 +265,11 @@ function draw() {
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
-Promise.all([load(`${DATA}releases.json`), loadJobs().catch(() => ({}))]).then(([loaded, { updated }]) => {
+Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; })]).then(([loaded, { updated }]) => {
   releases = loaded;
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   draw();
-  $('updated').textContent = `Updated every night${updated ? `, last on ${moment(updated)} Moscow time` : ''}.`;
+  $('updated').textContent = jobsError ? `Runs of jobs did not load, so failed jobs are not shown. ${jobsError.message}` : `Updated every night, last on ${moment(updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>
 </body>
