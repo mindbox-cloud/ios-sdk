@@ -97,6 +97,7 @@ jobs:
         run: bundle exec fastlane bootSimulatorLane
 
       - name: Run unit tests
+        timeout-minutes: 15
         run: bundle exec fastlane runUnitTestsLane
 
       - name: Check that the tool was switched on
