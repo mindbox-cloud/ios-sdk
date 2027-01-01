@@ -15,6 +15,8 @@ import WebKit
 @Suite("TransparentView JS-bridge operation tags tests")
 final class TransparentViewJSBridgeTests {
 
+    private static let bridge = MindboxWebBridge(webView: WKWebView())
+
     private let featureToggleManager = FeatureToggleManager()
     private let databaseRepository = DatabaseRepositorySpy()
     private let eventRepository = EventRepositorySpy()
@@ -241,16 +243,18 @@ final class TransparentViewJSBridgeTests {
         #expect(facade.sentMessages.count == 2)
     }
 
-    @Test("After the page closed the popup, a ready check that gives up fails nothing", .tags(.webView))
-    func readyCheckGivingUpAfterAPageCloseFailsNothing() async throws {
+    @Test("After the page closed the popup, its ready check makes no further attempt and fails nothing", .tags(.webView))
+    func readyCheckStopsAfterAPageClose() async {
         let view = makeView(tags: nil, handlers: [LifecycleActionHandler()])
         send(.`init`, payload: "{}", to: view)
-        view.webBridge(MindboxWebBridge(webView: WKWebView()), didFinishNavigation: URL(string: "https://inapp.local/index.html"))
+        view.webBridge(Self.bridge, didFinishNavigation: URL(string: "https://inapp.local/index.html"))
 
         send(.close, payload: "{}", to: view)
-        let readyCheckBudget = Double(WebViewReadyChecker.maxAttempts + 2) * WebViewReadyChecker.retryDelay
-        try await Task.sleep(nanoseconds: UInt64(readyCheckBudget * 1_000_000_000))
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.asyncAfter(deadline: .now() + WebViewReadyChecker.retryDelay) { continuation.resume() }
+        }
 
+        #expect(facade.evaluateJavaScriptCalls == 1)
         #expect(showController.events == ["init", "close"])
     }
 
@@ -393,7 +397,7 @@ final class TransparentViewJSBridgeTests {
         }
         let evaluationsBeforeTheNavigation = facade.evaluateJavaScriptCalls
 
-        show.page.webBridge(MindboxWebBridge(webView: WKWebView()), didFinishNavigation: URL(string: "https://inapp.local/index.html"))
+        show.page.webBridge(Self.bridge, didFinishNavigation: URL(string: "https://inapp.local/index.html"))
 
         #expect(facade.evaluateJavaScriptCalls - evaluationsBeforeTheNavigation == expectedChecks)
     }
@@ -406,7 +410,7 @@ final class TransparentViewJSBridgeTests {
             send(.close, payload: "{}", to: view)
         }
 
-        view.webBridge(MindboxWebBridge(webView: WKWebView()), didReceiveHTTPError: "https://inapp.local/bundle.js")
+        view.webBridge(Self.bridge, didReceiveHTTPError: "https://inapp.local/bundle.js")
 
         #expect(facade.cacheBypassRetries == expectedRetries)
     }
@@ -431,7 +435,7 @@ final class TransparentViewJSBridgeTests {
             send(.close, payload: "{}", to: view)
         }
 
-        view.webBridgeWebContentProcessDidTerminate(MindboxWebBridge(webView: WKWebView()))
+        view.webBridgeWebContentProcessDidTerminate(Self.bridge)
 
         #expect(showController.events == expectedEvents)
     }
@@ -445,7 +449,7 @@ final class TransparentViewJSBridgeTests {
         }
         var verdicts: [WKNavigationActionPolicy] = []
 
-        show.page.webBridge(MindboxWebBridge(webView: WKWebView()),
+        show.page.webBridge(Self.bridge,
                             decidePolicyFor: URL(string: "https://example.com/promo"),
                             navigationType: .linkActivated) { verdicts.append($0) }
 
@@ -459,7 +463,7 @@ final class TransparentViewJSBridgeTests {
         show.controller.closeTapWebViewVC()
         var verdicts: [WKNavigationActionPolicy] = []
 
-        show.page.webBridge(MindboxWebBridge(webView: WKWebView()),
+        show.page.webBridge(Self.bridge,
                             decidePolicyFor: URL(string: "about:blank"),
                             navigationType: .other) { verdicts.append($0) }
 
@@ -524,9 +528,8 @@ final class TransparentViewJSBridgeTests {
     }
 
     private func send(_ action: BridgeMessage.Action, payload: String, to view: TransparentView) {
-        let bridge = MindboxWebBridge(webView: WKWebView())
         let message = BridgeMessage(type: .request, action: action, payload: .string(payload))
-        view.webBridge(bridge, didReceiveBridgeMessage: message)
+        view.webBridge(Self.bridge, didReceiveBridgeMessage: message)
     }
 
     private func report(_ failure: Failure, on controller: WebViewController) {
@@ -541,11 +544,10 @@ final class TransparentViewJSBridgeTests {
     }
 
     private func receivePageError(to view: TransparentView) {
-        let bridge = MindboxWebBridge(webView: WKWebView())
         let error = BridgeMessage(type: .error,
                                   action: .localStateChanged,
                                   payload: .object(["error": .string("localState.changed payload is missing the data object")]))
-        view.webBridge(bridge, didReceiveBridgeMessage: error)
+        view.webBridge(Self.bridge, didReceiveBridgeMessage: error)
     }
 
     private func queuedCustomEvent() -> CustomEvent? {

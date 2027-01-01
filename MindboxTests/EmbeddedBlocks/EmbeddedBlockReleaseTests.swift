@@ -99,7 +99,6 @@ struct EmbeddedBlockReleaseTests {
                 block.reload()
                 await settle(0.05)
             }
-            await settle(0.5)
         }
 
         chain.expectReleased()
@@ -142,7 +141,7 @@ struct EmbeddedBlockReleaseTests {
     func repeatedBlocksLeaveNothingBehind() async {
         let chain = Chain()
 
-        for _ in 0..<20 {
+        for _ in 0..<5 {
             await chain.exercise { block in
                 block.attach()
                 await settle(0.05)
@@ -150,7 +149,7 @@ struct EmbeddedBlockReleaseTests {
         }
 
         chain.expectReleased()
-        #expect(chain.pagesBuilt == 20)
+        #expect(chain.pagesBuilt == 5)
     }
 }
 

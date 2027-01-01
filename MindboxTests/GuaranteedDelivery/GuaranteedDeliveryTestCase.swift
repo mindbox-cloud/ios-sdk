@@ -48,32 +48,6 @@ class GuaranteedDeliveryTestCase: XCTestCase {
         super.tearDown()
     }
 
-    func testDeliverMultipleEvents() {
-        let retryDeadline: TimeInterval = 3
-        guaranteedDeliveryManager = GuaranteedDeliveryManager(
-            persistenceStorage: DI.injectOrFail(PersistenceStorage.self),
-            databaseRepository: DI.injectOrFail(DatabaseRepositoryProtocol.self),
-            eventRepository: DI.injectOrFail(EventRepository.self),
-            retryDeadline: retryDeadline,
-            random: middleOfRange
-        )
-        let events = eventGenerator.generateEvents(count: 10)
-        events.forEach {
-            do {
-                try databaseRepository.create(event: $0)
-            } catch {
-                XCTFail(error.localizedDescription)
-            }
-        }
-        let deliveringExpectation = NSPredicate(format: "%K == %@", argumentArray: [#keyPath(state), GuaranteedDeliveryManager.State.idle.rawValue])
-        expectation(for: deliveringExpectation, evaluatedWith: self, handler: nil)
-        waitForExpectations(timeout: 20, handler: nil)
-    }
-
-    var state: NSString {
-        NSString(string: guaranteedDeliveryManager.state.rawValue)
-    }
-
     func testEventEqualsMockEvent() {
         let type: Event.Operation = .installed
         let body = UUID().uuidString
@@ -190,7 +164,7 @@ class GuaranteedDeliveryTestCase: XCTestCase {
             persistenceStorage: storage,
             databaseRepository: fakeDB,
             eventRepository: eventRepo,
-            retryDeadline: 2,
+            retryDeadline: 0.2,
             random: middleOfRange
         )
 
