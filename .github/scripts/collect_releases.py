@@ -111,7 +111,9 @@ def content(pulls, start, end):
 
 
 def releases(merged_pulls):
-    published = {release["tag_name"]: release["published_at"] for release in pages("releases") if not release["draft"]}
+    described = [release for release in pages("releases") if not release["draft"]]
+    published = {release["tag_name"]: release["published_at"] for release in described}
+    notes = {release["tag_name"]: (release["body"] or "").replace("\r\n", "\n").strip() for release in described}
     stable = sorted((tag for tag in published if STABLE.fullmatch(tag)), key=version_key)
     release_pulls = [pull for pull in merged_pulls if re.match(r"master$|support/", pull["base"]["ref"])]
     pulls = {key: pull for pull in release_pulls for key in (pull["head"]["ref"], pull["merge_commit_sha"])}
@@ -121,7 +123,7 @@ def releases(merged_pulls):
 
     def candidates(previous, version=None):
         tags = [tag for tag in released_in if released_in[tag] == version]
-        return [{"tag": tag, "published": published[tag]} | content(merged_pulls, previous, tag) for tag in sorted(tags, key=published.get)]
+        return [{"tag": tag, "published": published[tag], "notes": notes[tag]} | content(merged_pulls, previous, tag) for tag in sorted(tags, key=published.get)]
 
     result, listed = [], {}
     for previous, version in zip(stable, stable[1:]):
@@ -133,6 +135,7 @@ def releases(merged_pulls):
             "version": version,
             "previous": previous,
             "published": published[version],
+            "notes": notes[version],
             "candidates": candidates(previous, version),
             "pr": pull.get("number"),
             "opened": pull.get("created_at"),
