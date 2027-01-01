@@ -101,7 +101,7 @@ jobs:
           retention-days: 1
 
   smoke-test:
-    name: Smoke test the site
+    name: Smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
