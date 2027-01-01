@@ -18,11 +18,12 @@ a:hover { text-decoration: underline; }
 .small { font-size: 13px; color: var(--muted); }
 svg { display: block; width: 100%; height: auto; margin-top: 12px; overflow: visible; }
 svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.label { paint-order: stroke; stroke: var(--card); stroke-width: 5px; }
 table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
 th { text-align: left; color: var(--muted); font-weight: 500; }
 th, td { padding: 7px 12px 7px 0; border-top: 1px solid var(--grid); vertical-align: top; }
 thead th { border: 0; white-space: nowrap; }
-.number { text-align: right; font-variant-numeric: tabular-nums; }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scroll { overflow-x: auto; }
 code { font-size: 13px; overflow-wrap: anywhere; }
 pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; max-height: 420px; overflow-y: auto; }

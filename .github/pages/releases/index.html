@@ -23,7 +23,7 @@
 .title-line h2 { font-size: 22px; }
 .stages { flex-wrap: wrap; margin-bottom: 12px; }
 .changes { margin: 12px 0 0; padding: 0; list-style: none; }
-.changes > li { display: grid; grid-template-columns: 112px 1fr; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--grid); }
+.changes > li { display: grid; grid-template-columns: 128px 1fr; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--grid); }
 .changes .ticket { color: var(--muted); font-size: 13px; padding-top: 1px; }
 .changes .title { display: flex; gap: 12px; justify-content: space-between; }
 .changes .title a { flex: none; font-size: 13px; }
@@ -45,7 +45,6 @@
 </div>
 <input class="search" id="search" type="search" placeholder="Which version has it? A ticket, a pull request or words" aria-label="Find a change" autocomplete="off" spellcheck="false" disabled>
 <div class="versions"><nav class="menu" id="menu"></nav><div id="version"></div></div>
-<p class="small">GitHub keeps runs for 7 days, this page keeps them for a year. Links of older runs open the pull request or the commit.</p>
 </main>
 <script src="../tools.js"></script>
 <script src="../jobs.js"></script>
@@ -59,6 +58,7 @@ const LOGGER = 'MindboxLogger';
 const SEARCH = 'search/';
 let releases, jobsError, publicApi, sizes;
 
+const NOT_KNOWN = { text: '–', sort: '' };
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
 
 function changesCard(box, title, note, changes, { page, isMixed } = {}) {
@@ -75,7 +75,7 @@ function changesCard(box, title, note, changes, { page, isMixed } = {}) {
     const titles = add(row, 'div');
     for (const change of group) {
       const line = add(titles, 'div', { class: 'title' });
-      const text = add(line, 'span', {}, change.title);
+      const text = add(line, 'span', {}, shortTitle(change.title));
       if (isMixed && !change.sdk) add(text, 'span', { class: 'small' }, ' · not SDK code');
       add(line, 'a', { href: pullLink(change.pr) }, `#${change.pr}`);
     }
@@ -171,7 +171,7 @@ function stageSwitch(box, release, current) {
 }
 
 function sdkTile(item) {
-  return ['SDK changes', count(inSdk(item).length, 'pull request'), sizeNote(item)];
+  return ['Pull requests in the SDK', number(inSdk(item).length), sizeNote(item)];
 }
 
 function otherChanges(box, item) {
@@ -250,7 +250,7 @@ function drawRelease(box, release) {
   if (failed?.length) {
     const card = add(box, 'div', { class: 'card' });
     add(card, 'h2', {}, 'Failed jobs');
-    add(card, 'p', {}, 'In the branches of the release and its candidates. The release went out after they were run again or fixed.');
+    add(card, 'p', {}, 'In the branches of the release and its candidates. The release went out after they were run again or fixed. GitHub keeps runs for 7 days, links of older ones open the pull request or the commit.');
     add(card, 'div', { class: 'scroll', id: 'release-failures' });
     table('release-failures', ['When', 'Job', 'Step', 'Errors', ''], failed.map(job => [
       runLink(job), link(`../ci/?period=all#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { sort: [0, true] });
@@ -374,8 +374,8 @@ function sizeOf(version, previous) {
 
 function growth(size, before, format) {
   if (before == null) return '';
-  const change = size - before, isSame = format(Math.abs(change)) === format(0);
-  return isSame ? { text: 'same', sort: 0 } : { text: `${change < 0 ? '−' : '+'}${format(Math.abs(change))}, ${changeOf(size, before, '%', false).text}`, sort: change, kind: change < 0 ? 'good' : 'bad' };
+  const change = size - before, isSame = format(Math.abs(change)) === format(0), share = changeOf(size, before, '%', false);
+  return isSame ? { text: 'same', sort: 0 } : { text: `${change < 0 ? '−' : '+'}${format(Math.abs(change))}, ${share.text}`, sort: change, kind: share.amount && share.state };
 }
 
 function drawSizeChart(box, rows) {
@@ -423,9 +423,9 @@ function drawProcess(card) {
   drawChoice(add(head, 'div'), [['stable', 'Stable'], ['all', 'With candidates']], choice.stages, value => { choose('stages', value); keepFocus(card, () => drawProcess(card)); });
   add(card, 'div', { class: 'scroll', id: 'process' });
   table('process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', isWithCandidates ? '#New SDK changes' : '#SDK changes', '#Failed jobs'], rows.map(({ release, version, published, state, changes, failed }, index) => [
-    { ...link(`#${version}`, version), state }, { text: fullDay(published), sort: time(published) }, rows[index + 1] ? daysCell(rows[index + 1].published, published) : '',
-    release?.candidates.length ? daysCell(release.candidates.at(-1).published, published) : '', release?.opened ? daysCell(release.opened, release.merged) : '',
-    release ? { text: publishing(release), sort: release.merged ? time(published) - time(release.merged) : '' } : '', changes.length, failed?.length ?? '–',
+    { ...link(`#${version}`, version), state }, { text: fullDay(published), sort: time(published) }, rows[index + 1] ? daysCell(rows[index + 1].published, published) : NOT_KNOWN,
+    release?.candidates.length ? daysCell(release.candidates.at(-1).published, published) : NOT_KNOWN, release?.opened ? daysCell(release.opened, release.merged) : NOT_KNOWN,
+    release ? { text: publishing(release), sort: release.merged ? time(published) - time(release.merged) : '' } : NOT_KNOWN, changes.length, failed?.length ?? NOT_KNOWN,
   ]), { targets: rows.map(({ version }) => `#${version}`), sort: [1, true] });
 }
 

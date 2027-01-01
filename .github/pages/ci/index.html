@@ -12,6 +12,7 @@
 .back { display: inline-block; margin-bottom: 8px; }
 .trend { width: 130px; padding-top: 4px; }
 .trend svg { margin: 0; }
+#flaky .small { white-space: nowrap; }
 .title-line h2 { font-size: 22px; }
 #push-title { margin: 20px 0 2px; font-size: 15px; }
 @media (max-width: 820px) { #durations, #growth, #steps, #progress, #pushes, #push { overflow-x: auto; } #durations svg, #growth svg, #steps svg, #progress svg, #pushes svg, #push svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
@@ -56,7 +57,7 @@
 <div class="legend"><span><i style="background:var(--gray)"></i>Until a machine is free</span><span><i style="background:var(--blue)"></i>The last check</span></div>
 <h3 id="push-title"></h3><p class="small" id="push-note"></p><div id="push"></div></div></div>
 <div class="card" id="integration-card"><h2>Integration</h2><p>Checks of the code and the jobs that keep this site. Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
-<div class="card" id="delivery-card"><h2>Delivery</h2><p>Releases of the SDK and builds of the PushOk test app. PushOk is built in GitLab: here is only the job that starts the build.</p><div class="scroll" id="delivery-list"></div></div>
+<div class="card" id="delivery-card"><h2>Delivery</h2><p>Jobs that publish the SDK and build the PushOk test app. How each version went out is in <a href="../releases/#compare">Releases compared</a>. PushOk is built in GitLab: here is only the job that starts the build.</p><div class="scroll" id="delivery-list"></div></div>
 <div class="card" id="quiet-card"><details><summary id="quiet-title"></summary><div class="scroll" id="quiet-list"></div></details></div>
 <div class="card"><h2>Latest failures</h2><p>In any job.</p><div class="scroll" id="failures"></div></div>
 </section>
@@ -90,7 +91,6 @@ const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: DEFAULT_PERIOD, where: 'all' });
 let coverage = [], testDays = [], timesOnDevelop = {};
 
-const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
 
 function shownTime() {
   const end = time(history.at(-1).started) + 1, [from, to] = choice.period.split('-').map(Number);
@@ -143,7 +143,7 @@ function jobTiles(last, before, isUnitTests) {
     const without = last.length - now.length, leftOut = counts === recorded && without ? `, without ${count(without, 'restored run')}` : '';
     if (!now.length) return [name, '–', during + leftOut];
     if (isAllTime) return [name, format(measure(now)), during + leftOut];
-    if (Math.min(now.length, then.length) < ENOUGH_RUNS) return [name, format(measure(now)), `too few runs to compare${leftOut}`];
+    if (Math.min(now.length, then.length) < ENOUGH_RUNS) return [name, format(measure(now)), `too few runs ${now.length < ENOUGH_RUNS ? during : `in the ${earlier}`} to compare${leftOut}`];
     return [name, format(measure(now)), `${format(measure(then))} in the ${earlier}${leftOut}`, null, null, changeOf(measure(now), measure(then), unit, moreIsBetter)];
   });
   const points = coverage.filter(point => point.coverage), now = points.at(-1);
@@ -267,7 +267,7 @@ function drawDurations(runs, changes) {
 
 const GROWTH = [
   ['Time of a run, min', job => job.seconds, '--fg', clock, [60, 120, 300, 600], false],
-  ['Number of tests', job => job.size.tests, '--blue', number, [500, 1000, 2000, 5000], true],
+  ['Number of tests', job => job.size.tests, '--blue', number, [500, 1000, 2000, 5000]],
   ['Lines of SDK code', job => job.size.sdk_lines, '--orange', number, [10000, 20000, 50000, 100000]],
 ];
 
@@ -308,21 +308,36 @@ function drawGrowth(runs) {
   zoomable(chart, [left + 8, width - right], [start, end], [time(measured[0].started), time(measured.at(-1).started) + 1], { left, right: width - right, top: 0, bottom: height - bottom });
 }
 
+function totalsOf(jobs) {
+  const totals = {};
+  for (const [name, seconds] of jobs.flatMap(job => job.steps)) totals[name] = (totals[name] || 0) + seconds;
+  return totals;
+}
+
+function stepColors(names, key) {
+  const ever = totalsOf(history.filter(job => job.key === key && passed(job))), ranked = Object.keys(ever).sort((a, b) => ever[b] - ever[a]), free = new Set(COLORS), colors = {};
+  for (const name of ranked.filter(name => names.includes(name))) {
+    const usual = COLORS[ranked.indexOf(name) % COLORS.length];
+    colors[name] = free.has(usual) ? usual : [...free][0];
+    free.delete(colors[name]);
+  }
+  return colors;
+}
+
 function drawSteps(runs) {
   const box = $('steps'), shown = runs.filter(job => passed(job) && job.steps.length).slice(-SHOWN_RUNS);
   box.replaceChildren();
   $('step-names').replaceChildren();
   $('steps-card').hidden = !shown.length;
   if (!shown.length) return;
-  const totals = {};
-  for (const [name, seconds] of shown.flatMap(job => job.steps)) totals[name] = (totals[name] || 0) + seconds;
-  const main = Object.keys(totals).sort((a, b) => totals[b] - totals[a]).slice(0, COLORS.length);
+  const totals = totalsOf(shown);
+  const main = Object.keys(totals).sort((a, b) => totals[b] - totals[a]).slice(0, COLORS.length), colors = stepColors(main, shown[0].key);
   const order = Object.keys(totals).filter(name => main.includes(name));
   const parts = job => {
     const times = {};
     for (const [name, seconds] of job.steps) times[name] = (times[name] || 0) + seconds;
     const other = job.steps.reduce((sum, [name, seconds]) => sum + (main.includes(name) ? 0 : seconds), 0);
-    return [[OTHER_STEPS, other, '--gray'], ...order.map(name => [name, times[name], COLORS[main.indexOf(name)]])].filter(([, seconds]) => seconds);
+    return [[OTHER_STEPS, other, '--gray'], ...order.map(name => [name, times[name], colors[name]])].filter(([, seconds]) => seconds);
   };
   const width = 1000, height = 266, left = 36, bottom = 24, top = 24;
   const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Steps of the last runs' });
@@ -349,7 +364,7 @@ function drawSteps(runs) {
       labelled = x;
     }
   });
-  const legend = order.map(name => [name, COLORS[main.indexOf(name)]]);
+  const legend = order.map(name => [name, colors[name]]);
   if (Object.keys(totals).length > main.length) legend.push([OTHER_STEPS, '--gray']);
   for (const [name, color] of legend) {
     const item = add($('step-names'), 'span');
@@ -362,7 +377,7 @@ function drawFlaky() {
   const rows = flakyTests().map(({ name, failures, fixes, state: [color, title, note] }) => {
     const last = failures.at(-1);
     return [testCell(name, failures), { draw: cell => { add(cell, 'span', { class: `state ${color}` }, title); add(cell, 'div', { class: 'small' }, note); } },
-      failures.length || '–', last ? runLink(last) : 'not saved', fixes.map(fix => link(pullLink(fix.pr), `🩹 #${fix.pr}, ${fullMoment(fix.merged)}${fix.develop ? '' : ', not in develop yet'}`)), color, last?.started || fixes[0].merged];
+      failures.length || '–', last ? runLink(last) : 'not saved', fixes.map(fix => link(pullLink(fix.pr), `🩹\u00a0#${fix.pr},\u00a0${fullDay(fix.merged)}${fix.develop ? '' : ', not in develop yet'}`)), color, last?.started || fixes[0].merged];
   });
   const order = ['outdated', 'unsupported', 'supported', 'gone'];
   rows.sort((a, b) => order.indexOf(a[5]) - order.indexOf(b[5]) || time(b[6]) - time(a[6]));
@@ -518,7 +533,7 @@ function waitingTiles(pushes, before) {
     [`Median of ${count(pushes.length, 'push', 'pushes')}`, list => median(list.map(push => push.total))],
     ['90% of pushes wait less than', list => percentile90(list.map(push => push.total))],
     ['Of it, until a machine is free', list => median(list.map(push => push.queue))],
-  ].map(([name, measure]) => [name, clock(measure(pushes)), isComparable ? `${clock(measure(before))} in the ${earlier}` : isAllTime ? during : 'too few pushes to compare', null, null,
+  ].map(([name, measure]) => [name, clock(measure(pushes)), isComparable ? `${clock(measure(before))} in the ${earlier}` : isAllTime ? during : `too few pushes ${pushes.length < ENOUGH_RUNS ? during : `in the ${earlier}`} to compare`, null, null,
     isComparable && changeOf(measure(pushes), measure(before), '%', false)]);
 }
 

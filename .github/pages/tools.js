@@ -20,6 +20,7 @@ const number = value => value.toLocaleString('en-GB');
 const count = (value, one, many = `${one}s`) => `${number(value)} ${value === 1 ? one : many}`;
 const days = (from, to) => count(Math.round((time(to) - time(from)) / DAY), 'day');
 const link = (href, text, sort) => ({ href, text: String(text), sort });
+const shortTitle = title => title.replace(/^MOBILE-0000: /, '').replace(/^([A-Z]+-\d+: )?\[\d+\] /, '$1').replaceAll('`', '');
 const pullLink = pull => `${REPOSITORY}/pull/${pull}`;
 const sorting = {};
 document.querySelectorAll('[data-icon]').forEach(node => node.prepend(icon(node.dataset.icon)));
@@ -94,7 +95,7 @@ function fill(cell, value) {
   } else if (value?.draw) value.draw(cell);
   else if (value?.kind) add(cell, 'span', { class: `soft ${value.kind}` }, value.text);
   else if (value?.text != null) cell.append(value.text);
-  else cell.append(value ?? '');
+  else cell.append(typeof value === 'number' ? number(value) : value ?? '');
 }
 
 const sortValue = value => Array.isArray(value) ? sortValue(value[0]) : value?.sort ?? value?.text ?? value?.code ?? value ?? '';
@@ -164,7 +165,7 @@ function drawTiles(box, tiles) {
 }
 
 function drawDays(chart, first, last, x, y, format = day) {
-  const room = format(first).length * LETTER * 1.5 + 8, ticks = Math.max(1, Math.min(7, Math.floor((x(last) - x(first)) / room)));
+  const room = format(first).length * LETTER * 1.5 + 24, ticks = Math.max(1, Math.min(7, Math.floor((x(last) - x(first)) / room)));
   let previousDay = '';
   for (let tick = 0; tick <= ticks; tick++) {
     const at = first + (last - first) * tick / ticks;
@@ -246,15 +247,14 @@ function drawChoice(box, options, chosen, choose) {
 }
 
 function drawMarks(chart, marks, { x, left, right, top, bottom }) {
+  const shown = marks.map(mark => ({ ...mark, place: x(mark.at) })).filter(({ place }) => place >= left && place <= right);
+  for (const { place } of shown) add(chart, 'line', { x1: place, x2: place, y1: top - 14, y2: bottom, stroke: 'var(--muted)', 'stroke-dasharray': '3 3' });
   let labelStart = right + 20;
-  for (const { at, label, about, href } of marks.toReversed()) {
-    const place = x(at), start = place - label.length * LETTER - 4;
-    if (place < left || place > right) continue;
-    const mark = add(chart, 'g');
-    add(mark, 'line', { x1: place, x2: place, y1: top - 14, y2: bottom, stroke: 'var(--muted)', 'stroke-dasharray': '3 3' });
+  for (const { place, label, about, href } of shown.toReversed()) {
+    const start = place - label.length * LETTER - 4, mark = add(chart, 'g');
     add(mark, 'line', { x1: place, x2: place, y1: top - 20, y2: top, stroke: 'transparent', 'stroke-width': 14 });
     if (place < labelStart - 8 && start >= left) {
-      add(mark, 'text', { x: place - 5, y: top - 8, 'text-anchor': 'end' }, label);
+      add(mark, 'text', { x: place - 5, y: top - 8, 'text-anchor': 'end', class: 'label' }, label);
       labelStart = start;
     }
     interactive(mark, about, href);
