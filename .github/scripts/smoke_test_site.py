@@ -14,7 +14,7 @@ from urllib.parse import unquote
 
 # What the page draws only with data: a table without rows and a chart without runs say so in words.
 DRAWN = {
-    "": ["api .value", "coverage .value", "ci .value", "releases .value", "attention p"],
+    "": ["api .value", "coverage .value", "ci .value", "releases .value", "attention .summary"],
     "ci/": ["tiles .card"],
     "ci/?period=all#tests": ["durations circle", "shifts td", "growth circle", "steps rect"],
     "ci/?period=all#health": ["progress-tiles .card", "progress rect", "slowest td"],

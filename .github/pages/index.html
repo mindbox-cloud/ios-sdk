@@ -30,7 +30,7 @@ main { padding-top: 72px; }
 <div class="pages">
 <script src="site.js"></script>
 </div>
-<div class="card" id="attention" hidden><h2>Needs attention</h2><p id="attention-note"></p></div>
+<div class="card" id="attention" hidden><h2>Needs attention</h2></div>
 </main>
 <script src="tools.js"></script>
 <script src="jobs.js"></script>
@@ -45,7 +45,9 @@ const COVERAGE_FALL = .5;
 const STALE_DAYS = 2;
 const isRecent = (value, period) => time(value) > Date.now() - period * DAY;
 
-function drawAttention({ releases, next }, points, { updated }) {
+const shareOf = files => { const lines = Object.values(files); return 100 * lines.reduce((sum, [covered]) => sum + covered, 0) / lines.reduce((sum, [, all]) => sum + all, 0); };
+
+function drawAttention({ releases, next }, { points, releases: measured }, { updated }) {
   const found = [], notice = (state, text, href, page) => found.push([state, text, href, page]), [latest] = releases, candidate = next.candidates.at(-1);
   if (!isRecent(updated, STALE_DAYS)) notice('outdated', `The data is old: it was last updated on ${fullDay(updated)}`, `${REPOSITORY}/actions/workflows/ci-history.yml`, 'CI history');
   for (const key of names.required) {
@@ -59,13 +61,13 @@ function drawAttention({ releases, next }, points, { updated }) {
   if (shift && isRecent(shift.job.started, RECENT_DAYS) && middleOf(shift.after) > middleOf(shift.before)) {
     notice('unsupported', `Unit tests got slower since ${shift.job.pr ? `#${shift.job.pr}` : fullDay(shift.job.started)}: ${clock(middleOf(shift.before))} → ${clock(middleOf(shift.after))}`, 'ci/#tests', 'What changed the time');
   }
-  const atRelease = points.findLast(point => time(point.ts) < time(latest.published));
+  const atRelease = measured[latest.version]?.files || {};
   for (const [target, value] of Object.entries(points.at(-1).targets)) {
-    const fall = atRelease?.targets[target] - value;
+    const fall = atRelease[target] ? shareOf(atRelease[target]) - value : 0;
     if (fall >= COVERAGE_FALL) notice('unsupported', `Test coverage of ${target.replace('.framework', '')} fell by ${fall.toFixed(1)} points since ${latest.version}`, 'coverage/', 'Test coverage');
   }
   if (candidate && !isRecent(candidate.published, CANDIDATE_DAYS)) notice('unsupported', `${candidate.tag} has waited for its release for ${days(candidate.published, new Date().toISOString())}`, 'releases/#next', 'Next release');
-  $('attention-note').textContent = found.length ? 'Found in the data of the last night.' : 'Nothing: develop is green, there are no new flaky tests, and neither the time of the tests nor the coverage got worse.';
+  add($('attention'), 'p', { class: 'summary' }, found.length ? 'Found in the data of the last night.' : 'Nothing: develop is green, there are no new flaky tests, and neither the time of the tests nor the coverage got worse.');
   const list = found.length && add($('attention'), 'ul');
   for (const [state, text, href, page] of found) {
     const row = add(list, 'li');
@@ -76,7 +78,10 @@ function drawAttention({ releases, next }, points, { updated }) {
 }
 
 const loaded = [load(`${DATA}releases.json`), load(`${DATA}coverage.json`), loadJobs()];
-Promise.all(loaded).then(([releases, { points }, saved]) => drawAttention(releases, points, saved)).catch(() => {});
+Promise.all(loaded).then(data => drawAttention(...data)).catch(() => {
+  add($('attention'), 'p', {}, 'Not checked: some of the data did not load. Reload the page.');
+  $('attention').hidden = false;
+});
 loaded[0].then(({ releases, next }) => {
   const [latest] = releases, [current, previous] = minorVersions(releases);
   $('now').replaceChildren();
