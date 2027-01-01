@@ -107,9 +107,10 @@ let names, history = [], flakyFixes = [], goneTests = [], coverage = [], release
 const clock = seconds => seconds == null ? '–' : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 const hourAndMinute = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 const moment = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
-const fullMoment = value => `${fullDay(value)}, ${new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}`;
+const fullMoment = value => `${fullDay(value)}, ${hourAndMinute(value)}`;
+
 function shownTime() {
-  const end = time(history.at(-1).started), [from, to] = choice.period.split('-').map(Number);
+  const end = time(history.at(-1).started) + 1, [from, to] = choice.period.split('-').map(Number);
   if (choice.period === 'all') return { isAllTime: true, from: 0, to: end, before: runs => `${runs} runs before`, during: '' };
   if (to) return { from, to, before: () => 'same time before', during: 'in the chosen time' };
   return { from: end - from * DAY, to: end, before: () => from === 1 ? 'day before' : `${from} days before`, during: `in the last ${from === 1 ? 'day' : `${from} days`}` };
@@ -119,9 +120,9 @@ function drawTimes(chart, first, last, x, y) {
   drawDays(chart, first, last, x, y, last - first > SHORT_RANGE_DAYS * DAY ? day : moment);
 }
 
-function zoomable(chart, [left, right], [first, last], area) {
-  const at = place => Math.round(first + Math.min(1, Math.max(0, (place - left) / (right - left))) * (last - first));
-  selectable(chart, { ...area, choose: (from, to) => setPeriod(`${at(from)}-${at(to)}`) });
+function zoomable(chart, [left, right], [first, last], [start, end], area) {
+  const at = place => place <= left ? start : place >= right ? end : Math.round(first + (place - left) / (right - left) * (last - first));
+  selectable(chart, { ...area, choose: (from, to) => at(from) < at(to) && setPeriod(`${at(from)}-${at(to)}`) });
 }
 
 const setPeriod = value => { choose('period', value); draw(); };
@@ -171,19 +172,19 @@ function describe(job) {
 function jobTiles(runs, runsBefore, isUnitTests) {
   const { isAllTime, before: earlier, during } = shownTime();
   const last = isAllTime ? runs.slice(-COMPARED_RUNS) : runs, before = isAllTime ? runs.slice(-2 * COMPARED_RUNS, -COMPARED_RUNS) : runsBefore;
-  const seconds = jobs => jobs.filter(passed).map(job => job.seconds);
+  const all = () => true, seconds = jobs => jobs.map(job => job.seconds);
   const measures = [
-    [isAllTime ? `Median of the last ${last.length} runs` : `Median of ${count(last.length, 'run')}`, jobs => median(seconds(jobs)), clock, '%', false],
-    ['90% of runs are faster than', jobs => percentile90(seconds(jobs)), clock, '%', false],
-    ['Passed', jobs => Math.floor(100 * jobs.filter(passed).length / jobs.length), value => `${value}%`, 'points', true],
-    ['Longest wait for a machine', jobs => Math.max(...jobs.map(job => job.queue || 0)), clock, '%', false],
+    [isAllTime ? `Median of the last ${last.length} runs` : `Median of ${count(last.length, 'run')}`, passed, jobs => median(seconds(jobs)), clock, '%', false],
+    ['90% of runs are faster than', passed, jobs => percentile90(seconds(jobs)), clock, '%', false],
+    ['Passed', all, jobs => Math.floor(100 * jobs.filter(passed).length / jobs.length), value => `${value}%`, 'points', true],
+    ['Longest wait for a machine', all, jobs => Math.max(...jobs.map(job => job.queue || 0)), clock, '%', false],
   ];
-  if (isUnitTests) measures.splice(2, 0, ['Took over 15 minutes', jobs => jobs.filter(job => job.seconds > LONG_RUN).length, String, '', false]);
-  const tiles = measures.map(([name, measure, format, unit, moreIsBetter]) => {
-    if (!last.length) return [name, '–', during];
-    const now = measure(last);
-    if (before.length < ENOUGH_RUNS) return [name, format(now), during];
-    return [name, format(now), `${format(measure(before))} in the ${earlier(before.length)}`, null, null, changeOf(now, measure(before), unit, moreIsBetter)];
+  if (isUnitTests) measures.splice(2, 0, ['Took over 15 minutes', all, jobs => jobs.filter(job => job.seconds > LONG_RUN).length, String, '', last.length === before.length ? false : null]);
+  const tiles = measures.map(([name, counts, measure, format, unit, moreIsBetter]) => {
+    const now = last.filter(counts), then = before.filter(counts);
+    if (!now.length) return [name, '–', during];
+    if (Math.min(now.length, then.length) < ENOUGH_RUNS) return [name, format(measure(now)), 'too few runs to compare'];
+    return [name, format(measure(now)), `${format(measure(then))} in the ${earlier(before.length)}`, null, null, changeOf(measure(now), measure(then), unit, moreIsBetter)];
   });
   const points = coverage.filter(point => point.coverage), now = points.at(-1);
   if (isUnitTests && now) {
@@ -211,7 +212,7 @@ function markOf(changes) {
   const { text } = changes.find(change => change.isMain) || changes[0], days = [...new Set(changes.map(change => day(change.at)))];
   return {
     at: changes[0].at, label: text + (changes.length > 1 ? ` and ${changes.length - 1} more` : ''),
-    about: { title: days.length > 1 ? `${days[0]} – ${days.at(-1)}` : days[0], rows: changes.map(change => [hourAndMinute(change.at), change.text]) },
+    about: { title: days.length > 1 ? `${days[0]} – ${days.at(-1)}` : days[0], rows: changes.map(change => [(days.length > 1 ? moment : hourAndMinute)(change.at), change.text]) },
   };
 }
 
@@ -237,12 +238,13 @@ const spanPath = (spans, x, y) => spans.map((span, index) => `${index && span.nu
 function drawDurations(runs, changes) {
   const box = $('durations');
   box.replaceChildren();
-  if (!runs.length) return add(box, 'p', { style: 'margin-top:12px' }, 'No runs in this period.');
+  if (!runs.length) return add(box, 'p', { style: 'margin-top:12px' }, 'No runs saved in this period.');
   const width = 1000, height = 300, left = 36, bottom = 26, top = 34;
   const longest = Math.max(...runs.map(job => job.seconds)) / 60;
   const step = niceStep(longest, [.05, .1, .25, .5, 1, 2, 5, 10, 15, 30]), limit = Math.ceil(longest / step) * step;
   const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Duration of each run over time' });
-  const first = time(runs[0].started), newest = time(runs.at(-1).started), last = newest + Math.max(HOUR / 60, Math.min(3 * HOUR, (newest - first) / 50));
+  const { isAllTime, from, to } = shownTime(), oldest = time(runs[0].started), newest = time(runs.at(-1).started);
+  const [first, last] = isAllTime ? [oldest, newest + Math.max(HOUR / 60, Math.min(3 * HOUR, (newest - oldest) / 50))] : [from, to];
   const x = at => left + 8 + (at - first) / (last - first) * (width - left - 24);
   const y = seconds => height - bottom - seconds / 60 / limit * (height - bottom - top);
   for (let line = 0; line <= Math.round(limit / step); line++) {
@@ -252,12 +254,12 @@ function drawDurations(runs, changes) {
   }
   if (step >= 1) add(chart, 'text', { x: 0, y: 10 }, 'min');
   drawTimes(chart, first, last, x, height - 6);
-  zoomable(chart, [left + 8, width - 16], [first, last], { left, right: width, top, bottom: height - bottom });
+  zoomable(chart, [left + 8, width - 16], [first, last], [first, Math.ceil(last)], { left, right: width, top, bottom: height - bottom });
   for (const [from, to] of gaps(runs.map(job => time(job.started)))) {
     add(chart, 'text', { x: (x(from) + x(to)) / 2, y: height / 2, 'text-anchor': 'middle' }, 'no runs saved');
   }
   const close = [];
-  for (const change of changes) {
+  for (const change of changes.filter(change => change.at >= first && change.at <= last)) {
     if (close.length && x(change.at) - x(close.at(-1)[0].at) < MARK_DISTANCE) close.at(-1).push(change);
     else close.push([change]);
   }
@@ -316,7 +318,7 @@ function drawGrowth(runs) {
     interactive(add(chart, 'rect', { x: from, y: 0, width: to - from, height: height - bottom, fill: 'transparent' }), { title: `${{ week: `Week of ${day(span.at)}`, day: day(span.at), hour: moment(span.at) }[spanOf().name]}, ${count(span.jobs.length, 'run')}`, rows });
   });
   drawTimes(chart, start, end, x, height - 4);
-  zoomable(chart, [left + 8, width - right], [start, end], { left, right: width - right, top: 0, bottom: height - bottom });
+  zoomable(chart, [left + 8, width - right], [start, end], [time(measured[0].started), time(measured.at(-1).started) + 1], { left, right: width - right, top: 0, bottom: height - bottom });
 }
 
 function drawSteps(runs) {
@@ -443,15 +445,15 @@ function drawJob(key, jobs, jobsBefore) {
   const runs = jobs.filter(job => job.key === key), isUnitTests = key === names.unitTests;
   $('job-title').textContent = nameOf(key);
   $('job-workflow').textContent = workflowOf(key);
-  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''} Drag across the chart to zoom in.`;
+  $('durations-note').textContent = `${isUnitTests ? 'The job builds the SDK and runs its tests. ' : ''}Each dot is one run, the line is the median of ${spanOf().name === 'hour' ? 'an' : 'a'} ${spanOf().name}.${isUnitTests ? ' Dashed lines mark changes of tools.' : ''}${matchMedia('(pointer: fine)').matches ? ' Drag across the chart to zoom in.' : ''}`;
   drawTiles($('tiles'), jobTiles(runs, jobsBefore.filter(job => job.key === key), isUnitTests));
-  drawDurations(runs, isUnitTests ? toolChanges(runs) : []);
+  drawDurations(runs, isUnitTests ? toolChanges(history.filter(job => job.key === key)) : []);
   drawGrowth(runs);
   drawSteps(runs);
   $('test-cards').hidden = !isUnitTests;
   if (isUnitTests) drawTests(runs);
   table('job-failures', ['When', 'Pull request or branch', 'Step', 'Errors', ''], runs.filter(job => !passed(job)).reverse().slice(0, 20)
-    .map(job => [runLink(job), source(job), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { empty: 'No failures in this period.', sort: [0, true] });
+    .map(job => [runLink(job), source(job), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { empty: runs.length ? 'No failures in this period.' : 'No runs saved in this period.', sort: [0, true] });
 }
 
 function drawTrend(cell, jobs) {
@@ -722,7 +724,7 @@ function draw() {
   const { from, to } = shownTime();
   const finished = history.filter(job => job.result !== 'cancelled'
     && (choice.where === 'all' || (choice.where === 'develop' ? job.branch === 'develop' : job.event === 'pull_request')));
-  const between = (from, to) => finished.filter(job => time(job.started) > from && time(job.started) <= to);
+  const between = (from, to) => finished.filter(job => time(job.started) >= from && time(job.started) < to);
   const jobs = between(from, to);
   if (section === 'jobs') drawJobs(jobs);
   else drawJob(key, jobs, between(2 * from - to, from));

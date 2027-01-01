@@ -189,6 +189,7 @@ function selectable(chart, { left, right, top, bottom, choose }) {
       addEventListener('click', ignoreClick, true);
       setTimeout(() => removeEventListener('click', ignoreClick, true));
       const end = place(event);
+      if (Math.abs(end - start) < 8) return;
       choose(Math.min(start, end), Math.max(start, end));
     }, { signal });
   });
