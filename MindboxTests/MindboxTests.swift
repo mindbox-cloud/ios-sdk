@@ -207,26 +207,50 @@ class MindboxTests: XCTestCase {
     }
 }
 
+// MARK: - Notification status
+
+extension MindboxTests {
+
+    func testNotificationStatusThatHasNotChangedSendsNothing() {
+        initializeCoreController()
+
+        coreController.checkNotificationStatus()
+        controllerQueue.sync { }
+
+        XCTAssertEqual(try databaseRepository.countEvents(), 0)
+
+        persistenceStorage.isNotificationsEnabled?.toggle()
+        coreController.checkNotificationStatus()
+        controllerQueue.sync { }
+
+        XCTAssertEqual(try databaseRepository.query(fetchLimit: 5).map(\.type), [.infoUpdated], "Only a changed status is sent")
+    }
+}
+
 // MARK: - PushTokenKeepalive
 
 extension MindboxTests {
     
-    func testSendKeepaliveAfterInstallation() {
+    func testSendKeepaliveAfterInstallation() throws {
         XCTAssertFalse(persistenceStorage.isInstalled)
         XCTAssertNil(persistenceStorage.lastInfoUpdateDate)
         XCTAssertNil(persistenceStorage.applicationInfoUpdateVersion)
         
+        let installationStart = Date()
         initializeCoreController()
-        XCTAssertNotNil(persistenceStorage.lastInfoUpdateDate, "It should have been updated with the `ApplicationInstalled` event")
+        let installationDate = try XCTUnwrap(persistenceStorage.lastInfoUpdateDate, "It should have been updated with the `ApplicationInstalled` event")
+        XCTAssertTrue((installationStart...Date()).contains(installationDate), "It must be the moment of the installation")
         
         persistenceStorage.lastInfoUpdateDate = Date(timeIntervalSinceNow: -3)
         
         let pushToken = "0.00:00:02"
+        let keepaliveStart = Date()
         sendPushTokenKeepaliveNotification(with: pushToken)
         
         controllerQueue.sync { }
         
-        XCTAssertNotNil(persistenceStorage.lastInfoUpdateDate)
+        let keepaliveDate = try XCTUnwrap(persistenceStorage.lastInfoUpdateDate)
+        XCTAssertTrue((keepaliveStart...Date()).contains(keepaliveDate), "The next interval must count from this keepalive")
         XCTAssertNotNil(persistenceStorage.applicationInfoUpdateVersion)
         XCTAssertEqual(persistenceStorage.applicationInfoUpdateVersion, 1, "InfoUpdate must be incremented")
         
