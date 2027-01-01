@@ -190,7 +190,7 @@ function drawNext(box, next) {
   ]);
   const changes = inSdk(next);
   if (candidate) {
-    changesCard(box, `Not in ${candidate} yet`, 'SDK changes merged to develop after the release candidate.', notIn(next.candidates.at(-1), changes));
+    changesCard(box, `Added after ${candidate}`, 'SDK changes in develop that the release candidate does not have.', notIn(next.candidates.at(-1), changes));
     changesCard(box, `Already in ${candidate}`, 'SDK changes that can be tested in the release candidate.', inSdk(next.candidates.at(-1)));
   } else changesCard(box, 'Changes in the SDK', 'Merged to develop.', changes);
   otherChanges(box, next);
