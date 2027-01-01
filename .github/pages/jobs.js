@@ -25,13 +25,15 @@ function currentKey(workflow, name) {
   return jobs[key] || key;
 }
 
+function currentStep(name) {
+  const [, post, plain] = name.match(/^(Post )?(.*?)(?:@[0-9a-f]{40})?$/);
+  return `${post || ''}${names.renamed.steps[plain] || plain}`;
+}
+
 function applyNames(job) {
-  const { steps } = names.renamed;
   job.key = currentKey(job.workflow, job.name);
-  job.steps = (job.steps || []).map(([name, seconds]) => {
-    const [, post, plain] = name.match(/^(Post )?(.*?)(?:@[0-9a-f]{40})?$/), current = `${post || ''}${steps[plain] || plain}`;
-    return [name === job.whole_step ? `${current}, with the build` : current, seconds];
-  });
+  job.steps = (job.steps || []).map(([name, seconds]) => [`${currentStep(name)}${name === job.whole_step ? ', with the build' : ''}`, seconds]);
+  if (job.failed_step) job.failed_step = currentStep(job.failed_step);
 }
 
 const nameOf = key => key === names.unitTests ? 'Unit tests' : key.split(' / ').at(-1);
