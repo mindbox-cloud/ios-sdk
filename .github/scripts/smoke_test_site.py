@@ -62,7 +62,7 @@ def find_problems(browser, address, blocks):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         try:
             opened = subprocess.run(
-                [browser, "--headless=new", f"--user-data-dir={profile}", "--enable-logging=stderr", "--virtual-time-budget=15000", "--dump-dom", address],
+                [browser, "--headless=new", "--use-mock-keychain", f"--user-data-dir={profile}", "--enable-logging=stderr", "--virtual-time-budget=15000", "--dump-dom", address],
                 capture_output=True, text=True, timeout=90)
         except subprocess.TimeoutExpired:
             return ["the browser did not finish in 90 seconds"]
