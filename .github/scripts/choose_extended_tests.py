@@ -6,7 +6,7 @@ from pathlib import Path
 
 WORKFLOW = "extended-tests.yml"
 CHECKS = [
-    {"name": "Runtime checks", "plan": "RuntimeChecks", "night": "17 22 * * *"},
+    {"name": "Runtime checks", "plan": "RuntimeChecks", "night": "17 22 * * *", "before_release": True},
     {"name": "Guard Malloc", "plan": "GuardMalloc", "night": "47 22 * * *"},
     {"name": "Regional formats", "plan": "RegionalFormats", "night": "17 22 * * *"},
     {"name": "ThreadSanitizer", "plan": "ThreadSanitizer", "night": "47 22 * * *", "before_release": True},
