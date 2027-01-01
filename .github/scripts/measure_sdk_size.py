@@ -111,8 +111,9 @@ def main(path, parts_path, releases, minutes):
             before = known.get(xcode, {})
             size, by_file = {"failed": before.get("failed", 0) + 1 if before.get("sha", develop) == develop else 1}, None
         if ref == DEVELOP:
-            known.clear()
-            parts.pop(ref, None)
+            if by_file or any(size["sha"] != develop for size in known.values()):
+                known.clear()
+                parts.pop(ref, None)
             size["sha"] = develop
         if by_file or "app" not in known.get(xcode, {}):
             known[xcode] = size
