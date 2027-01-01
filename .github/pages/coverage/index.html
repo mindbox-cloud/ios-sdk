@@ -228,6 +228,7 @@ addEventListener('hashchange', () => {
   const version = currentRelease(), wasInFolders = document.activeElement.closest('#folders, #path');
   drawFolders(version && pairs(version));
   if (wasInFolders) document.querySelector('#path a, #folders a')?.focus({ preventScroll: true });
+  showPlace(scrollY);
 });
 Promise.all([load(`${DATA}coverage.json`), load(`${DATA}releases.json`).catch(() => ({ releases: [] }))]).then(loaded => {
   points = loaded[0].points;
@@ -242,6 +243,7 @@ Promise.all([load(`${DATA}coverage.json`), load(`${DATA}releases.json`).catch(()
   updated.append(`, ${new Date(ts).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })} Moscow time. The tests themselves are not counted.`);
   $('page').hidden = false;
   draw();
+  showPlace();
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>
 </body>

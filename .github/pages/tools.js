@@ -267,6 +267,30 @@ function choiceInAddress(defaults) {
   return [choice, (name, value) => {
     choice[name] = value;
     const changed = new URLSearchParams(Object.entries(choice).filter(([key, current]) => current !== defaults[key]));
-    window.history.replaceState(null, '', `${location.pathname}${changed.size ? `?${changed}` : ''}${location.hash}`);
+    window.history.replaceState(window.history.state, '', `${location.pathname}${changed.size ? `?${changed}` : ''}${location.hash}`);
   }];
 }
+
+let isPlaced = false, placeTimer;
+
+function rememberPlace() {
+  clearTimeout(placeTimer);
+  const open = [...document.querySelectorAll('details')].flatMap((details, index) => details.open ? [index] : []);
+  if (isPlaced) window.history.replaceState({ top: scrollY, open }, '');
+}
+
+function showPlace(usual = 0) {
+  const { top = usual, open = [] } = window.history.state || {}, all = document.querySelectorAll('details');
+  window.history.scrollRestoration = 'manual';
+  isPlaced = true;
+  for (const index of open) all[index]?.setAttribute('open', '');
+  scrollTo(0, top);
+}
+
+addEventListener('scroll', () => {
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(rememberPlace, 200);
+});
+addEventListener('popstate', () => clearTimeout(placeTimer));
+addEventListener('pagehide', rememberPlace);
+for (const name of ['click', 'toggle']) document.addEventListener(name, rememberPlace, true);
