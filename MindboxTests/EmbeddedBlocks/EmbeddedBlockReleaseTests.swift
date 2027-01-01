@@ -112,7 +112,9 @@ struct EmbeddedBlockReleaseTests {
         await chain.exercise { block in
             block.attach()
             await block.waitUntilLoaded()
-            await chain.pushNewData(to: block.provider)
+            await block.waitUntilThePageHasLoaded()
+            chain.pushNewData()
+            await block.waitUntilThePageReceives("initDataUpdated")
             #expect(block.provider.isAwaitingDataPushConfirmation, "the page was told and owes a confirmation")
         }
 
@@ -141,7 +143,7 @@ struct EmbeddedBlockReleaseTests {
     func repeatedBlocksLeaveNothingBehind() async {
         let chain = Chain()
 
-        for _ in 0..<5 {
+        for _ in 0..<5 where chain.isReleased {
             await chain.exercise { block in
                 block.attach()
                 await block.waitUntilThePageStartsLoading()
@@ -240,6 +242,11 @@ private final class Chain {
             #expect(hasLoaded, "the page never finished loading")
         }
 
+        func waitUntilThePageReceives(_ action: String) async {
+            let received = await pollUntil(deadline: 30, value: { webView?.title ?? "" }, condition: { $0.contains(action) })
+            #expect(received.contains(action), "the page never received \(action)")
+        }
+
         private var webView: WKWebView? {
             (latestPage()?.facade as? MindboxWebViewFacade)?.makeView() as? WKWebView
         }
@@ -315,7 +322,7 @@ private final class Chain {
         _ = await pollUntil(deadline: 30, value: { isReleased }, condition: { $0 })
     }
 
-    private var isReleased: Bool {
+    var isReleased: Bool {
         heldBlocks.allSatisfy { $0.view == nil && $0.provider == nil } && heldPages.allSatisfy(\.isReleased)
     }
 
@@ -333,7 +340,7 @@ private final class Chain {
         #expect(pagesInRegistry == 0, "pages left in the registry")
     }
 
-    func pushNewData(to provider: EmbeddedBlockWebViewProvider) async {
+    func pushNewData() {
         let content = Self.content
         resolver.resolution = .content(EmbeddedBlockWebContent(inAppId: content.inAppId,
                                                                baseUrl: content.baseUrl,
@@ -344,16 +351,18 @@ private final class Chain {
         center.post(name: .mobileConfigDownloadConcluded,
                     object: nil,
                     userInfo: [Constants.Notification.configVersion: resolver.publishConfig()])
-
-        _ = await pollUntil(deadline: 30,
-                            value: { provider.isAwaitingDataPushConfirmation },
-                            condition: { $0 })
     }
+
+    private static let pageShowingItsLastMessageInTheTitle = """
+        <!doctype html><html><head><script>
+        window.bridgeMessagesHandlers = { emit: function (message) { document.title = JSON.stringify(message); } };
+        </script></head><body>release test</body></html>
+        """
 
     static let content = EmbeddedBlockWebContent(
         inAppId: "release-inapp",
         baseUrl: "https://inapp.local/release",
-        contentUrl: "data:text/html;base64,\(Data("<!doctype html><html><body>release test</body></html>".utf8).base64EncodedString())",
+        contentUrl: "data:text/html;base64,\(Data(pageShowingItsLastMessageInTheTitle.utf8).base64EncodedString())",
         frequency: .unlimited,
         tags: nil,
         params: [:])

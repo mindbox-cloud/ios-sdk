@@ -164,7 +164,7 @@ private extension VersioningTestCase {
     func waitForControllerQueue() {
         let handled = expectation(description: "Controller queue has handled the calls made so far")
         Mindbox.shared.coreController?.controllerQueue.async { handled.fulfill() }
-        wait(for: [handled], timeout: 60)
+        wait(for: [handled], timeout: 30)
     }
 
     func setupCyclicStatusProvider() {

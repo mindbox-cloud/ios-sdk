@@ -271,13 +271,14 @@ struct InAppConfigurationManagerTests {
     private func waitUntil(_ condition: @autoclosure () -> Bool,
                            sourceLocation: SourceLocation = #_sourceLocation) async throws {
         let isMet = await pollUntil(value: condition, condition: { $0 })
-        #expect(isMet, "gave up after 60 s", sourceLocation: sourceLocation)
+        try #require(isMet, "gave up after 30 s", sourceLocation: sourceLocation)
     }
 
-    private func letQueuedWorkFinish() async {
-        await withCheckedContinuation { continuation in
-            manager.handleInapps(event: nil) { _ in continuation.resume() }
-        }
+    private func letQueuedWorkFinish() async throws {
+        let isAnswered = Locked(wrappedValue: false)
+        manager.handleInapps(event: nil) { _ in isAnswered.wrappedValue = true }
+        let hasFinished = await pollUntil(value: { isAnswered.wrappedValue }, condition: { $0 })
+        try #require(hasFinished, "the pass queued last was never answered")
     }
 
     @Test("A caller arriving before the config is answered when it lands")
@@ -723,7 +724,7 @@ struct InAppConfigurationManagerTests {
         manager.selectInappForPlace("stories-list-container", trigger: nil) { answer, _, sessionEpoch, _ in
             answers.append((answer.inapp?.inAppId, sessionEpoch))
         }
-        await letQueuedWorkFinish()
+        try await letQueuedWorkFinish()
         #expect(answers.isEmpty, "the place must not be answered from the previous session's config")
 
         manager.prepareConfiguration()
@@ -891,7 +892,7 @@ struct InAppConfigurationManagerTests {
             answers.append((answer, sessionEpoch))
         }
         api.deliver(.data(try fixtureData()))
-        await letQueuedWorkFinish()
+        try await letQueuedWorkFinish()
         #expect(answers.isEmpty, "the superseded download must not answer the waiting place")
 
         api.deliver(.empty)

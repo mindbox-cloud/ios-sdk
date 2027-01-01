@@ -71,9 +71,10 @@ struct InAppWebViewPrewarmServiceTests {
         }
     }
 
-    private func waitUntil(_ condition: @autoclosure () -> Bool) async throws {
+    private func waitUntil(_ condition: @autoclosure () -> Bool,
+                           sourceLocation: SourceLocation = #_sourceLocation) async throws {
         let isMet = await pollUntil(value: condition, condition: { $0 })
-        #expect(isMet)
+        try #require(isMet, "gave up after 30 s", sourceLocation: sourceLocation)
     }
 
     // FIXME: Another service only shows that there was time enough. Let InAppWebViewPrewarmService.init take the queue
