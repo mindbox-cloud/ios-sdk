@@ -102,6 +102,12 @@ function compare(a, b) {
   return typeof first === 'number' && typeof second === 'number' ? first - second : String(first).localeCompare(String(second), 'en', { numeric: true });
 }
 
+function keepFocus(box, redraw) {
+  const controls = () => [...box.querySelectorAll('a, button')], focused = controls().indexOf(document.activeElement);
+  redraw();
+  if (focused >= 0) controls()[focused]?.focus({ preventScroll: true });
+}
+
 function table(id, columns, rows, { empty = 'Nothing in this period.', targets, sort, most = Infinity } = {}) {
   const box = $(id), [sorted, descending] = sorting[id] || sort || [];
   box.replaceChildren();
@@ -113,7 +119,7 @@ function table(id, columns, rows, { empty = 'Nothing in this period.', targets, 
     if (!column || rows.some(row => row[index]?.draw)) return cell.append(column);
     add(cell, 'button', {}, `${column.replace('#', '')}${isSorted ? (descending ? ' ↓' : ' ↑') : ''}`).onclick = () => {
       sorting[id] = [index, isSorted ? !descending : numeric(column) || rows.some(row => typeof row[index]?.sort === 'number')];
-      table(id, columns, rows, { empty, targets, sort, most });
+      keepFocus(box, () => table(id, columns, rows, { empty, targets, sort, most }));
     };
   });
   const order = rows.map((row, position) => [row, targets?.[position]]);
@@ -124,7 +130,7 @@ function table(id, columns, rows, { empty = 'Nothing in this period.', targets, 
   for (const [row, target] of order.slice(0, most)) {
     const line = add(body, 'tr', target ? { class: 'row' } : {});
     row.forEach((value, index) => fill(add(line, 'td', numeric(columns[index]) ? { class: 'number' } : {}), value));
-    if (target) line.addEventListener('click', event => { if (!event.target.closest('a')) location.hash = target; });
+    if (target) line.addEventListener('click', event => { if (!event.target.closest('a')) location.assign(target); });
   }
 }
 
@@ -215,7 +221,7 @@ function drawChoice(box, options, chosen, choose) {
   box.className = 'choice';
   box.replaceChildren();
   for (const [value, text] of options) {
-    add(box, 'button', { 'aria-pressed': value === chosen }, text).onclick = () => choose(value);
+    add(box, 'button', { 'aria-pressed': value === chosen }, text).onclick = () => keepFocus(box, () => choose(value));
   }
 }
 

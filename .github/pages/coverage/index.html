@@ -67,6 +67,8 @@ function listed(measured) {
     .map(([path, [covered, lines]]) => ({ module: moduleName(target), path, covered, lines })));
 }
 
+const isShared = file => files.some(other => other.path === file.path && other.module !== file.module);
+
 const csv = list => ['module,path,executable_lines,covered_lines,uncovered_lines,line_coverage_percent',
   ...list.map(file => [file.module, file.path, file.lines, file.covered, uncovered(file), (100 * share(file)).toFixed(2)].join(','))].join('\n');
 
@@ -166,13 +168,14 @@ function drawFolders(before) {
   }
   const depth = folder ? folder.split('/').length + 1 : 2;
   const inside = query ? files.filter(file => file.path.toLowerCase().includes(query)) : files.filter(file => !folder || file.path.startsWith(`${folder}/`));
-  const groups = Map.groupBy(inside, file => query ? file.path : file.path.split('/').slice(0, depth).join('/'));
-  const rows = [...groups].map(([name, list]) => {
-    const isFile = list[0].path === name, sum = total(list), atRelease = isFile ? [] : released.filter(file => file.path.startsWith(`${name}/`));
+  const placeOf = file => query ? file.path : file.path.split('/').slice(0, depth).join('/');
+  const groups = Map.groupBy(inside, file => placeOf(file) === file.path && isShared(file) ? `${file.path} ${file.module}` : placeOf(file));
+  const rows = [...groups.values()].map(list => {
+    const name = placeOf(list[0]), isFile = list[0].path === name, module = isFile && isShared(list[0]) ? ` in ${list[0].module}` : '', sum = total(list), atRelease = isFile ? [] : released.filter(file => file.path.startsWith(`${name}/`));
     const old = atRelease.length ? atRelease : list.map(file => before?.get(file)).filter(Boolean);
     const change = old.length ? 100 * (share(sum) - share(total(old))) : 0;
     return { target: isFile ? null : `#${name}`, cells: [
-      link(isFile ? `${REPOSITORY}/blob/develop/${name}` : `#${name}`, query ? name : folder ? name.slice(folder.length + 1) : name),
+      link(isFile ? `${REPOSITORY}/blob/develop/${name}` : `#${name}`, `${query ? name : folder ? name.slice(folder.length + 1) : name}${module}`),
       uncovered(sum), { text: percent(100 * share(sum)), sort: share(sum) }, { draw: cell => drawShare(cell, share(sum)) },
       changed(change, 1), sum.lines, isFile ? '' : list.length] };
   }).sort((a, b) => b.cells[1] - a.cells[1]);
@@ -196,7 +199,7 @@ function drawSince(version, before) {
   const more = rows.filter(({ change }) => change > 0), fewer = rows.filter(({ change }) => change < 0), sum = list => Math.abs(list.reduce((all, { change }) => all + change, 0));
   $('since-note').textContent = `develop compared with the release: ${number(sum(more))} more lines without a test in ${count(more.length, 'file')}, ${number(sum(fewer))} fewer in ${count(fewer.length, 'file')}.`;
   table('since', ['File', '#Without a test', '#Change', '#Coverage', '#Was'], rows.map(({ file, old, change, isDeleted }) => [
-    link(`${REPOSITORY}/blob/${isDeleted ? version : 'develop'}/${file.path}`, nameOf(file.path)), uncovered(file), { text: signed(change), sort: change },
+    link(`${REPOSITORY}/blob/${isDeleted ? version : 'develop'}/${file.path}`, `${nameOf(file.path)}${isShared(file) ? ` in ${file.module}` : ''}`), uncovered(file), { text: signed(change), sort: change },
     isDeleted ? { text: 'deleted', sort: -1 } : { text: percent(100 * share(file)), sort: share(file) }, old ? { text: percent(100 * share(old)), sort: share(old) } : { text: 'new file', sort: -1 }]), { sort: [2, true], empty: 'No file has changed.' });
 }
 

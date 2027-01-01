@@ -132,11 +132,11 @@ jobs:
             code="$(curl -sS -o "$tmp_body" -w '%{http_code}' \
               --connect-timeout 15 --retry 3 --retry-all-errors --retry-delay 2 \
               "https://${GITLAB_HOST}/api/v4/projects/${APP_PROJECT_ID}/trigger/pipeline" \
-              --form "token=${GITLAB_TRIGGER_TOKEN}" \
-              --form "ref=${ref}" \
-              --form "variables[INPUT_BRANCH]=${SOURCE_BRANCH}" \
-              --form "variables[INPUT_COMMITS]=${COMMITS_TO_SEND}" \
-              --form "variables[INPUT_SDK_VERSION]=${INPUT_SDK_VERSION}")"
+              --form-string "token=${GITLAB_TRIGGER_TOKEN}" \
+              --form-string "ref=${ref}" \
+              --form-string "variables[INPUT_BRANCH]=${SOURCE_BRANCH}" \
+              --form-string "variables[INPUT_COMMITS]=${COMMITS_TO_SEND}" \
+              --form-string "variables[INPUT_SDK_VERSION]=${INPUT_SDK_VERSION}")"
 
             local body
             body="$(cat "$tmp_body" 2>/dev/null || true)"

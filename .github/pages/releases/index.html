@@ -227,7 +227,7 @@ function drawRelease(box, release) {
   ]);
   supportNotice(box, release);
   stageSwitch(box, release, release.version);
-  const previous = releases.releases.find(other => other.version === release.previous), failed = failedJobs(release);
+  const previous = publishedBefore(release), failed = failedJobs(release);
   const candidate = release.candidates.at(-1);
   drawTiles(add(box, 'div'), [
     ['Published', fullDay(release.published), previous ? `${days(previous.published, release.published)} after ${previous.version}` : ''],
@@ -245,7 +245,7 @@ function drawRelease(box, release) {
     add(card, 'p', {}, 'In the branches of the release and its candidates. The release went out after they were run again or fixed.');
     add(card, 'div', { class: 'scroll', id: 'release-failures' });
     table('release-failures', ['When', 'Job', 'Step', 'Errors', ''], failed.map(job => [
-      runLink(job), link(`../ci/#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { sort: [0, true] });
+      runLink(job), link(`../ci/?period=all#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), job.failed_step || 'not saved', failureErrors(job), passedOnRetry(job) ? 'passed on retry' : '']), { sort: [0, true] });
   }
   otherChanges(box, release);
 }
@@ -290,6 +290,8 @@ function drawSupport(box) {
   drawDays(chart, start, end, x, height - 4, monthYear);
 }
 
+const publishedBefore = release => releases.releases.filter(other => time(other.published) < time(release.published)).sort((a, b) => time(b.published) - time(a.published))[0];
+
 function drawComparison(box) {
   versionHead(box, 'Releases compared', []);
   drawSupport(box);
@@ -298,8 +300,8 @@ function drawComparison(box) {
   add(card, 'h2', {}, 'How a release goes');
   add(card, 'p', {}, 'How often we release and how long each stage takes.');
   add(card, 'div', { class: 'scroll', id: 'process' });
-  table('process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', '#SDK changes', '#Failed jobs'], releases.releases.map((release, index, all) => [
-    { ...link(`#${release.version}`, release.version), state: supportOf(release, minors).state }, { text: fullDay(release.published), sort: time(release.published) }, all[index + 1] ? daysCell(all[index + 1].published, release.published) : '',
+  table('process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', '#SDK changes', '#Failed jobs'], releases.releases.map(release => [
+    { ...link(`#${release.version}`, release.version), state: supportOf(release, minors).state }, { text: fullDay(release.published), sort: time(release.published) }, publishedBefore(release) ? daysCell(publishedBefore(release).published, release.published) : '',
     release.candidates.length ? daysCell(release.candidates.at(-1).published, release.published) : '', release.opened ? daysCell(release.opened, release.merged) : '',
     { text: publishing(release), sort: release.merged ? time(release.published) - time(release.merged) : '' }, inSdk(release).length, failedJobs(release)?.length ?? '–',
   ]), { targets: releases.releases.map(release => `#${release.version}`), sort: [1, true] });
@@ -336,7 +338,7 @@ function drawReleases(selected) {
 
 function draw() {
   hideTip();
-  drawReleases(decodeURIComponent(location.hash.slice(1)));
+  keepFocus($('menu'), () => drawReleases(decodeURIComponent(location.hash.slice(1))));
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });

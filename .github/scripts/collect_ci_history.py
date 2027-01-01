@@ -28,7 +28,7 @@ ERROR_LINE = re.compile(r"^\s*(\S+:\d+:(\d+:)? |\w+: )?(fatal )?(error|fatal): |
 NOT_AN_ERROR = re.compile(r"failed with exit code 0 but|^##\[|^\s*CoreData: ")
 FASTLANE_CHANGELOG = re.compile(r"\* .* via |#+$|# ")
 RELEASE_INPUT = re.compile(r"^\s*(?:RELEASE_VERSION|ref): (\d+\.\d+\.\d+(?:-rc)?)$")
-RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml")
+RELEASE_WORKFLOWS = ("manual-prepare_release_branch.yml", "publish-manual.yml", "publish-specs.yml")
 FIXES_FLAKY = re.compile(r"^[\s*-]*Fixes flaky:(.+)$", re.IGNORECASE | re.MULTILINE)
 STOPPED_BY_GITHUB = re.compile(r"exceeded the maximum execution time|lost communication|shutdown signal")
 

@@ -69,6 +69,7 @@ const SHOWN_MONTHS = 24;
 const CLEAN_RUNS = { least: 30, usual: 150, most: 300 };
 const TABS = [['tests', 'Unit tests'], ['health', 'Test health'], ['jobs', 'All jobs']];
 const HOUR = DAY / 24;
+const MOSCOW = 3 * HOUR;
 const SHORT_RANGE_DAYS = 2;
 const LONG_RANGE_DAYS = 60;
 const PERIODS = [['all', 'All time'], ['30', '30 days'], ['7', '7 days'], ['1', '1 day']];
@@ -124,7 +125,7 @@ function jobTiles(runs, runsBefore, isUnitTests) {
   const last = isAllTime ? runs.slice(-COMPARED_RUNS) : runs, before = isAllTime ? runs.slice(-2 * COMPARED_RUNS, -COMPARED_RUNS) : runsBefore;
   const all = () => true, recorded = job => !job.restored, seconds = jobs => jobs.map(job => job.seconds);
   const measures = [
-    [isAllTime ? `Median of the last ${last.length} runs` : `Median of ${count(last.length, 'run')}`, passed, jobs => median(seconds(jobs)), clock, '%', false],
+    [`Median of ${count(last.filter(passed).length, 'passed run')}`, passed, jobs => median(seconds(jobs)), clock, '%', false],
     ['90% of runs are faster than', passed, jobs => percentile90(seconds(jobs)), clock, '%', false],
     ['Passed', recorded, jobs => Math.floor(100 * jobs.filter(passed).length / jobs.length), value => `${value}%`, 'points', true],
     ['Longest wait for a machine', recorded, longestWait, clock, '%', false],
@@ -172,14 +173,14 @@ function gaps(moments) {
 
 const spanOf = () => {
   const { isAllTime, from, to } = shownTime();
-  if (isAllTime || to - from > LONG_RANGE_DAYS * DAY) return { name: 'week', size: 7 * DAY, offset: 3 * DAY };
-  return to - from > SHORT_RANGE_DAYS * DAY ? { name: 'day', size: DAY, offset: 0 } : { name: 'hour', size: HOUR, offset: 0 };
+  if (isAllTime || to - from > LONG_RANGE_DAYS * DAY) return { name: 'week', size: 7 * DAY, offset: 3 * DAY + MOSCOW };
+  return to - from > SHORT_RANGE_DAYS * DAY ? { name: 'day', size: DAY, offset: MOSCOW } : { name: 'hour', size: HOUR, offset: 0 };
 };
 
 function bySpan(jobs) {
   const { size, offset } = spanOf();
   return [...Map.groupBy(jobs, job => Math.floor((time(job.started) + offset) / size))].map(([number, group]) => ({
-    number, jobs: group, at: group.reduce((sum, job) => sum + time(job.started), 0) / group.length,
+    number, jobs: group, start: number * size - offset, at: group.reduce((sum, job) => sum + time(job.started), 0) / group.length,
   }));
 }
 
@@ -266,7 +267,7 @@ function drawGrowth(runs) {
   spans.forEach((span, index) => {
     const from = index ? (x(spans[index - 1].at) + x(span.at)) / 2 : left, to = index < spans.length - 1 ? (x(span.at) + x(spans[index + 1].at)) / 2 : width - right;
     const rows = GROWTH.map(([name, read, , format]) => [format(Math.round(median(span.jobs.map(read)))), name]);
-    interactive(add(chart, 'rect', { x: from, y: 0, width: to - from, height: height - bottom, fill: 'transparent' }), { title: `${{ week: `Week of ${day(span.at)}`, day: day(span.at), hour: moment(span.at) }[spanOf().name]}, ${count(span.jobs.length, 'run')}`, rows });
+    interactive(add(chart, 'rect', { x: from, y: 0, width: to - from, height: height - bottom, fill: 'transparent' }), { title: `${{ week: `Week of ${day(span.start)}`, day: day(span.start), hour: moment(span.start) }[spanOf().name]}, ${count(span.jobs.length, 'run')}`, rows });
   });
   drawTimes(chart, start, end, x, height - 4);
   zoomable(chart, [left + 8, width - right], [start, end], [time(measured[0].started), time(measured.at(-1).started) + 1], { left, right: width - right, top: 0, bottom: height - bottom });
@@ -457,21 +458,23 @@ function drawTrend(cell, jobs) {
   chart.addEventListener('pointerleave', hideTip);
 }
 
-function drawJobs(jobs) {
+function drawJobs(jobs, finished) {
   const latest = Object.fromEntries(history.map(job => [job.key, job])), end = time(history.at(-1).started);
-  const groups = Object.entries(Object.groupBy(jobs, job => job.key));
-  const quiet = key => end - time(latest[key].started) > QUIET_DAYS * DAY;
+  const { isAllTime } = shownTime(), inPeriod = new Set(jobs.map(job => job.key));
+  const isQuiet = key => isAllTime ? end - time(latest[key].started) > QUIET_DAYS * DAY : !inPeriod.has(key);
+  const groups = (jobs, isShown) => Object.entries(Object.groupBy(jobs, job => job.key)).filter(([key]) => isShown(key));
+  const filter = choice.where === 'all' ? '' : `&where=${choice.where}`, address = key => `${isAllTime || inPeriod.has(key) ? '' : `?period=all${filter}`}#jobs/${encodeURIComponent(key)}`;
   const list = (id, entries) => table(id, ['Job', 'Workflow', `Last ${SHOWN_RUNS} runs`, '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
     const good = runs.filter(passed), seconds = good.map(job => job.seconds), failed = runs.length - good.length;
-    return [link(`#jobs/${encodeURIComponent(key)}`, nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
+    return [link(address(key), nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
       runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(longestWait(runs.filter(job => !job.restored))),
       failed || '', runLink(runs.at(-1))];
-  }), { targets: entries.map(([key]) => `#jobs/${encodeURIComponent(key)}`), sort: [3, true] });
-  const old = groups.filter(([key]) => quiet(key));
-  list('job-list', groups.filter(([key]) => !quiet(key)));
+  }), { targets: entries.map(([key]) => address(key)), sort: [3, true] });
+  const old = groups(finished, isQuiet);
+  list('job-list', groups(jobs, key => !isQuiet(key)));
   list('quiet-list', old);
   $('quiet-card').hidden = !old.length;
-  $('quiet-title').textContent = `${count(old.length, 'job')} without a run in the last ${QUIET_DAYS} days`;
+  $('quiet-title').textContent = `${count(old.length, 'job')} without a run in ${isAllTime ? `the last ${QUIET_DAYS} days` : 'this period'}`;
   table('failures', ['When', 'Job', 'Pull request or branch', 'Step', 'Errors'], jobs.filter(job => !passed(job)).reverse().slice(0, 15).map(job => [
     runLink(job), link(`#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), source(job),
     job.failed_step || 'not saved', failureErrors(job),
@@ -506,7 +509,7 @@ function draw() {
     && (choice.where === 'all' || (choice.where === 'develop' ? job.branch === 'develop' : job.event === 'pull_request')));
   const between = (from, to) => finished.filter(job => time(job.started) >= from && time(job.started) < to);
   const jobs = between(from, to);
-  if (section === 'jobs') drawJobs(jobs);
+  if (section === 'jobs') drawJobs(jobs, finished);
   else if (section === 'health') drawTests(jobs.filter(job => job.key === names.unitTests));
   else drawJob(key, jobs, between(2 * from - to, from));
 }

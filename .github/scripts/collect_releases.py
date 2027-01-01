@@ -82,7 +82,7 @@ def content(pulls, start, end):
 def releases(merged_pulls):
     published = {release["tag_name"]: release["published_at"] for release in pages("releases") if not release["draft"]}
     stable = sorted((tag for tag in published if STABLE.fullmatch(tag)), key=version_key)
-    pulls = {pull["head"]["ref"]: pull for pull in merged_pulls if pull["base"]["ref"] == "master"}
+    pulls = {pull["head"]["ref"]: pull for pull in merged_pulls if re.match(r"master$|support/", pull["base"]["ref"])}
 
     def candidates(previous, version=None):
         tags = [tag for tag in published if CANDIDATE.fullmatch(tag) and version_key(previous) < version_key(tag)
