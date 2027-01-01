@@ -85,7 +85,7 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
             }
         }
 
-        let lastLog = try newestLog()
+        let lastLog = try newestMigrationLog()
         let expectedLogMessage = "[Migrations] Migrations have been successful\n"
         XCTAssertEqual(lastLog?.message, expectedLogMessage)
     }
@@ -126,7 +126,7 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
             XCTAssertEqual(dates.count, 1, "Each in-app should have exactly one show date")
         }
 
-        let lastLog = try newestLog()
+        let lastLog = try newestMigrationLog()
         let expectedLogMessage = "[Migrations] Migrations have been skipped\n"
         XCTAssertEqual(lastLog?.message, expectedLogMessage)
     }
@@ -136,18 +136,18 @@ final class ShownInAppsDictionaryMigrationTests: XCTestCase {
 
         migrationManager.migrate()
 
-        let firstLog = try newestLog()
+        let firstLog = try newestMigrationLog()
         let firstExpectedMessage = "[Migrations] Migrations have been successful\n"
         XCTAssertEqual(firstLog?.message, firstExpectedMessage)
 
         migrationManager.migrate()
 
-        let secondLog = try newestLog()
+        let secondLog = try newestMigrationLog()
         let secondExpectedMessage = "[Migrations] Migrations have been skipped\n"
         XCTAssertEqual(secondLog?.message, secondExpectedMessage)
     }
 
-    private func newestLog() throws -> LogMessage? {
-        try logStore.fetchPeriod(.distantPast, .distantFuture).last
+    private func newestMigrationLog() throws -> LogMessage? {
+        try logStore.fetchPeriod(.distantPast, .distantFuture).last { $0.message.hasPrefix("[Migrations]") }
     }
 } 

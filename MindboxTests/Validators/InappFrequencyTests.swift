@@ -20,6 +20,7 @@ class InappFrequencyTests: XCTestCase {
         super.setUp()
         persistenceStorage = DI.injectOrFail(PersistenceStorage.self)
         persistenceStorage.shownDatesByInApp = [:]
+        SessionTemporaryStorage.shared.sessionShownInApps = []
         validator = InappFrequencyValidator(persistenceStorage: persistenceStorage)
     }
 
