@@ -91,12 +91,18 @@ jobs:
         with:
           ref: develop
       - name: Create the pull request
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh pr create --base develop --head master --title "Merge 'master' into 'develop' after release" --body "Automated Pull Request to merge 'master' into 'develop' after release"
-      - name: Turn on auto-merge
+        id: pull-request
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          pr_number=$(gh pr list --base develop --head master --json number --jq '.[0].number')
-          gh pr merge "$pr_number" --merge --auto
+          pull_request=$(gh pr list --base develop --head master --json url,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].url // ""')
+          if [ -z "$pull_request" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/develop...master" --jq .ahead_by)" != 0 ]; then
+            pull_request=$(gh pr create --base develop --head master --title "Merge 'master' into 'develop' after release" --body "Automated Pull Request to merge 'master' into 'develop' after release")
+          fi
+          echo "url=$pull_request" >> "$GITHUB_OUTPUT"
+      - name: Turn on auto-merge
+        if: ${{ steps.pull-request.outputs.url }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PULL_REQUEST: ${{ steps.pull-request.outputs.url }}
+        run: gh pr merge "$PULL_REQUEST" --merge --auto
