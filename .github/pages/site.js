@@ -40,3 +40,7 @@ function icon(name) {
     script.before(element('nav', { className: 'site' }, element('a', { href: root }, 'Mindbox iOS SDK'), ...links));
   }
 }
+document.addEventListener('click', ({ target }) => {
+  const link = target.closest('a[href]');
+  if (link && link.origin !== location.origin) Object.assign(link, { target: '_blank', rel: 'noopener' });
+}, true);

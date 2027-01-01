@@ -629,7 +629,7 @@ function leadToReleases() {
   return isMoved;
 }
 
-addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); showPlace(); });
 if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] })), load(`${DATA}tests.json`).catch(() => [])]).then(([saved, { points }, days]) => {
   const jobs = new Map(history.map(job => [String(job.job), job]));
   timesOnDevelop = Object.fromEntries(Object.entries(saved.testTimes || {}).map(([name, times]) => [name,
@@ -640,6 +640,7 @@ if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).cat
   offerDownload('tests-data', 'tests.json', JSON.stringify(testDays));
   $('tests-data').hidden = !testDays.length;
   draw();
+  showPlace();
   $('updated').textContent = `Updated every night, last on ${moment(saved.updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>

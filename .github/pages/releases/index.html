@@ -682,7 +682,7 @@ $('search').addEventListener('input', () => {
   window.history[selectedPage().startsWith(SEARCH) ? 'replaceState' : 'pushState'](null, '', `#${address}`);
   draw();
 });
-addEventListener('hashchange', () => { openPage(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { openPage(); showPlace(); });
 Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null), load(`${DATA}sdk-size.json`).catch(() => null)]).then(([loaded, { updated }, api, measured]) => {
   releases = loaded;
   publicApi = api;
@@ -690,6 +690,7 @@ Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   $('search').disabled = false;
   openPage();
+  showPlace();
   $('updated').textContent = jobsError ? `Runs of jobs did not load, so failed jobs are not shown. ${jobsError.message}` : `Updated every night, last on ${moment(releases.updated || updated)} Moscow time.`;
 }).catch(error => { $('updated').textContent = `The data did not load. ${error.message}`; });
 </script>

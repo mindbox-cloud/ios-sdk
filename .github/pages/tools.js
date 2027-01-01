@@ -79,7 +79,7 @@ function interactive(node, about, href) {
   for (const name of ['pointermove', 'focus']) node.addEventListener(name, event => showTip(event, about));
   for (const name of ['pointerleave', 'blur']) node.addEventListener(name, hideTip);
   if (href) {
-    node.addEventListener('click', typeof href === 'function' ? href : () => href.startsWith('#') ? location.assign(href) : open(href));
+    node.addEventListener('click', typeof href === 'function' ? href : () => new URL(href, location).origin === location.origin ? location.assign(href) : open(href));
     node.addEventListener('keydown', event => { if (event.key === 'Enter') node.dispatchEvent(new Event('click')); });
   }
 }
@@ -267,6 +267,36 @@ function choiceInAddress(defaults) {
   return [choice, (name, value) => {
     choice[name] = value;
     const changed = new URLSearchParams(Object.entries(choice).filter(([key, current]) => current !== defaults[key]));
-    window.history.replaceState(null, '', `${location.pathname}${changed.size ? `?${changed}` : ''}${location.hash}`);
+    window.history.replaceState(window.history.state, '', `${location.pathname}${changed.size ? `?${changed}` : ''}${location.hash}`);
   }];
 }
+
+let isPlaced = false, placeTimer;
+
+function foldedBlocks() {
+  const boxes = Map.groupBy(document.querySelectorAll('details'), details => details.closest('[id]')?.id);
+  return [...boxes].flatMap(([id, blocks]) => blocks.map((details, index) => [`${id} ${index}`, details]));
+}
+
+function rememberPlace() {
+  clearTimeout(placeTimer);
+  if (!isPlaced) return;
+  const folded = Object.fromEntries(foldedBlocks().map(([name, { open }]) => [name, open]));
+  window.history.replaceState({ ...window.history.state, top: scrollY, folded }, '');
+}
+
+function showPlace(usual = 0) {
+  const { top = usual, folded = {} } = window.history.state || {};
+  window.history.scrollRestoration = 'manual';
+  isPlaced = true;
+  for (const [name, details] of foldedBlocks()) details.open = folded[name] ?? details.open;
+  scrollTo(0, top);
+}
+
+addEventListener('scroll', () => {
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(rememberPlace, 200);
+});
+addEventListener('popstate', () => clearTimeout(placeTimer));
+addEventListener('pagehide', rememberPlace);
+for (const name of ['click', 'toggle']) document.addEventListener(name, rememberPlace, true);
