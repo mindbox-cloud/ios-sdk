@@ -1,4 +1,4 @@
-name: PushOk build (reusable)
+name: Build PushOk (reusable)
 
 on:
   workflow_call:

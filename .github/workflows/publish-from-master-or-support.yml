@@ -1,4 +1,4 @@
-name: SDK release
+name: Publish SDK (after merge)
 
 on:
   pull_request:
