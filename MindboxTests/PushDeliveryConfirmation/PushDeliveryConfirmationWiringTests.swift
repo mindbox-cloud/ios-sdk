@@ -123,7 +123,7 @@ final class PushDeliveryConfirmationWiringTests {
 
         await initialize(controller, with: configuration)
         await sender.waitForCalls(1)
-        _ = await pollUntil(deadline: 60, value: { completed.entries }, condition: { !$0.isEmpty })
+        _ = await pollUntil(value: { completed.entries }, condition: { !$0.isEmpty })
 
         #expect(completed.entries == [.init(requests: 1, fileExists: false)])
     }

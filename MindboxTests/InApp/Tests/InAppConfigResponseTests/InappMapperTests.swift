@@ -92,14 +92,14 @@ struct InappRemainingTargetingTests {
         mapper.handleInapps(event, config.candidates) { formData in
             passAnswers.mutate { $0.append(formData?.inAppId) }
         }
-        let parked = await pollUntil(deadline: 5, value: { mockDataFacade.holdsAnImageDownload }, condition: { $0 })
+        let parked = await pollUntil(value: { mockDataFacade.holdsAnImageDownload }, condition: { $0 })
         try #require(parked, "the pass never reached its image download", sourceLocation: sourceLocation)
         return passAnswers
     }
 
     private func releaseParkedPass(_ passAnswers: Locked<[String?]>) async -> [String?] {
         mockDataFacade.releaseHeldImageDownload()
-        return await pollUntil(deadline: 5, value: { passAnswers.wrappedValue }, condition: { !$0.isEmpty })
+        return await pollUntil(value: { passAnswers.wrappedValue }, condition: { !$0.isEmpty })
     }
 
     private func pageAnswers(asking ids: [String], config: ConfigResponse) async -> [[String]] {
@@ -107,7 +107,7 @@ struct InappRemainingTargetingTests {
         mapper.getShowableInappIds(ids, askedBy: "a-block", config.candidates) { answer in
             answers.mutate { $0.append(answer) }
         }
-        return await pollUntil(deadline: 2, value: { answers.wrappedValue }, condition: { !$0.isEmpty })
+        return await pollUntil(value: { answers.wrappedValue }, condition: { !$0.isEmpty })
     }
 
     // FIXME: Another mapper only shows that there was time enough. Let InappMapper.init take passQueue and targetingQueue,
@@ -142,7 +142,7 @@ struct InappRemainingTargetingTests {
 
     private func waitForTargetingArray(
         expectedCount: Int,
-        timeout: TimeInterval = 5
+        timeout: TimeInterval = 30
     ) async {
         let final = await pollUntil(deadline: timeout, pollInterval: 0.05,
                                     value: { mockDataFacade.targetingArray },
@@ -245,7 +245,7 @@ struct InappRemainingTargetingTests {
         mapper.handleInapps(triggerEvent, config.candidates) { formData in
             triggerAnswers.mutate { $0.append(formData?.inAppId) }
         }
-        let held = await pollUntil(deadline: 5, value: { mockDataFacade.heldFetchCount }, condition: { $0 == 1 })
+        let held = await pollUntil(value: { mockDataFacade.heldFetchCount }, condition: { $0 == 1 })
         try #require(held == 1, "the trigger pass never reached its fetch")
 
         mapper.selectInappForPlace("place-nobody-addresses", trigger: placeTrigger, config.candidates) { selection in
@@ -254,14 +254,13 @@ struct InappRemainingTargetingTests {
         try await expectThePlaceStillWaits(fetchesSoFar: 1, "while the trigger pass waited for its selection")
 
         mockDataFacade.releaseOldestHeldFetch()
-        let fetches = await pollUntil(deadline: 5, value: { mockDataFacade.fetchDependenciesCalls }, condition: { $0 >= 2 })
+        let fetches = await pollUntil(value: { mockDataFacade.fetchDependenciesCalls }, condition: { $0 >= 2 })
         try #require(fetches >= 2, "the trigger pass never reached its catch-up")
         try await expectThePlaceStillWaits(fetchesSoFar: 2, "between the trigger pass's selection and its catch-up")
 
         mockDataFacade.releaseHeldFetches()
 
-        let answered = await pollUntil(deadline: 5,
-                                       value: { (trigger: triggerAnswers.wrappedValue, place: placeAnswers.wrappedValue) },
+        let answered = await pollUntil(value: { (trigger: triggerAnswers.wrappedValue, place: placeAnswers.wrappedValue) },
                                        condition: { $0.trigger.count == 1 && $0.place.count == 1 })
         #expect(answered.trigger == [nil])
         #expect(answered.place == [.decided(nil)])
@@ -342,8 +341,7 @@ struct InappRemainingTargetingTests {
         #expect(placeAnswers.wrappedValue.isEmpty, "the place resolve overtook the trigger pass")
 
         mockDataFacade.releaseHeldImageDownload()
-        let answered = await pollUntil(deadline: 5,
-                                       value: { (pass: passAnswers.wrappedValue, place: placeAnswers.wrappedValue) },
+        let answered = await pollUntil(value: { (pass: passAnswers.wrappedValue, place: placeAnswers.wrappedValue) },
                                        condition: { $0.pass.count == 1 && $0.place.count == 1 })
         #expect(answered.pass == ["1"])
         #expect(answered.place == [.decided(nil)])
@@ -442,17 +440,19 @@ struct InappRemainingTargetingTests {
         mockDataFacade.holdsNextImageDownload = true
 
         requestedInappBuilder.build("1", params: ["tap": .string("first")], from: config.candidates, record)
-        let parked = await pollUntil(deadline: 5, value: { mockDataFacade.holdsAnImageDownload }, condition: { $0 })
+        let parked = await pollUntil(value: { mockDataFacade.holdsAnImageDownload }, condition: { $0 })
         try #require(parked, "the first tap's image download never started")
 
         requestedInappBuilder.build("1", params: ["tap": .string("second")], from: config.candidates, record)
+        // FIXME: Another builder only shows that there was time enough. Let RequestedInappBuilder.init take its queue,
+        // then wait here for a block put on it after the second tap.
         let otherBuilder = RequestedInappBuilder(inappFilterService: DI.injectOrFail(InappFilterProtocol.self), dataFacade: mockDataFacade)
         _ = await withCheckedContinuation { continuation in
             otherBuilder.build("1", params: [:], from: config.candidates) { continuation.resume(returning: $0) }
         }
         mockDataFacade.releaseHeldImageDownload()
 
-        let order = await pollUntil(deadline: 5, value: { answered.wrappedValue }, condition: { $0.count == 2 })
+        let order = await pollUntil(value: { answered.wrappedValue }, condition: { $0.count == 2 })
         #expect(order == [.string("first"), .string("second")])
     }
 

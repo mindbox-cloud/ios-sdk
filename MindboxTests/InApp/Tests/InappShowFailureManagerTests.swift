@@ -27,8 +27,7 @@ struct InappShowFailureSessionDedupTests {
     private func settledEvents() async -> [Event] {
         let marker = "marker-\(UUID().uuidString)"
         manager.sendFailure(inappId: marker, reason: .presentationFailed, details: nil, tags: nil)
-        let attempts = await pollUntil(deadline: 60,
-                                       value: { repository.attemptedEvents },
+        let attempts = await pollUntil(value: { repository.attemptedEvents },
                                        condition: { $0.last?.body.contains(marker) == true })
         #expect(attempts.last?.body.contains(marker) == true, "the manager never reached the last failure")
         return repository.createdEvents.filter { !$0.body.contains("marker-") }

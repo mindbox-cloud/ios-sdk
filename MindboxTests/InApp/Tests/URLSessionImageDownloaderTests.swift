@@ -147,7 +147,7 @@ struct URLSessionImageDownloaderSessionTests {
                 continuation.resume(returning: response?.statusCode)
             }
         }
-        let isInvalidated = await pollUntil(deadline: 2, value: { invalidation.isInvalidated }, condition: { $0 })
+        let isInvalidated = await pollUntil(value: { invalidation.isInvalidated }, condition: { $0 })
 
         #expect(statusCode == 200)
         #expect(isInvalidated)

@@ -72,7 +72,7 @@ struct InAppWebViewPrewarmServiceTests {
     }
 
     private func waitUntil(_ condition: @autoclosure () -> Bool) async throws {
-        let isMet = await pollUntil(deadline: 60, value: condition, condition: { $0 })
+        let isMet = await pollUntil(value: condition, condition: { $0 })
         #expect(isMet)
     }
 
