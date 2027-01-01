@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CI · Mindbox iOS SDK</title>
+<title>CI/CD · Mindbox iOS SDK</title>
 <link rel="stylesheet" href="../site.css">
 <style>
 .legend .dot { background: var(--blue); border-radius: 50%; }
@@ -21,7 +21,7 @@
 <main>
 <script src="../site.js"></script>
 <div class="head">
-<div><h1>CI</h1><p id="updated">Loading…</p></div>
+<div><h1>Continuous integration and delivery</h1><p id="updated">Loading…</p></div>
 <p class="export"><a class="button" data-icon="download" id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">Jobs JSON</a><a class="button" data-icon="download" id="tests-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/tests.json" hidden>Tests JSON</a></p>
 </div>
 <nav class="tabs" id="tabs"></nav>
@@ -55,7 +55,8 @@
 <div class="card"><h2>How long a push waits</h2><p>From a push to a pull request to the end of its last required check, without repeated runs. Click a bar to see its checks.</p><div id="pushes"></div>
 <div class="legend"><span><i style="background:var(--gray)"></i>Until a machine is free</span><span><i style="background:var(--blue)"></i>The last check</span></div>
 <h3 id="push-title"></h3><p class="small" id="push-note"></p><div id="push"></div></div></div>
-<div class="card"><h2>All jobs</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
+<div class="card" id="integration-card"><h2>Integration</h2><p>Checks of the code and the jobs that keep this site. Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
+<div class="card" id="delivery-card"><h2>Delivery</h2><p>Releases of the SDK and builds of the PushOk test app. PushOk is built in GitLab: here is only the job that starts the build.</p><div class="scroll" id="delivery-list"></div></div>
 <div class="card" id="quiet-card"><details><summary id="quiet-title"></summary><div class="scroll" id="quiet-list"></div></details></div>
 <div class="card"><h2>Latest failures</h2><p>In any job.</p><div class="scroll" id="failures"></div></div>
 </section>
@@ -488,7 +489,11 @@ function drawJobs(jobs, finished) {
       failed || '', runLink(runs.at(-1))];
   }), { targets: entries.map(([key]) => address(key)), sort: [3, true] });
   const old = groups(finished, isQuiet);
-  list('job-list', groups(jobs, key => !isQuiet(key)));
+  const [delivery, integration] = [true, false].map(isDelivery => groups(jobs, key => !isQuiet(key) && names.delivery.includes(workflowOf(key)) === isDelivery));
+  list('job-list', integration);
+  list('delivery-list', delivery);
+  $('integration-card').hidden = !integration.length;
+  $('delivery-card').hidden = !delivery.length;
   list('quiet-list', old);
   $('quiet-card').hidden = !old.length;
   $('quiet-title').textContent = `${count(old.length, 'job')} without a run in ${isAllTime ? `the last ${QUIET_DAYS} days` : 'this period'}`;

@@ -18,7 +18,7 @@ function icon(name) {
   const PAGES = [
     ['api/', 'book', 'API reference', 'Public API of the latest stable release'],
     ['coverage/', 'shield', 'Test coverage', 'Unit test coverage of the develop branch'],
-    ['ci/', 'pulse', 'CI', 'How long the checks take, what fails and which tests are flaky'],
+    ['ci/', 'pulse', 'CI/CD', 'How long checks, builds and releases take, what fails and which tests are flaky'],
     ['releases/', 'tag', 'Releases', 'What went into each release and how long a version is supported'],
   ];
   const script = document.currentScript, root = new URL('.', script.src).href, here = location.href;
