@@ -53,6 +53,7 @@
 const TRACKER = 'https://tracker.yandex.ru/';
 const SHOWN_MINORS = 8;
 const SHOWN_DELIVERIES = 16;
+const [choice, choose] = choiceInAddress({ stages: 'stable' });
 const COMPARED_RELEASES = 4;
 const LOGGER = 'MindboxLogger';
 const SEARCH = 'search/';
@@ -157,7 +158,7 @@ function versionHead(box, title, links) {
 }
 
 const inSdk = item => item.changes.filter(change => change.sdk);
-const sizeNote = ({ size }) => `${count(size.files, 'file')}, +${number(size.added)} −${number(size.removed)} lines`;
+const sizeNote = ({ size }) => [`${count(size.files, 'file')}, `, [`+${number(size.added)}`, 'good'], ' ', [`−${number(size.removed)}`, 'bad'], ' lines'];
 
 const notIn = (candidate, changes) => changes.filter(change => !candidate.changes.some(({ pr }) => pr === change.pr));
 
@@ -189,7 +190,7 @@ function drawNext(box, next) {
   ]);
   const changes = inSdk(next);
   if (candidate) {
-    changesCard(box, `Not in ${candidate} yet`, 'SDK changes merged to develop after the release candidate.', notIn(next.candidates.at(-1), changes));
+    changesCard(box, `Added after ${candidate}`, 'SDK changes in develop that the release candidate does not have.', notIn(next.candidates.at(-1), changes));
     changesCard(box, `Already in ${candidate}`, 'SDK changes that can be tested in the release candidate.', inSdk(next.candidates.at(-1)));
   } else changesCard(box, 'Changes in the SDK', 'Merged to develop.', changes);
   otherChanges(box, next);
@@ -207,8 +208,7 @@ function drawMission(box, mission) {
   otherChanges(box, mission);
 }
 
-function failedJobs(release) {
-  const versions = [release.version, ...release.candidates.map(({ tag }) => tag)];
+function failedJobs(release, versions = [release.version, ...release.candidates.map(({ tag }) => tag)]) {
   if (versions.some(version => !history.some(job => job.branch === `release/${version}`))) return null;
   const ofRelease = job => versions.some(version => job.branch === `release/${version}` || job.release === version);
   return history.filter(job => ofRelease(job) && !passed(job) && job.result !== 'cancelled').sort((a, b) => time(b.started) - time(a.started));
@@ -348,16 +348,34 @@ function drawComparison(box) {
   versionHead(box, 'Releases compared', []);
   drawSupport(box);
   drawDelivery(box);
-  const card = add(box, 'div', { class: 'card' });
-  const minors = minorVersions(releases.releases);
-  add(card, 'h2', {}, 'How a release goes');
-  add(card, 'p', {}, 'How often we release and how long each stage takes.');
+  drawProcess(add(box, 'div', { class: 'card' }));
+}
+
+function publications() {
+  const isWithCandidates = choice.stages === 'all', minors = minorVersions(releases.releases);
+  const ofRelease = release => ({
+    release, version: release.version, published: release.published, state: supportOf(release, minors).state,
+    changes: isWithCandidates && release.candidates.length ? notIn(release.candidates.at(-1), inSdk(release)) : inSdk(release),
+    failed: failedJobs(release, isWithCandidates ? [release.version] : undefined),
+  });
+  const ofCandidate = (candidate, earlier, release) => ({ version: candidate.tag, published: candidate.published, state: 'gone', changes: earlier ? notIn(earlier, inSdk(candidate)) : inSdk(candidate), failed: failedJobs(release, [candidate.tag]) });
+  const candidates = [releases.next, ...releases.releases].flatMap(release => release.candidates.map((candidate, index) => ofCandidate(candidate, release.candidates[index - 1], release)));
+  return [...releases.releases.map(ofRelease), ...(isWithCandidates ? candidates : [])].sort((a, b) => time(b.published) - time(a.published));
+}
+
+function drawProcess(card) {
+  const isWithCandidates = choice.stages === 'all', rows = publications();
+  card.replaceChildren();
+  const head = add(card, 'div', { class: 'title-line' }), text = add(head, 'div');
+  add(text, 'h2', {}, 'How a release goes');
+  add(text, 'p', {}, isWithCandidates ? 'Every publication with only the changes that are new in it.' : 'How often we release and how long each stage takes.');
+  drawChoice(add(head, 'div'), [['stable', 'Stable'], ['all', 'With candidates']], choice.stages, value => { choose('stages', value); keepFocus(card, () => drawProcess(card)); });
   add(card, 'div', { class: 'scroll', id: 'process' });
-  table('process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', '#SDK changes', '#Failed jobs'], releases.releases.map(release => [
-    { ...link(`#${release.version}`, release.version), state: supportOf(release, minors).state }, { text: fullDay(release.published), sort: time(release.published) }, publishedBefore(release) ? daysCell(publishedBefore(release).published, release.published) : '',
-    release.candidates.length ? daysCell(release.candidates.at(-1).published, release.published) : '', release.opened ? daysCell(release.opened, release.merged) : '',
-    { text: publishing(release), sort: release.merged ? time(release.published) - time(release.merged) : '' }, inSdk(release).length, failedJobs(release)?.length ?? '–',
-  ]), { targets: releases.releases.map(release => `#${release.version}`), sort: [1, true] });
+  table('process', ['Version', 'Published', '#After previous', '#RC to release', '#PR open', '#Publishing', isWithCandidates ? '#New SDK changes' : '#SDK changes', '#Failed jobs'], rows.map(({ release, version, published, state, changes, failed }, index) => [
+    { ...link(`#${version}`, version), state }, { text: fullDay(published), sort: time(published) }, rows[index + 1] ? daysCell(rows[index + 1].published, published) : '',
+    release?.candidates.length ? daysCell(release.candidates.at(-1).published, published) : '', release?.opened ? daysCell(release.opened, release.merged) : '',
+    release ? { text: publishing(release), sort: release.merged ? time(published) - time(release.merged) : '' } : '', changes.length, failed?.length ?? '–',
+  ]), { targets: rows.map(({ version }) => `#${version}`), sort: [1, true] });
 }
 
 function searchGroups() {
