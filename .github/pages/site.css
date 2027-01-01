@@ -9,6 +9,7 @@ p { margin: 0; color: var(--muted); }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.tiles .small { white-space: pre-line; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .card { background: var(--card); border-radius: 14px; padding: 18px 20px; margin-bottom: 12px; box-shadow: 0 0 0 1px var(--line), 0 1px 3px #0000000a; }

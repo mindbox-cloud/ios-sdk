@@ -87,7 +87,7 @@ loaded[0].then(({ releases, next }) => {
   $('now').replaceChildren();
   add($('now'), 'span', { class: 'state supported' }, `${current.minor}.x and ${previous.minor}.x are supported`);
   show('api', latest.version, `published on ${fullDay(latest.published)}`);
-  show('releases', count(next.changes.filter(change => change.sdk).length, 'SDK change'), `in develop since ${latest.version}`);
+  show('releases', count(next.changes.filter(change => change.sdk).length, 'SDK pull request'), `merged after ${latest.version}, not released yet`);
 }).catch(() => {});
 loaded[1].then(({ points }) => {
   const { coverage, ts } = points.at(-1);
