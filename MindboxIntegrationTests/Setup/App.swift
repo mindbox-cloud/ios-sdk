@@ -1,0 +1,135 @@
+//
+//  App.swift
+//  MindboxIntegrationTests
+//
+//  Copyright © 2027 Mindbox. All rights reserved.
+//
+
+import Testing
+import UIKit
+@preconcurrency @testable import Mindbox
+
+@MainActor
+final class App {
+    private static var running: App?
+    private static var installedCount = 0
+
+    let endpoint: String
+    let server = Server()
+    private let appGroup: String
+
+    init() async throws {
+        let previous = Self.running
+        Self.running = nil
+        try await previous?.stop()
+
+        Self.installedCount += 1
+        endpoint = "integration-\(Self.installedCount)"
+        appGroup = "group.cloud.Mindbox.integration.\(Self.installedCount)"
+        try eraseDisk()
+        Network.connect(server, endpoint: endpoint)
+        assemble()
+        Self.running = self
+    }
+
+    func launch() throws {
+        Mindbox.shared.initialization(configuration: try MBConfiguration(endpoint: endpoint, domain: "api.example.com"))
+    }
+
+    func relaunch() async throws {
+        try await finishStart()
+        try await deliverEverything()
+        try await stop()
+        assemble()
+        try launch()
+        try await finishStart()
+    }
+
+    func becomeActive() {
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    private func assemble() {
+        MBInject.mode = .standard
+        MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
+        MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable in AllowedNotifications() }
+        forgetSession()
+        Mindbox.shared.assembly()
+    }
+
+    private func stop() async throws {
+        try await finishStart()
+        let _: Void = try await callback("the end of the operations already called") { done in
+            Mindbox.shared.executeSyncOperation(operationSystemName: "Integration.Stop", json: "") { @Sendable _ in done(()) }
+        }
+        let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
+        delivery.canScheduleOperations = false
+        DI.injectOrFail(DatabaseRepositoryProtocol.self).onObjectsDidChange = nil
+        delivery.cancelAllOperations(restartsRequestedPass: false)
+    }
+
+    private func finishStart() async throws {
+        try await finishOnControllerQueue("the start of the SDK")
+        try await finishOnControllerQueue("what the start has put on the queue")
+    }
+
+    private func finishOnControllerQueue(_ work: String) async throws {
+        let _: Void = try await callback("the end of \(work)") { done in
+            DI.injectOrFail(CoreController.self).controllerQueue.async { done(()) }
+        }
+    }
+
+    private func deliverEverything() async throws {
+        let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
+        let database = DI.injectOrFail(DatabaseRepositoryProtocol.self)
+        var observation: NSKeyValueObservation?
+        let _: Void = try await callback("the delivery of all events") { done in
+            observation = delivery.observe(\.stateObserver, options: .initial) { @Sendable _, _ in
+                DispatchQueue.global().async {
+                    if !delivery.state.isDelivering, (try? database.countEvents()) == 0 {
+                        done(())
+                    }
+                }
+            }
+        }
+        observation?.invalidate()
+    }
+
+    private func eraseDisk() throws {
+        UserDefaults(suiteName: appGroup)?.removePersistentDomain(forName: appGroup)
+        let files = FileManager.default
+        let folder = try #require(files.containerURL(forSecurityApplicationGroupIdentifier: appGroup))
+        for file in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        where file.lastPathComponent != "Library" {
+            try files.removeItem(at: file)
+        }
+        InAppConfigurationRepository().clean()
+    }
+
+    private func forgetSession() {
+        let session = SessionTemporaryStorage.shared
+        session.erase()
+        session.isInitializationCalled = false
+        session.isInstalledFromPersistenceStorageBeforeInitSDK = false
+        session.pushPermissionStatus = .denied
+        session.lastTrackVisit = nil
+        session.expiredConfigSession = nil
+        session.ledger = InappSessionLedger()
+        EmbeddedBlockAppPresence.shared.reset()
+    }
+}
+
+private final class UtilitiesWithAppGroup: MBUtilitiesFetcher {
+    private let appGroup: String
+
+    override var applicationGroupIdentifier: String { appGroup }
+
+    init(_ appGroup: String) {
+        self.appGroup = appGroup
+        super.init()
+    }
+}
+
+private final class AllowedNotifications: UNAuthorizationStatusProviding {
+    func getStatus(result: @escaping (Bool) -> Void) { result(true) }
+}
