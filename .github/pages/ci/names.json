@@ -2,7 +2,11 @@
   "unitTests": "linter_and_unit_tests.yml / build",
   "renamed": {
     "workflows": {},
-    "jobs": {},
+    "jobs": {
+      "linter_and_unit_tests.yml / api-reference-version": "site.yml / Check the API reference",
+      "linter_and_unit_tests.yml / api-reference": "site.yml / Build the API reference",
+      "linter_and_unit_tests.yml / pages": "site.yml / Publish the site"
+    },
     "steps": {}
   }
 }

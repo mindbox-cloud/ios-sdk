@@ -76,7 +76,7 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 </main>
 <script src="../tools.js"></script>
 <script>
-const COVERAGE = 'https://mindbox-cloud.github.io/ios-sdk/coverage/';
+const COVERAGE = '../coverage/';
 const TRACKER = 'https://tracker.yandex.ru/';
 const COMPARED_RUNS = 20;
 const ENOUGH_RUNS = 10;
@@ -638,8 +638,8 @@ function draw() {
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
-Promise.all([load('names.json'), load(`${DATA}history.json`), load(`${DATA}releases.json`), load(`${COVERAGE}history.json`).catch(() => [])]).then(loaded => {
-  [names, { jobs: history }, releases, coverage] = loaded;
+Promise.all([load('names.json'), load(`${DATA}history.json`), load(`${DATA}releases.json`), load(`${DATA}coverage.json`).catch(() => ({ points: [] }))]).then(loaded => {
+  [names, { jobs: history }, releases, { points: coverage }] = loaded;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(loaded[1]));
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   history.forEach(applyNames);
