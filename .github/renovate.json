@@ -30,6 +30,15 @@
       ],
       "depNameTemplate": "MobAI-App/simslim",
       "datasourceTemplate": "github-release-attachments"
+    },
+    {
+      "customType": "regex",
+      "description": "The macOS image of the extended tests, written inside an expression",
+      "managerFilePatterns": ["/^\\.github/workflows/extended-tests\\.yml$/"],
+      "matchStrings": ["matrix\\.image \\|\\| 'macos-(?<currentValue>\\d+)'"],
+      "depNameTemplate": "macos",
+      "datasourceTemplate": "github-runners",
+      "versioningTemplate": "docker"
     }
   ]
 }
