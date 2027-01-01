@@ -131,7 +131,6 @@ const percentile90 = values => values.length ? [...values].sort((a, b) => a - b)
 const longestWait = jobs => jobs.length ? Math.max(...jobs.map(job => job.queue || 0)) : null;
 const duration = seconds => ({ text: clock(seconds), sort: seconds ?? '' });
 const source = job => job.pr ? link(pullLink(job.pr), `#${job.pr} ${job.title}`) : job.branch;
-const workflowOf = key => key.split(' / ')[0];
 function describe(job) {
   const rows = [...job.steps].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, seconds]) => [clock(seconds), name]);
   if (job.queue > 30) rows.push([clock(job.queue), 'waited for a machine']);
@@ -605,6 +604,16 @@ function drawWaiting(jobs, before) {
 
 const inMinutes = seconds => `${Math.round(seconds / 60)} min`;
 
+const jobNameOf = key => key.slice(workflowOf(key).length);
+const ranAgain = (job, jobs) => !passed(job) && jobs.some(other => jobNameOf(other.key) === jobNameOf(job.key) && time(other.started) > time(job.started));
+
+function failedNote(failed, again) {
+  if (!failed) return 'nothing failed';
+  const all = count(failed, 'job'), gap = 'the gap in a row is the time until somebody started it';
+  if (again === failed) return `${all} failed and ran again: ${gap}`;
+  return again ? `${all} failed, ${again} ran again: ${gap}. No later run of the rest is saved` : `${all} failed, no later run of ${failed === 1 ? 'it' : 'them'} is saved`;
+}
+
 function drawPublishing({ version, merged, published, seconds, jobs }) {
   $('publishing-title').textContent = `${inMinutes(seconds)} for ${version}`;
   $('publishing').replaceChildren();
@@ -612,19 +621,19 @@ function drawPublishing({ version, merged, published, seconds, jobs }) {
     $('publishing-note').textContent = `${fullDay(published)}. The jobs of this release are not saved.`;
     return;
   }
-  const failed = jobs.filter(job => !passed(job)).length, ended = Math.max(...jobs.map(job => time(job.started) + job.seconds * 1000));
-  $('publishing-note').textContent = `${moment(merged)}, ${failed ? `${count(failed, 'job')} failed and ran again: the gap in a row is the time until somebody started it` : 'nothing failed'}.`;
+  const failed = jobs.filter(job => !passed(job)).length, again = jobs.filter(job => ranAgain(job, jobs)).length, ended = Math.max(...jobs.map(job => time(job.started) + job.seconds * 1000));
+  $('publishing-note').textContent = `${moment(merged)}, ${failedNote(failed, again)}.`;
   drawTimeline($('publishing'), jobs, time(merged), (ended - time(merged)) / 1000, `Jobs that published ${version}`);
 }
 
 function drawPublishings() {
-  const shown = releases.filter(release => release.merged).slice(0, SHOWN_RELEASES).reverse().map(({ version, merged, published }) => ({
+  const shown = releases.filter(release => release.merged).slice(0, SHOWN_RELEASES).reverse().map(({ version, merged, published, base }) => ({
     version, merged, published, seconds: (time(published) - time(merged)) / 1000,
-    jobs: history.filter(job => job.branch === `release/${version}` && isDelivery(job.key) && time(job.started) >= time(merged) && job.result !== 'cancelled'),
-  })), box = $('publishings');
+    jobs: jobsOfRelease({ version, merged, published, base }).filter(job => isDelivery(job.key) && time(job.started) >= time(merged) && job.result !== 'cancelled'),
+  })).sort((a, b) => time(a.published) - time(b.published)), box = $('publishings');
   $('publishings-card').hidden = $('delivery-tiles').hidden = !shown.length;
   if (!shown.length) return;
-  const last = shown.at(-1), known = shown.filter(release => release.jobs.length), failed = known.filter(release => release.jobs.some(job => !passed(job)));
+  const last = shown.at(-1), known = shown.filter(release => release.jobs.length), failed = known.filter(release => release.jobs.some(job => ranAgain(job, release.jobs)));
   drawTiles($('delivery-tiles'), [
     ['Last release', last.version, `${fullDay(last.published)}, ${inMinutes(last.seconds)} after the merge`, `../releases/#${last.version}`],
     [`Median of ${count(shown.length, 'release')}`, inMinutes(median(shown.map(({ seconds }) => seconds))), 'from the merge to the publication'],

@@ -267,7 +267,7 @@ function drawMission(box, mission) {
 
 function failedJobs(release, versions = [release.version, ...release.candidates.map(({ tag }) => tag)]) {
   if (versions.some(version => !history.some(job => job.branch === `release/${version}`))) return null;
-  const ofRelease = job => versions.some(version => job.branch === `release/${version}` || job.release === version);
+  const own = new Set(versions.includes(release.version) ? jobsOfRelease(release) : []), ofRelease = job => own.has(job) || versions.some(version => job.branch === `release/${version}` || job.release === version);
   return history.filter(job => ofRelease(job) && !passed(job) && job.result !== 'cancelled').sort((a, b) => time(b.started) - time(a.started));
 }
 

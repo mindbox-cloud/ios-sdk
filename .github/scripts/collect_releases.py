@@ -140,6 +140,7 @@ def releases(merged_pulls):
             "pr": pull.get("number"),
             "opened": pull.get("created_at"),
             "merged": pull.get("merged_at"),
+            "base": pull.get("base", {}).get("ref"),
         } | merged)
     upcoming = {"previous": stable[-1], "candidates": candidates(stable[-1])} | content(merged_pulls, stable[-1], "origin/develop")
     return result, upcoming
