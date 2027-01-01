@@ -110,6 +110,22 @@ struct InappRemainingTargetingTests {
         return await pollUntil(deadline: 2, value: { answers.wrappedValue }, condition: { !$0.isEmpty })
     }
 
+    // FIXME: Another mapper only shows that there was time enough. Let InappMapper.init take passQueue and targetingQueue,
+    // then wait here for a block put on them after the place.
+    private func letAnotherMapperResolve(_ place: String, trigger: ApplicationEvent?, config: ConfigResponse) async {
+        let targetingChecker = InAppTargetingChecker(persistenceStorage: persistenceStorage)
+        let facade = MockInAppConfigurationDataFacade(segmentationService: MockSegmentationService(),
+                                                      targetingChecker: targetingChecker,
+                                                      imageService: DI.injectOrFail(ImageDownloadServiceProtocol.self),
+                                                      tracker: DI.injectOrFail(InAppMessagesTracker.self))
+        let mapper = InappMapper(targetingChecker: targetingChecker,
+                                 inappFilterService: DI.injectOrFail(InappFilterProtocol.self),
+                                 dataFacade: facade)
+        _ = await withCheckedContinuation { continuation in
+            mapper.selectInappForPlace(place, trigger: trigger, config.candidates) { continuation.resume(returning: $0) }
+        }
+    }
+
     private func assertTargetingShows(id: String) {
         #expect(
             mockDataFacade.showArray.contains(id),
@@ -220,7 +236,7 @@ struct InappRemainingTargetingTests {
         let triggerAnswers = Locked<[String?]>(wrappedValue: [])
         let placeAnswers = Locked<[EmbeddedPlaceSelection]>(wrappedValue: [])
         func expectThePlaceStillWaits(fetchesSoFar: Int, _ moment: String) async throws {
-            try await Task.sleep(nanoseconds: 300_000_000)
+            await letAnotherMapperResolve("place-nobody-addresses", trigger: placeTrigger, config: config)
             #expect(mockDataFacade.fetchDependenciesCalls == fetchesSoFar, "the place resolve fetched \(moment)")
             #expect(targetingChecker.event?.name == triggerEvent.name, "the place resolve swapped the event \(moment)")
         }
@@ -321,7 +337,8 @@ struct InappRemainingTargetingTests {
         mapper.selectInappForPlace("place-nobody-addresses", trigger: nil, config.candidates) { selection in
             placeAnswers.mutate { $0.append(selection) }
         }
-        try await Task.sleep(nanoseconds: 300_000_000)
+        let pageAnswered = await pageAnswers(asking: ["1"], config: config)
+        try #require(!pageAnswered.isEmpty, "the page was not answered inside the image wait")
         #expect(placeAnswers.wrappedValue.isEmpty, "the place resolve overtook the trigger pass")
 
         mockDataFacade.releaseHeldImageDownload()
@@ -429,7 +446,10 @@ struct InappRemainingTargetingTests {
         try #require(parked, "the first tap's image download never started")
 
         requestedInappBuilder.build("1", params: ["tap": .string("second")], from: config.candidates, record)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        let otherBuilder = RequestedInappBuilder(inappFilterService: DI.injectOrFail(InappFilterProtocol.self), dataFacade: mockDataFacade)
+        _ = await withCheckedContinuation { continuation in
+            otherBuilder.build("1", params: [:], from: config.candidates) { continuation.resume(returning: $0) }
+        }
         mockDataFacade.releaseHeldImageDownload()
 
         let order = await pollUntil(deadline: 5, value: { answered.wrappedValue }, condition: { $0.count == 2 })

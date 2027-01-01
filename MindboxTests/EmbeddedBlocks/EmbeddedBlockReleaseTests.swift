@@ -22,7 +22,7 @@ struct EmbeddedBlockReleaseTests {
 
         await chain.exercise { block in
             block.attach()
-            await settle(0.1)
+            await block.waitUntilThePageStartsLoading()
         }
 
         chain.expectReleased()
@@ -49,7 +49,7 @@ struct EmbeddedBlockReleaseTests {
             block.attach()
             await block.waitUntilLoaded()
             block.reload()
-            await settle(0.1)
+            await block.waitUntilThePageStartsLoading()
         }
 
         chain.expectReleased()
@@ -62,9 +62,9 @@ struct EmbeddedBlockReleaseTests {
 
         await chain.exercise { block in
             block.attach()
-            await settle(0.3)
+            await block.waitUntilThePageHasLoaded()
             block.waitBudget.scheduler.fireAll()
-            await settle(0.1)
+            await block.waitForAnOutcome()
             #expect(block.outcomes.events == [.failed(.internalError)])
         }
 
@@ -81,7 +81,7 @@ struct EmbeddedBlockReleaseTests {
             block.view.delegate = coordinator
             EmbeddedBlockRepresentable.observe(block.view, with: coordinator)
             block.attach()
-            await settle(0.5)
+            await block.waitUntilThePageHasLoaded()
             EmbeddedBlockRepresentable.dismantleUIView(block.view, coordinator: coordinator)
         }
 
@@ -97,7 +97,7 @@ struct EmbeddedBlockReleaseTests {
             await block.waitUntilLoaded()
             for _ in 0..<10 {
                 block.reload()
-                await settle(0.05)
+                await block.waitUntilThePageStartsLoading()
             }
         }
 
@@ -112,7 +112,7 @@ struct EmbeddedBlockReleaseTests {
         await chain.exercise { block in
             block.attach()
             await block.waitUntilLoaded()
-            await chain.pushNewData()
+            await chain.pushNewData(to: block.provider)
             #expect(block.provider.isAwaitingDataPushConfirmation, "the page was told and owes a confirmation")
         }
 
@@ -128,10 +128,10 @@ struct EmbeddedBlockReleaseTests {
             block.attach()
             await block.waitUntilLoaded()
             chain.presenceBed.enterBackground()
-            await settle(0.2)
+            await drainMainQueue(until: { false })
             chain.presenceBed.returnToApp()
             chain.presenceBed.finishSessionCheck()
-            await settle(0.2)
+            await drainMainQueue(until: { false })
         }
 
         chain.expectReleased()
@@ -144,7 +144,7 @@ struct EmbeddedBlockReleaseTests {
         for _ in 0..<5 {
             await chain.exercise { block in
                 block.attach()
-                await settle(0.05)
+                await block.waitUntilThePageStartsLoading()
             }
         }
 
@@ -221,10 +221,27 @@ private final class Chain {
         func waitUntilLoaded() async {
             report(.ready)
             report(.contentRendered, ["count": .int(1)])
-            for _ in 0..<100 where outcomes.events.isEmpty {
-                await settle(0.05)
-            }
+            await waitForAnOutcome()
             #expect(outcomes.events == [.loaded])
+        }
+
+        func waitForAnOutcome() async {
+            _ = await pollUntil(deadline: 30, value: { outcomes.events }, condition: { !$0.isEmpty })
+        }
+
+        func waitUntilThePageStartsLoading() async {
+            let hasStarted = await pollUntil(deadline: 30, value: { webView?.url != nil }, condition: { $0 })
+            #expect(hasStarted, "the page never started to load")
+        }
+
+        func waitUntilThePageHasLoaded() async {
+            await waitUntilThePageStartsLoading()
+            let hasLoaded = await pollUntil(deadline: 30, value: { webView?.isLoading == false }, condition: { $0 })
+            #expect(hasLoaded, "the page never finished loading")
+        }
+
+        private var webView: WKWebView? {
+            (latestPage()?.facade as? MindboxWebViewFacade)?.makeView() as? WKWebView
         }
 
         func detach() {
@@ -295,9 +312,7 @@ private final class Chain {
     }
 
     private func waitForRelease() async {
-        for _ in 0..<100 where !isReleased {
-            await settle(0.05)
-        }
+        _ = await pollUntil(deadline: 30, value: { isReleased }, condition: { $0 })
     }
 
     private var isReleased: Bool {
@@ -318,7 +333,7 @@ private final class Chain {
         #expect(pagesInRegistry == 0, "pages left in the registry")
     }
 
-    func pushNewData() async {
+    func pushNewData(to provider: EmbeddedBlockWebViewProvider) async {
         let content = Self.content
         resolver.resolution = .content(EmbeddedBlockWebContent(inAppId: content.inAppId,
                                                                baseUrl: content.baseUrl,
@@ -330,7 +345,9 @@ private final class Chain {
                     object: nil,
                     userInfo: [Constants.Notification.configVersion: resolver.publishConfig()])
 
-        await settle(0.2)
+        _ = await pollUntil(deadline: 30,
+                            value: { provider.isAwaitingDataPushConfirmation },
+                            condition: { $0 })
     }
 
     static let content = EmbeddedBlockWebContent(
@@ -340,10 +357,4 @@ private final class Chain {
         frequency: .unlimited,
         tags: nil,
         params: [:])
-}
-
-// A nested run loop would not do: the test runs on the main queue, which does not re-enter.
-@MainActor
-private func settle(_ seconds: TimeInterval) async {
-    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
 }

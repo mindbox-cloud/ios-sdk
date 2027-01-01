@@ -123,10 +123,7 @@ final class PushDeliveryConfirmationWiringTests {
 
         await initialize(controller, with: configuration)
         await sender.waitForCalls(1)
-        let deadline = Date().addingTimeInterval(5)
-        while completed.entries.isEmpty && Date() < deadline {
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
+        _ = await pollUntil(deadline: 60, value: { completed.entries }, condition: { !$0.isEmpty })
 
         #expect(completed.entries == [.init(requests: 1, fileExists: false)])
     }

@@ -176,6 +176,8 @@ struct InAppConfigurationManagerTests {
         persistenceStorage.shownDatesByInApp = [:]
         persistenceStorage.deviceUUID = "00000000-0000-0000-0000-000000000000"
 
+        // FIXME: The tests of the wait budget take 0.2 s of real time each. Inject the timer of
+        // InAppConfigurationManager.awaitConfig, now queue.asyncAfter, and fire it here by hand.
         manager = Self.makeManager(api: api, configWaitBudget: 0.2)
     }
 
@@ -268,14 +270,14 @@ struct InAppConfigurationManagerTests {
 
     private func waitUntil(_ condition: @autoclosure () -> Bool,
                            sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        let step: UInt64 = 20_000_000
-        let ceiling = 200
+        let isMet = await pollUntil(deadline: 60, value: condition, condition: { $0 })
+        #expect(isMet, "gave up after 60 s", sourceLocation: sourceLocation)
+    }
 
-        for _ in 0..<ceiling where !condition() {
-            try await Task.sleep(nanoseconds: step)
+    private func letQueuedWorkFinish() async {
+        await withCheckedContinuation { continuation in
+            manager.handleInapps(event: nil) { _ in continuation.resume() }
         }
-
-        #expect(condition(), "gave up after \(Double(ceiling) * Double(step) / 1_000_000_000)s", sourceLocation: sourceLocation)
     }
 
     @Test("A caller arriving before the config is answered when it lands")
@@ -487,7 +489,10 @@ struct InAppConfigurationManagerTests {
         let answers = Answers<InAppTransitionData?>()
         manager.selectInappForPlace("stories-list-container", trigger: nil) { answer, _, _, _ in answers.append(answer.inapp) }
 
-        try await Task.sleep(nanoseconds: 600_000_000)
+        let pageAnswers = Answers<[String]>()
+        manager.getShowableInappIds([Constants.liveStoryId], askedBy: "a-block") { pageAnswers.append($0) }
+        try await waitUntil(!pageAnswers.isEmpty)
+        #expect(pageAnswers.all == [[]])
         #expect(answers.isEmpty, "the config wait budget must not answer a place — the block owns the give-up")
 
         api.deliver(.data(try fixtureData()))
@@ -718,7 +723,7 @@ struct InAppConfigurationManagerTests {
         manager.selectInappForPlace("stories-list-container", trigger: nil) { answer, _, sessionEpoch, _ in
             answers.append((answer.inapp?.inAppId, sessionEpoch))
         }
-        try await Task.sleep(nanoseconds: 300_000_000)
+        await letQueuedWorkFinish()
         #expect(answers.isEmpty, "the place must not be answered from the previous session's config")
 
         manager.prepareConfiguration()
@@ -886,7 +891,7 @@ struct InAppConfigurationManagerTests {
             answers.append((answer, sessionEpoch))
         }
         api.deliver(.data(try fixtureData()))
-        try await Task.sleep(nanoseconds: 300_000_000)
+        await letQueuedWorkFinish()
         #expect(answers.isEmpty, "the superseded download must not answer the waiting place")
 
         api.deliver(.empty)
