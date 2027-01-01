@@ -99,6 +99,15 @@ jobs:
       - name: Run unit tests
         run: bundle exec fastlane runUnitTestsLane
 
+      - name: Check that the tool was switched on
+        if: ${{ !cancelled() }}
+        run: |
+          case "$TEST_PLAN" in
+            ThreadSanitizer) find derivedData/Build/Products -name 'libclang_rt.tsan_*' | grep . ;;
+            AddressSanitizer) find derivedData/Build/Products -name 'libclang_rt.asan_*' | grep . ;;
+            RuntimeChecks) grep -rhm 1 'GuardMalloc\[' test_output/log ;;
+          esac
+
       - name: Show what the checks found
         if: ${{ !cancelled() && (endsWith(matrix.plan, 'Sanitizer') || matrix.plan == 'RuntimeChecks') }}
         run: |

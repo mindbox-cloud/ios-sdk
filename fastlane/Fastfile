@@ -22,6 +22,15 @@ def unit_test_simulator
   simulator
 end
 
+def unit_test_destination
+  "platform=iOS Simulator,id=#{unit_test_simulator.udid}"
+end
+
+# Xcode 26 silently leaves ThreadSanitizer out of a build for the generic destination.
+def unit_test_build_destination
+  TEST_PLAN == "ThreadSanitizer" ? unit_test_destination : "generic/platform=iOS Simulator"
+end
+
 SIMULATOR_ARCHIVE = File.expand_path("../simulator.tar.zst", __dir__)
 
 def simulator_folder(simulator)
@@ -43,7 +52,7 @@ lane :buildUnitTestsLane do
     configuration: TEST_CONFIGURATION,
     clean: true,
     build_for_testing: true,
-    destination: "generic/platform=iOS Simulator",
+    destination: unit_test_build_destination,
     disallow_xcodebuild_settings_lookup: true,
     skip_package_dependencies_resolution: true,
     derived_data_path: "derivedData",
@@ -78,7 +87,7 @@ def run_built_unit_tests(**options)
     testplan: TEST_PLAN,
     configuration: TEST_CONFIGURATION,
     test_without_building: true,
-    destination: "platform=iOS Simulator,id=#{unit_test_simulator.udid}",
+    destination: unit_test_destination,
     disallow_xcodebuild_settings_lookup: true,
     skip_package_dependencies_resolution: true,
     derived_data_path: "derivedData",
