@@ -35,16 +35,13 @@ jobs:
             echo "Extracted SDK version: $SDK_VERSION"
       - name: Create the tag
         run: |
-            if git rev-parse -q --verify "refs/tags/$SDK_VERSION" >/dev/null; then
-              echo "Local tag $SDK_VERSION already exists."
-            else
-              git tag "$SDK_VERSION"
+            TAGGED=$(git ls-remote --tags origin "refs/tags/$SDK_VERSION" "refs/tags/$SDK_VERSION^{}" | tail -1 | cut -c1-9)
+            if [ -n "$TAGGED" ]; then
+              echo "::error::Tag $SDK_VERSION already exists on commit $TAGGED. To finish its release, use \"Re-run failed jobs\" in the run that made the tag. To release this commit, delete the tag first."
+              exit 1
             fi
-            if [ -n "$(git ls-remote --tags origin "refs/tags/$SDK_VERSION")" ]; then
-              echo "Remote tag $SDK_VERSION already exists."
-            else
-              git push origin "$SDK_VERSION"
-            fi
+            git tag "$SDK_VERSION"
+            git push origin "$SDK_VERSION"
 
   publish-specs-repo:
     name: Spec repo
