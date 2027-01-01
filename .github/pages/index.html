@@ -38,7 +38,7 @@ load(`${DATA}releases.json`).then(({ releases, next }) => {
   show('api', latest.version, `published on ${fullDay(latest.published)}`);
   show('ci', count(next.changes.filter(change => change.sdk).length, 'SDK change'), `in develop since ${latest.version}`);
 }).catch(() => {});
-load('coverage/history.json').then(points => {
+load(`${DATA}coverage.json`).then(({ points }) => {
   const { coverage, ts } = points.at(-1);
   show('coverage', `${coverage.toFixed(1)}%`, `on ${fullDay(ts)}`);
 }).catch(() => {});

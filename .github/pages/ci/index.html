@@ -76,7 +76,7 @@ td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp
 </main>
 <script src="../tools.js"></script>
 <script>
-const COVERAGE = 'https://mindbox-cloud.github.io/ios-sdk/coverage/';
+const COVERAGE = '../coverage/';
 const TRACKER = 'https://tracker.yandex.ru/';
 const COMPARED_RUNS = 20;
 const ENOUGH_RUNS = 10;
@@ -116,7 +116,7 @@ function applyNames(job) {
   const key = `${workflows[job.workflow] || job.workflow} / ${job.name}`;
   job.key = jobs[key] || key;
   job.steps = (job.steps || []).map(([name, seconds]) => {
-    const current = steps[name] || name.replace(/@[0-9a-f]{40}$/, '');
+    const plain = name.replace(/@[0-9a-f]{40}$/, ''), current = steps[plain] || plain;
     return [name === job.whole_step ? `${current}, with the build` : current, seconds];
   });
 }
@@ -618,7 +618,8 @@ function drawFilters() {
 function draw() {
   const [tab, ...rest] = location.hash.slice(1).split('/'), selected = decodeURIComponent(rest.join('/'));
   const current = TABS.some(([id]) => id === tab) ? tab : 'tests';
-  const key = current === 'tests' ? names.unitTests : history.some(job => job.key === selected) ? selected : null;
+  const renamed = names.renamed.jobs[selected] ?? selected;
+  const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
   const section = current === 'releases' ? 'releases' : current === 'jobs' && !key ? 'jobs' : 'job';
   $('tabs').replaceChildren();
   for (const [id, name] of TABS) add($('tabs'), 'a', { href: `#${id}`, ...(id === current && { 'aria-current': 'page' }) }, name);
@@ -638,8 +639,8 @@ function draw() {
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
-Promise.all([load('names.json'), load(`${DATA}history.json`), load(`${DATA}releases.json`), load(`${COVERAGE}history.json`).catch(() => [])]).then(loaded => {
-  [names, { jobs: history }, releases, coverage] = loaded;
+Promise.all([load('names.json'), load(`${DATA}history.json`), load(`${DATA}releases.json`), load(`${DATA}coverage.json`).catch(() => ({ points: [] }))]).then(loaded => {
+  [names, { jobs: history }, releases, { points: coverage = [] }] = loaded;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(loaded[1]));
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   history.forEach(applyNames);

@@ -19,7 +19,7 @@ td .track { margin: 7px 0 0; }
 <script src="../site.js"></script>
 <div class="head">
 <div><h1>Test coverage</h1><p id="updated">Loading…</p></div>
-<p class="export"><a class="button" data-icon="download" href="coverage.csv" download>Files CSV</a><a class="button" data-icon="download" href="history.json" download>Trend JSON</a></p>
+<p class="export"><a class="button" data-icon="download" id="files-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/coverage.json">Files CSV</a><a class="button" data-icon="download" id="trend-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/coverage.json">Trend JSON</a></p>
 </div>
 <div id="page" hidden>
 <div class="tiles" id="tiles"></div>
@@ -49,7 +49,7 @@ const LABELLED = 1;
 const SHOWN_FILES = 15;
 const SHOWN_RELEASES = 3;
 const [choice, choose] = choiceInAddress({ module: ALL, period: 'all', release: '' });
-let points, files, deploys, measured, published, isLong = false;
+let points, files, measured, published, isLong = false;
 
 const moduleName = target => target.replace('.framework', '');
 const percent = value => `${value.toFixed(1)}%`;
@@ -62,20 +62,16 @@ const difference = (now, before) => Number((now - before).toFixed(2));
 const nameOf = path => path.split('/').at(-1);
 const newestFirst = (a, b) => b.localeCompare(a, 'en', { numeric: true });
 
-function filesFrom(csv) {
-  return csv.trim().split('\n').slice(1).map(line => {
-    const [target, , path, lines, covered] = line.trim().split(',');
-    return { module: moduleName(target), path, lines: Number(lines), covered: Number(covered) };
-  });
-}
-
-function filesOf(version) {
-  return Object.entries(measured[version].files).flatMap(([target, list]) => Object.entries(list)
+function listed(measured) {
+  return Object.entries(measured).flatMap(([target, list]) => Object.entries(list)
     .map(([path, [covered, lines]]) => ({ module: moduleName(target), path, covered, lines })));
 }
 
+const csv = list => ['module,path,executable_lines,covered_lines,uncovered_lines,line_coverage_percent',
+  ...list.map(file => [file.module, file.path, file.lines, file.covered, uncovered(file), (100 * share(file)).toFixed(2)].join(','))].join('\n');
+
 function pairs(version) {
-  const key = file => `${file.module} ${file.path}`, before = new Map(filesOf(version).map(file => [key(file), file]));
+  const key = file => `${file.module} ${file.path}`, before = new Map(listed(measured[version].files).map(file => [key(file), file]));
   const added = files.filter(file => !before.has(key(file)));
   const now = new Set(files.map(key)), gone = [...before.values()].filter(file => !now.has(key(file)));
   const moved = file => {
@@ -86,7 +82,7 @@ function pairs(version) {
 }
 
 function drawSummary(version) {
-  const old = version && filesOf(version), now = points.at(-1);
+  const old = version && listed(measured[version].files), now = points.at(-1);
   const tiles = [[ALL, files, old, now.coverage], ...Object.entries(now.targets).map(([target, value]) => {
     const module = moduleName(target), inModule = file => file.module === module;
     return [module, files.filter(inModule), old?.filter(inModule), value];
@@ -99,11 +95,11 @@ function drawSummary(version) {
 }
 
 const merge = point => {
-  const deploy = deploys.get(point.sha), previous = points[points.findIndex(({ sha }) => sha === point.sha) - 1];
-  if (!deploy?.pr) return link(`${REPOSITORY}/commit/${point.sha}`, deploy?.title || point.sha);
-  if (!deploy.others) return link(pullLink(deploy.pr), `#${deploy.pr} ${deploy.title}`);
-  const others = deploy.others.length > 3 ? ` and ${deploy.others.length} more` : `, ${deploy.others.map(pull => `#${pull}`).join(', ')}`;
-  return link(previous ? `${REPOSITORY}/compare/${previous.sha}...${point.sha}` : pullLink(deploy.pr), `#${deploy.pr} ${deploy.title}${others}`);
+  const previous = points[points.findIndex(({ sha }) => sha === point.sha) - 1];
+  if (!point.pr) return link(`${REPOSITORY}/commit/${point.sha}`, point.title);
+  if (!point.others.length) return link(pullLink(point.pr), `#${point.pr} ${point.title}`);
+  const others = point.others.length > 3 ? ` and ${point.others.length} more` : `, ${point.others.map(pull => `#${pull}`).join(', ')}`;
+  return link(previous ? `${REPOSITORY}/compare/${previous.sha}...${point.sha}` : pullLink(point.pr), `#${point.pr} ${point.title}${others}`);
 };
 
 function drawTrend() {
@@ -150,7 +146,7 @@ function drawTrend() {
 }
 
 function drawFolders(before) {
-  const released = before ? filesOf(currentRelease()) : [];
+  const released = before ? listed(measured[currentRelease()].files) : [];
   const query = $('search').value.trim().toLowerCase(), here = decodeURIComponent(location.hash.slice(1));
   const folder = files.some(file => file.path.startsWith(`${here}/`)) ? here : '';
   const path = $('path');
@@ -194,7 +190,7 @@ function drawSince(version, before) {
   drawChoice($('release'), measuredReleases().slice(0, SHOWN_RELEASES).map(name => [name, name]), version, value => { choose('release', value); draw(); });
   $('since-title').textContent = `Since ${version}`;
   const kept = new Set([...before.values()].filter(Boolean).map(file => `${file.module} ${file.path}`));
-  const deleted = filesOf(version).filter(file => !kept.has(`${file.module} ${file.path}`)).map(file => ({ file: { ...file, covered: 0, lines: 0 }, old: file, isDeleted: true }));
+  const deleted = listed(measured[version].files).filter(file => !kept.has(`${file.module} ${file.path}`)).map(file => ({ file: { ...file, covered: 0, lines: 0 }, old: file, isDeleted: true }));
   const rows = [...files.map(file => ({ file, old: before.get(file) })), ...deleted]
     .map(row => ({ ...row, change: uncovered(row.file) - (row.old ? uncovered(row.old) : 0) })).filter(({ change }) => change);
   const more = rows.filter(({ change }) => change > 0), fewer = rows.filter(({ change }) => change < 0), sum = list => Math.abs(list.reduce((all, { change }) => all + change, 0));
@@ -224,18 +220,14 @@ function draw() {
   $('search').oninput = () => drawFolders(before);
 }
 
-const text = address => fetch(address).then(answer => {
-  if (!answer.ok) throw new Error(`${address}: ${answer.status}`);
-  return answer.text();
-});
-
 addEventListener('hashchange', () => { $('search').value = ''; isLong = false; const version = currentRelease(); drawFolders(version && pairs(version)); });
-Promise.all([load('history.json'), text('coverage.csv'), load(`${DATA}coverage.json`).catch(() => ({ deploys: [], releases: {} })), load(`${DATA}releases.json`).catch(() => ({ releases: [] }))]).then(loaded => {
-  points = loaded[0];
-  files = filesFrom(loaded[1]);
-  deploys = new Map(loaded[2].deploys.map(deploy => [deploy.sha, deploy]));
-  measured = loaded[2].releases;
-  published = loaded[3].releases;
+Promise.all([load(`${DATA}coverage.json`), load(`${DATA}releases.json`).catch(() => ({ releases: [] }))]).then(loaded => {
+  points = loaded[0].points;
+  files = listed(loaded[0].files);
+  measured = loaded[0].releases;
+  published = loaded[1].releases;
+  offerDownload('files-data', 'coverage.csv', csv(files));
+  offerDownload('trend-data', 'coverage.json', JSON.stringify(points));
   const { sha, ts } = points.at(-1), updated = $('updated');
   updated.replaceChildren('develop at ');
   add(updated, 'a', { href: `${REPOSITORY}/commit/${sha}` }, sha);
