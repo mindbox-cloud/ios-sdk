@@ -97,6 +97,7 @@ const SHORT_RANGE_DAYS = 2;
 const LONG_RANGE_DAYS = 60;
 const PERIODS = [['all', 'All time'], ['30', '30 days'], ['7', '7 days'], ['1', '1 day']];
 const MARKS = [['2026-12-31T21:38:16Z', '#915 build first, slim simulator']];
+const MARK_DISTANCE = 10;
 const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
@@ -104,6 +105,7 @@ const [choice, choose] = choiceInAddress({ period: 'all', where: 'all' });
 let names, history = [], flakyFixes = [], goneTests = [], coverage = [], releases;
 
 const clock = seconds => seconds == null ? '–' : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+const hourAndMinute = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 const moment = value => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 const fullMoment = value => `${fullDay(value)}, ${new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}`;
 function shownTime() {
@@ -192,19 +194,25 @@ function jobTiles(runs, runsBefore, isUnitTests) {
 }
 
 function toolChanges(runs) {
-  const seen = {}, found = new Map(MARKS.map(([at, text]) => [day(at), { at: time(at), texts: [text] }]));
+  const seen = {}, changes = MARKS.map(([at, text]) => ({ at: time(at), text, isMain: true }));
   for (const job of runs.filter(job => job.branch === 'develop' && job.versions)) {
     for (const [tool, version] of Object.entries(job.versions)) {
       if (!seen[tool]) seen[tool] = new Set([version]);
       else if (!seen[tool].has(version)) {
         seen[tool].add(version);
-        const key = day(job.started);
-        if (!found.has(key)) found.set(key, { at: time(job.started), texts: [] });
-        found.get(key).texts.push(`${TOOLS[tool]} ${version}`);
+        changes.push({ at: time(job.started), text: `${TOOLS[tool]} ${version}` });
       }
     }
   }
-  return [...found.values()].sort((a, b) => a.at - b.at);
+  return changes.sort((a, b) => a.at - b.at);
+}
+
+function markOf(changes) {
+  const { text } = changes.find(change => change.isMain) || changes[0], days = [...new Set(changes.map(change => day(change.at)))];
+  return {
+    at: changes[0].at, label: text + (changes.length > 1 ? ` and ${changes.length - 1} more` : ''),
+    about: { title: days.length > 1 ? `${days[0]} – ${days.at(-1)}` : days[0], rows: changes.map(change => [hourAndMinute(change.at), change.text]) },
+  };
 }
 
 function gaps(moments) {
@@ -248,9 +256,12 @@ function drawDurations(runs, changes) {
   for (const [from, to] of gaps(runs.map(job => time(job.started)))) {
     add(chart, 'text', { x: (x(from) + x(to)) / 2, y: height / 2, 'text-anchor': 'middle' }, 'no runs saved');
   }
-  drawMarks(chart, changes.map(({ at, texts }) => ({
-    at, label: texts[0] + (texts.length > 1 ? ` and ${texts.length - 1} more` : ''), about: { title: day(at), rows: texts.map(text => ['', text]) },
-  })), { x, left, right: width, top, bottom: height - bottom });
+  const close = [];
+  for (const change of changes) {
+    if (close.length && x(change.at) - x(close.at(-1)[0].at) < MARK_DISTANCE) close.at(-1).push(change);
+    else close.push([change]);
+  }
+  drawMarks(chart, close.map(markOf), { x, left, right: width, top, bottom: height - bottom });
   for (const job of runs) {
     const cx = x(time(job.started)), cy = y(job.seconds);
     if (passed(job)) {
