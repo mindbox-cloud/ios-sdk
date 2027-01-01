@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/pages/**'
       - '.github/scripts/build_api_reference.sh'
+      - '.github/scripts/smoke_test_site.py'
       - '.github/workflows/site.yml'
   schedule:
     - cron: '47 1 * * *'
@@ -99,12 +100,23 @@ jobs:
           path: api-reference.tar
           retention-days: 1
 
+  smoke-test:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open the pages in a browser
+        run: .github/scripts/smoke_test_site.py .github/pages
+
   publish:
     name: Publish the site
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [check, api-reference]
-    if: ${{ !cancelled() && needs.check.outputs.publish == 'true' }}
+    needs: [check, smoke-test, api-reference]
+    if: ${{ !cancelled() && needs.smoke-test.result == 'success' && needs.check.outputs.publish == 'true' }}
     permissions:
       contents: read
       pages: write
