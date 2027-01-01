@@ -24,6 +24,9 @@ jobs:
     name: CI history
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      previous: ${{ steps.public-api.outputs.previous }}
+      version: ${{ steps.public-api.outputs.version }}
     steps:
       - name: Check out the code with all branches and tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,13 +57,46 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/collect_test_progress.py data/tests.json
 
-      # Swift Package Manager clones every branch, so this one stays a single commit.
       - name: Save the history
         if: ${{ !cancelled() }}
-        working-directory: data
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --all
-          git commit --amend --reset-author -m "CI history"
-          git push --force-with-lease=ci-history:origin/ci-history origin HEAD:ci-history
+        run: .github/scripts/save_ci_history.sh data
+
+      - name: Find a release without its public API
+        id: public-api
+        run: python3 .github/scripts/collect_public_api.py find data/public-api.json data/releases.json >> "$GITHUB_OUTPUT"
+
+  public-api:
+    name: Public API of a release
+    needs: collect
+    if: ${{ needs.collect.outputs.version }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code with all branches and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Compare the public API with the previous release
+        env:
+          PREVIOUS: ${{ needs.collect.outputs.previous }}
+          VERSION: ${{ needs.collect.outputs.version }}
+          CHANGES: ${{ runner.temp }}/public-api.diff
+        run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" || [ $? -eq 1 ]
+
+      - name: Get the saved history
+        run: git worktree add --detach data origin/ci-history
+
+      - name: Add the changes of the release
+        env:
+          VERSION: ${{ needs.collect.outputs.version }}
+          CHANGES: ${{ runner.temp }}/public-api.diff
+        run: python3 .github/scripts/collect_public_api.py add data/public-api.json "$VERSION" "$CHANGES"
+
+      - name: Save the history
+        run: .github/scripts/save_ci_history.sh data

@@ -26,6 +26,12 @@
 .changes .ticket { color: var(--muted); font-size: 13px; padding-top: 1px; }
 .changes .title { display: flex; gap: 12px; justify-content: space-between; }
 .changes .title a { flex: none; font-size: 13px; }
+.api summary { font-size: 17px; font-weight: 600; }
+.api details details summary { margin-top: 8px; font-weight: 400; color: var(--muted); font-size: 14px; }
+.api h3 { font-size: 14px; margin: 14px 0 4px; }
+.api pre { max-height: none; }
+.api .added { color: var(--good); }
+.api .removed { color: var(--bad); }
 @media (max-width: 820px) { .versions { grid-template-columns: minmax(0, 1fr); } .menu { position: static; display: flex; flex-wrap: wrap; max-height: 40vh; } .menu h3 { width: 100%; } .menu a span { display: none; } .wide { min-width: 680px; } .changes > li { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -44,7 +50,8 @@
 <script>
 const TRACKER = 'https://tracker.yandex.ru/';
 const SHOWN_MINORS = 8;
-let releases, jobsError;
+const LOGGER = 'MindboxLogger';
+let releases, jobsError, publicApi;
 
 const daysCell = (from, to) => ({ text: days(from, to), sort: time(to) - time(from) });
 
@@ -65,6 +72,63 @@ function changesCard(box, title, note, changes) {
       add(line, 'a', { href: pullLink(change.pr) }, `#${change.pr}`);
     }
   }
+}
+
+function apiChanges(lines) {
+  const found = {};
+  for (const line of new Set(lines)) {
+    const [, sign, module, path, text] = line.match(/^([+-])(\w+) (.+?): (.*)$/);
+    if (/\boverride /.test(text)) continue;
+    const name = path.slice(path.lastIndexOf('.') + 1), isType = text.match(/\b(?:class|struct|enum|protocol|actor) (\w+)/)?.[1] === name;
+    const change = found[`${module} ${path}`] ??= { module, type: isType ? path : path.slice(0, -name.length - 1), isType, '-': [], '+': [] };
+    change[sign].push(text.replace('* isUnconditionallyDeprecated', 'deprecated').replace('isUnconditionallyUnavailable', 'unavailable'));
+  }
+  return Object.values(found);
+}
+
+const isNew = change => !change['-'].length;
+const isGone = change => !change['+'].length;
+
+function apiSummary(changes) {
+  const types = changes.filter(change => change.isType), own = module => types.filter(type => type.module === module);
+  const isPartOf = (change, whole) => !change.isType && own(change.module).some(type => type.type === change.type && whole(type));
+  const single = changes.filter(change => !isPartOf(change, isNew) && !isPartOf(change, isGone));
+  const added = single.filter(isNew), gone = single.filter(isGone), changed = single.length - added.length - gone.length;
+  const newTypes = added.filter(change => change.isType).length, newMembers = added.length - newTypes;
+  return [newTypes && count(newTypes, 'new type'), newMembers && count(newMembers, 'new member'), changed && `${changed} changed`, gone.length ? `${gone.length} removed` : 'nothing removed'].filter(Boolean).join(', ');
+}
+
+function drawApi(box, changes) {
+  for (const [module, ofModule] of Map.groupBy(changes, change => change.module)) {
+    if (module !== LOGGER) add(box, 'h3', {}, module);
+    const list = add(box, 'pre');
+    for (const [type, members] of Map.groupBy(ofModule, change => change.type)) {
+      const whole = members.find(change => change.isType), since = whole && isNew(whole) ? whole['+'][0].match(/ \[.*\]$/)?.[0] : null;
+      const line = (sign, text) => add(list, 'div', { class: sign === '+' ? 'added' : 'removed' }, `${sign} ${text}`);
+      if (type && !whole) add(list, 'div', {}, `  ${type}`);
+      for (const change of [whole, ...members].filter((change, index) => change && (!index || change !== whole))) {
+        for (const sign of ['-', '+']) for (const text of change[sign]) line(sign, change === whole ? text : `${type ? '    ' : ''}${since ? text.replace(since, '') : text}`);
+      }
+    }
+  }
+}
+
+function apiCard(box, release) {
+  const lines = publicApi?.[release.version];
+  if (!lines) return;
+  const minimum = lines.filter(line => line.slice(1).startsWith('Minimum version')).map(line => line.match(/\.v(\w+)/)[1].replace('_', '.'));
+  const changes = apiChanges(lines.filter(line => !line.slice(1).startsWith('Minimum version')));
+  const ofLogger = changes.filter(change => change.module === LOGGER), ofClients = changes.filter(change => change.module !== LOGGER);
+  const card = add(box, 'div', { class: 'card api' });
+  const summary = [minimum.length && `minimum iOS ${minimum.join(' → ')}`, ofClients.length && apiSummary(ofClients)].filter(Boolean).join(', ') || 'no changes';
+  if (!changes.length) return add(card, 'h2', {}, `Public API: ${summary}`);
+  const details = add(card, 'details');
+  add(details, 'summary', {}, `Public API: ${summary}`);
+  drawApi(details, ofClients);
+  if (!ofLogger.length) return;
+  const logger = add(details, 'details', ofClients.length ? {} : { open: '' });
+  add(logger, 'summary', {}, `${LOGGER}, the module for our own logs: ${apiSummary(ofLogger)}`);
+  drawApi(logger, ofLogger);
 }
 
 function versionHead(box, title, links) {
@@ -164,6 +228,7 @@ function drawRelease(box, release) {
     sdkTile(release),
   ]);
   changesCard(box, 'Changes in the SDK', `What a client gets with ${release.version}, by ticket.`, inSdk(release));
+  apiCard(box, release);
   if (failed?.length) {
     const card = add(box, 'div', { class: 'card' });
     add(card, 'h2', {}, 'Failed jobs');
@@ -265,8 +330,9 @@ function draw() {
 }
 
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
-Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; })]).then(([loaded, { updated }]) => {
+Promise.all([load(`${DATA}releases.json`), loadJobs().catch(error => { jobsError = error; return {}; }), load(`${DATA}public-api.json`).catch(() => null)]).then(([loaded, { updated }, api]) => {
   releases = loaded;
+  publicApi = api;
   offerDownload('releases-data', 'releases.json', JSON.stringify(releases));
   draw();
   $('updated').textContent = jobsError ? `Runs of jobs did not load, so failed jobs are not shown. ${jobsError.message}` : `Updated every night, last on ${moment(updated)} Moscow time.`;

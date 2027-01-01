@@ -72,15 +72,17 @@ describe_api() {
 }
 
 baseline=${1:-$(last_stable_release)}
+version=${2:-HEAD}
 git rev-parse --quiet --verify "$baseline^{commit}" > /dev/null || fail_as_not_run "There is no commit '$baseline' to compare with."
+git rev-parse --quiet --verify "$version^{commit}" > /dev/null || fail_as_not_run "There is no commit '$version' to check."
 accepted=.github/accepted-api-breakages.txt
 accepted_url=https://github.com/mindbox-cloud/ios-sdk/edit/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-develop}}/$accepted
 
-echo "Comparing the public API of $(git rev-parse --short HEAD) with $baseline"
+echo "Comparing the public API of $(git rev-parse --short "$version^{commit}") with $baseline"
 build "$baseline" "$work/old"
-build HEAD "$work/new"
+build "$version" "$work/new"
 describe_api "$baseline" "$work/old"
-describe_api HEAD "$work/new"
+describe_api "$version" "$work/new"
 
 breakages=
 for module in "${modules[@]}"; do

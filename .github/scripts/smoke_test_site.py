@@ -20,7 +20,7 @@ DRAWN = {
     "ci/#jobs": ["job-list td"],
     "releases/": ["menu a", "version .card"],
     "releases/#compare": ["version circle", "version td"],
-    "releases/#2.17.0": ["version h2=2.17.0", "version .card", "version li"],
+    "releases/#2.17.0": ["version h2=2.17.0", "version .card", "version li", "version .api"],
     "releases/#2.16.0-rc": ["version h2=2.16.0-rc", "version .card", "version li"],
     "coverage/": ["tiles .card", "trend path", "folders td", "since-card .choice"],
 }
