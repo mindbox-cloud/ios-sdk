@@ -38,26 +38,6 @@
         "mallocScribbleEnabled" : true,
         "nsZombieEnabled" : true
       }
-    },
-    {
-      "id" : "5C0E1B7A-3F64-4D0B-9A52-7E1D8C26F4B3",
-      "name" : "Guard Malloc",
-      "options" : {
-        "environmentVariableEntries" : [
-          {
-            "key" : "OS_ACTIVITY_MODE",
-            "value" : "disable"
-          },
-          {
-            "key" : "IDEPreferLogStreaming",
-            "value" : "YES"
-          },
-          {
-            "key" : "DYLD_INSERT_LIBRARIES",
-            "value" : "/usr/lib/libgmalloc.dylib"
-          }
-        ]
-      }
     }
   ],
   "defaultOptions" : {

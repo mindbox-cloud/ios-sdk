@@ -1,0 +1,66 @@
+{
+  "configurations" : [
+    {
+      "id" : "5C0E1B7A-3F64-4D0B-9A52-7E1D8C26F4B3",
+      "name" : "Guard Malloc",
+      "options" : {
+        "environmentVariableEntries" : [
+          {
+            "key" : "OS_ACTIVITY_MODE",
+            "value" : "disable"
+          },
+          {
+            "key" : "IDEPreferLogStreaming",
+            "value" : "YES"
+          },
+          {
+            "key" : "DYLD_INSERT_LIBRARIES",
+            "value" : "/usr/lib/libgmalloc.dylib"
+          }
+        ]
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "defaultTestExecutionTimeAllowance" : 60,
+    "environmentVariableEntries" : [
+      {
+        "key" : "OS_ACTIVITY_MODE",
+        "value" : "disable"
+      },
+      {
+        "key" : "IDEPreferLogStreaming",
+        "value" : "YES"
+      }
+    ],
+    "performanceAntipatternCheckerEnabled" : true,
+    "testTimeoutsEnabled" : true,
+    "uiTestingScreenshotsLifetime" : "keepNever"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "313B233825ADEA0F00A1CB72",
+        "name" : "MindboxTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "3333C19F2681D3CF00B60D84",
+        "name" : "MindboxNotificationsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Mindbox.xcodeproj",
+        "identifier" : "A17853C429AF7E950072578F",
+        "name" : "MindboxLoggerTests"
+      }
+    }
+  ],
+  "version" : 1
+}
