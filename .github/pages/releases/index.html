@@ -83,9 +83,8 @@ function apiChanges(lines) {
     const change = found[`${module} ${path} ${isParent ? text : ''}`] ??= { module, type: isType || isParent ? path : path.slice(0, -name.length - 1), isType, isParent, '-': [], '+': [] };
     change[sign].push(text.replace('* isUnconditionallyDeprecated', 'deprecated').replace('isUnconditionallyUnavailable', 'unavailable'));
   }
-  const changes = Object.values(found).filter(change => ![...change['-'], ...change['+']].every(text => /\boverride /.test(text)));
-  const isOfWholeType = ({ module, type }) => changes.some(change => change.isType && change.module === module && change.type === type && (isNew(change) || isGone(change)));
-  return changes.filter(change => !change.isParent || !isOfWholeType(change));
+  const isOverride = change => [...change['-'], ...change['+']].every(text => /\boverride /.test(text));
+  return Object.values(found).filter(change => !isOverride(change) || !(isNew(change) || isGone(change)));
 }
 
 const isNew = change => !change['-'].length;
@@ -100,6 +99,14 @@ function apiSummary(changes) {
   return [newTypes && count(newTypes, 'new type'), newMembers && count(newMembers, 'new member'), newParents && count(newParents, 'new conformance'), changed && `${changed} changed`, gone.length ? `${gone.length} removed` : 'nothing removed'].filter(Boolean).join(', ');
 }
 
+function withParents(text, members) {
+  const parents = members.filter(change => change.isParent).flatMap(change => [...change['-'], ...change['+']]), base = parents.find(parent => parent.startsWith('inherits'));
+  // A subclass gets every protocol of its superclass, for UIView it is 26 of them: only the protocols of this module are its own.
+  const shown = base ? [base, ...parents.filter(parent => parent !== base && !parent.includes('.'))] : parents;
+  if (!shown.length || / : /.test(text)) return text;
+  return text.replace(/( \[.*\])?$/, attributes => `: ${shown.map(parent => parent.replace(/^(conforms to|inherits from) /, '')).join(', ')}${attributes}`);
+}
+
 function drawApi(box, changes) {
   for (const [module, ofModule] of Map.groupBy(changes, change => change.module)) {
     if (module !== LOGGER) add(box, 'h3', {}, module);
@@ -108,16 +115,17 @@ function drawApi(box, changes) {
       const whole = members.find(change => change.isType), since = whole && isNew(whole) ? whole['+'][0].match(/ \[.*\]$/)?.[0] : null;
       const line = (sign, text) => add(list, 'div', { class: sign === '+' ? 'added' : 'removed' }, `${sign} ${text}`);
       if (type && !whole) add(list, 'div', {}, `  ${type}`);
-      for (const change of [whole, ...members].filter((change, index) => change && (!index || change !== whole))) {
-        for (const sign of ['-', '+']) for (const text of change[sign]) line(sign, change === whole ? text : `${type ? '    ' : ''}${since ? text.replace(since, '') : text}`);
+      const isWholeType = whole && (isNew(whole) || isGone(whole));
+      for (const change of [whole, ...members].filter((change, index) => change && (!index || change !== whole) && !(isWholeType && change.isParent))) {
+        for (const sign of ['-', '+']) for (const text of change[sign]) line(sign, change === whole ? isWholeType ? withParents(text, members) : text : `${type ? '    ' : ''}${since ? text.replace(since, '') : text}`);
       }
     }
   }
 }
 
 function apiCard(box, release) {
-  const lines = publicApi?.[release.version]?.changes;
-  if (!lines) return;
+  const { previous, changes: lines } = publicApi?.[release.version] || {};
+  if (!lines || previous !== release.previous) return;
   const minimum = lines.filter(line => line.slice(1).startsWith('Minimum version')).map(line => line.match(/\d[\d._]*/)[0].replace('_', '.'));
   const changes = apiChanges(lines.filter(line => !line.slice(1).startsWith('Minimum version')));
   const ofLogger = changes.filter(change => change.module === LOGGER), ofClients = changes.filter(change => change.module !== LOGGER);

@@ -78,6 +78,7 @@ jobs:
           fetch-depth: 0
 
       - name: Select Xcode
+        id: xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: latest-stable
@@ -90,11 +91,11 @@ jobs:
         run: .github/scripts/check_api_breakage.sh "$PREVIOUS" "$VERSION" || [ -f "$CHANGES" ]
 
       - name: Get the saved history
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.xcode.outcome == 'success' }}
         run: git worktree add --detach data origin/ci-history
 
       - name: Add the changes of the release
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.xcode.outcome == 'success' }}
         env:
           PREVIOUS: ${{ needs.collect.outputs.previous }}
           VERSION: ${{ needs.collect.outputs.version }}
@@ -102,5 +103,5 @@ jobs:
         run: python3 .github/scripts/collect_public_api.py add data/public-api.json "$PREVIOUS" "$VERSION" "$CHANGES"
 
       - name: Save the history
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.xcode.outcome == 'success' }}
         run: .github/scripts/save_ci_history.sh data

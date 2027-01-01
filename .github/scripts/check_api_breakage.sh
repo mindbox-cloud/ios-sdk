@@ -64,16 +64,18 @@ describe_api() {
             | " " + .key + (.value | if type == "object" then " \(.major).\(.minor // 0).\(.patch // 0)" else "" end)]
           | join("")
         );
+      def other_module: sub("^c:objc\\(cs\\)"; "") | sub("^s:"; "$s");
       (.symbols | map({key: .identifier.precise, value: (.pathComponents | join("."))}) | from_entries) as $paths
-      | (.relationships[]
-        | select((.kind == "conformsTo" or .kind == "inheritsFrom") and $paths[.source])
-        | (.targetFallback // $paths[.target] // .target) as $target
+      | ([.relationships[]
+        | select(.kind == "conformsTo" or .kind == "inheritsFrom")
+        | ($paths[.source] // (.source | other_module)) as $source
+        | (.targetFallback // $paths[.target] // (.target | other_module)) as $target
         | select($target | IN("Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype") | not)
-        | "\($module) \($paths[.source]): \(if .kind == "conformsTo" then "conforms to" else "inherits from" end) \($target)"),
+        | "\($module) \($source): \(if .kind == "conformsTo" then "conforms to" else "inherits from" end) \($target)"] | unique[]),
       (.symbols[]
       | "\($module) \(.pathComponents | join(".")): \([.declarationFragments[].spelling] | join("") | gsub("\\s+"; " "))"
         + ([.availability[]? | " [\(availability)]"] | join("")))
-    ' "$dir/symbols/$module"/*.json | LC_ALL=C sort >> "$dir/signatures.txt"
+    ' "$dir/symbols/$module"/*.json | xcrun swift-demangle -simplified | LC_ALL=C sort >> "$dir/signatures.txt"
   done
 }
 
