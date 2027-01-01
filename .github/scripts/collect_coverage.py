@@ -53,15 +53,16 @@ def point_of(sha, targets):
             "targets": {target["name"]: round(100 * target["lineCoverage"], 2) for target in targets}}
 
 
-def merges(points, added):
-    pulls = {pull["merge_commit_sha"][:9]: pull for pull in pages("pulls?state=closed") if pull["merged_at"]}
+def merges(points):
+    # Pull requests of a stack that were merged together have one merge commit, the newest of them comes last.
+    pulls = {}
+    for pull in sorted((pull for pull in pages("pulls?state=closed") if pull["merged_at"]), key=lambda pull: pull["number"]):
+        pulls.setdefault(pull["merge_commit_sha"][:9], []).append(pull)
     for index, point in enumerate(points):
         previous = points[index - 1]["sha"] if index else None
-        if point["sha"] not in added and previous not in added:
-            continue
-        pull = pulls.get(point["sha"])
-        merged = git("log", "--format=%H", f"{previous}..{point['sha']}").stdout.split() if previous else []
-        others = [pulls[commit[:9]]["number"] for commit in merged if commit[:9] in pulls and pulls[commit[:9]] is not pull]
+        pull = pulls.get(point["sha"], [None])[-1]
+        merged = git("log", "--format=%H", f"{previous}..{point['sha']}").stdout.split() if previous else [point["sha"]]
+        others = [other["number"] for commit in merged for other in pulls.get(commit[:9], []) if other is not pull]
         point |= {"pr": pull and pull["number"], "title": pull["title"] if pull else git("log", "-1", "--format=%s", point["sha"]).stdout.strip(), "others": others}
 
 
@@ -79,8 +80,7 @@ def add_points(data, artifacts):
         if place == len(points):
             data["files"] = files_of(targets)
         points.insert(place, point_of(sha, targets))
-    if added:
-        merges(points, added)
+    merges(points)
     data["points"] = points[-KEPT_POINTS:]
     return len(added)
 

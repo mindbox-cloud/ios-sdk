@@ -132,10 +132,11 @@ function jobTiles(last, before, isUnitTests) {
   if (isUnitTests) measures.splice(2, 0, ['Took over 15 minutes', all, jobs => jobs.filter(job => job.seconds > LONG_RUN).length, String, '', last.length === before.length ? false : null]);
   const tiles = measures.map(([name, counts, measure, format, unit, moreIsBetter]) => {
     const now = last.filter(counts), then = before.filter(counts);
-    if (!now.length) return [name, '–', during];
-    if (isAllTime) return [name, format(measure(now)), during];
-    if (Math.min(now.length, then.length) < ENOUGH_RUNS) return [name, format(measure(now)), 'too few runs to compare'];
-    return [name, format(measure(now)), `${format(measure(then))} in the ${earlier}`, null, null, changeOf(measure(now), measure(then), unit, moreIsBetter)];
+    const without = last.length - now.length, leftOut = counts === recorded && without ? `, without ${count(without, 'restored run')}` : '';
+    if (!now.length) return [name, '–', during + leftOut];
+    if (isAllTime) return [name, format(measure(now)), during + leftOut];
+    if (Math.min(now.length, then.length) < ENOUGH_RUNS) return [name, format(measure(now)), `too few runs to compare${leftOut}`];
+    return [name, format(measure(now)), `${format(measure(then))} in the ${earlier}${leftOut}`, null, null, changeOf(measure(now), measure(then), unit, moreIsBetter)];
   });
   const points = coverage.filter(point => point.coverage), now = points.at(-1);
   if (isUnitTests && now) {
@@ -426,7 +427,7 @@ function drawMonths() {
       return [format(read(point)), `${name}${change?.amount ? `, ${change.text}` : ''}`];
     });
     interactive(group, { title: monthYear(monthOf(point)), rows, foot: 'Changes are since the month before' }, `${REPOSITORY}/tree/${point.sha}/MindboxTests`);
-    if ((shown.length - 1 - index) % 3 === 0) add(chart, 'text', { x: x + bar / 2, y: height - 6, 'text-anchor': 'middle' }, monthYear(monthOf(point)));
+    if ((shown.length - 1 - index) % 3 === 0) add(chart, 'text', { ...(index === shown.length - 1 ? { x: width, 'text-anchor': 'end' } : { x: x + bar / 2, 'text-anchor': 'middle' }), y: height - 6 }, monthYear(monthOf(point)));
   });
 }
 

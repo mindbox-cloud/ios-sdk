@@ -203,7 +203,20 @@ function selectable(chart, { left, right, top, bottom, choose }) {
   });
 }
 
-const showNewest = box => { box.scrollLeft = box.scrollWidth; };
+const keptAtEnd = new WeakSet();
+function showNewest(box) {
+  const scroll = () => { box.scrollLeft = box.scrollWidth; };
+  scroll();
+  if (keptAtEnd.has(box)) return;
+  keptAtEnd.add(box);
+  let width = box.clientWidth, isAtEnd = true;
+  box.addEventListener('scroll', () => { if (box.clientWidth === width) isAtEnd = box.scrollLeft + width >= box.scrollWidth - 2; });
+  new ResizeObserver(() => {
+    if (box.clientWidth === width) return;
+    width = box.clientWidth;
+    if (isAtEnd) scroll();
+  }).observe(box);
+}
 
 function niceStep(longest, steps) {
   return steps.find(size => longest / size <= 5) || steps.at(-1);
