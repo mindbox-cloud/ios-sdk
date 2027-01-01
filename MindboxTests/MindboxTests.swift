@@ -207,6 +207,26 @@ class MindboxTests: XCTestCase {
     }
 }
 
+// MARK: - Notification status
+
+extension MindboxTests {
+
+    func testNotificationStatusThatHasNotChangedSendsNothing() {
+        initializeCoreController()
+
+        coreController.checkNotificationStatus()
+        controllerQueue.sync { }
+
+        XCTAssertEqual(try databaseRepository.countEvents(), 0)
+
+        persistenceStorage.isNotificationsEnabled?.toggle()
+        coreController.checkNotificationStatus()
+        controllerQueue.sync { }
+
+        XCTAssertEqual(try databaseRepository.query(fetchLimit: 5).map(\.type), [.infoUpdated], "Only a changed status is sent")
+    }
+}
+
 // MARK: - PushTokenKeepalive
 
 extension MindboxTests {
