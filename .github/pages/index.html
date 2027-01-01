@@ -55,7 +55,7 @@ function drawAttention({ releases, next }, { points, releases: measured }, { upd
     if (last && !passed(last)) notice('outdated', `${nameOf(key)} failed on develop on ${fullDay(last.started)}`, jobLink(last), 'The run');
   }
   for (const { name, failures, state: [color, title] } of flakyTests()) {
-    if (color === 'outdated' && isRecent(failures.at(-1).started, RECENT_DAYS)) notice('unsupported', `${title}: ${name}`, 'ci/#health', 'Test health');
+    if (color === 'outdated' && isRecent(failures.at(-1).started, RECENT_DAYS)) notice('unsupported', `${title}: ${name}`, 'ci/#suite', 'Test suite');
   }
   const shift = timeShifts(names.unitTests).at(-1);
   if (shift && isRecent(shift.job.started, RECENT_DAYS) && middleOf(shift.after) > middleOf(shift.before)) {

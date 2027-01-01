@@ -10,12 +10,13 @@
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .two > * { min-width: 0; }
 .back { display: inline-block; margin-bottom: 8px; }
+.about { margin: 0 0 14px; }
 .trend { width: 130px; padding-top: 4px; }
 .trend svg { margin: 0; }
 #flaky .small { white-space: nowrap; }
 .title-line h2 { font-size: 22px; }
-#push-title { margin: 20px 0 2px; font-size: 15px; }
-@media (max-width: 820px) { #durations, #growth, #steps, #progress, #pushes, #push { overflow-x: auto; } #durations svg, #growth svg, #steps svg, #progress svg, #pushes svg, #push svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
+#push-title, #publishing-title { margin: 20px 0 2px; font-size: 15px; }
+@media (max-width: 820px) { #durations, #growth, #steps, #progress, #pushes, #push, #publishings, #publishing { overflow-x: auto; } #durations svg, #growth svg, #steps svg, #progress svg, #pushes svg, #push svg, #publishings svg, #publishing svg { min-width: 680px; } .two { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -26,10 +27,11 @@
 <p class="export"><a class="button" data-icon="download" id="jobs-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/history.json">Jobs JSON</a><a class="button" data-icon="download" id="tests-data" href="https://raw.githubusercontent.com/mindbox-cloud/ios-sdk/ci-history/tests.json" hidden>Tests JSON</a></p>
 </div>
 <nav class="tabs" id="tabs"></nav>
+<p class="about" id="tab-about"></p>
 <div class="filters" id="filters"><span class="choice" id="period"></span><span class="choice" id="where"></span></div>
 
 <section id="job-page" hidden>
-<div id="job-head"><a class="back" href="#jobs">← All jobs</a><div class="title-line"><h2 id="job-title"></h2><span class="small" id="job-workflow"></span></div></div>
+<div id="job-head"><a class="back" id="job-back"></a><div class="title-line"><h2 id="job-title"></h2><span class="small" id="job-workflow"></span></div></div>
 <div id="tiles"></div>
 <div class="card"><h2>How long it takes</h2><p id="durations-note"></p><div id="durations"></div>
 <div class="legend"><span><i class="dot"></i>Passed</span><span><b class="bad">✕</b> Failed</span></div></div>
@@ -39,7 +41,7 @@
 <div class="card"><h2>Failed runs</h2><p>The errors and the end of the log stay here after GitHub deletes the run.</p><div class="scroll" id="job-failures"></div></div>
 </section>
 
-<section id="health-page" hidden>
+<section id="suite-page" hidden>
 <div id="progress-cards"><div id="progress-tiles"></div>
 <div class="card"><h2>Moving to Swift Testing</h2><p>Tests in develop at the end of each month and the share of Swift Testing. A test with parameters counts once here and once per set of parameters in the report of a run, so the report shows more.</p><div id="progress"></div>
 <div class="legend"><span><i style="background:var(--blue)"></i>Swift Testing</span><span><i style="background:var(--gray)"></i>XCTest</span></div></div></div>
@@ -51,15 +53,23 @@
 <div class="card"><h2>Tests that got faster or slower</h2><p id="speed-note"></p><div class="scroll" id="speed"></div></div>
 </section>
 
-<section id="jobs-page" hidden>
+<section id="checks-page" hidden>
 <div id="waiting"><div id="waiting-tiles"></div>
 <div class="card"><h2>How long a push waits</h2><p>From a push to a pull request to the end of its last required check, without repeated runs. Click a bar to see its checks.</p><div id="pushes"></div>
 <div class="legend"><span><i style="background:var(--gray)"></i>Until a machine is free</span><span><i style="background:var(--blue)"></i>The last check</span></div>
 <h3 id="push-title"></h3><p class="small" id="push-note"></p><div id="push"></div></div></div>
-<div class="card" id="integration-card"><h2>Integration</h2><p>Checks of the code and the jobs that keep this site. Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="job-list"></div></div>
-<div class="card" id="delivery-card"><h2>Delivery</h2><p>Jobs that publish the SDK and build the PushOk test app. How each version went out is in <a href="../releases/#compare">Releases compared</a>. PushOk is built in GitLab: here is only the job that starts the build.</p><div class="scroll" id="delivery-list"></div></div>
-<div class="card" id="quiet-card"><details><summary id="quiet-title"></summary><div class="scroll" id="quiet-list"></div></details></div>
-<div class="card"><h2>Latest failures</h2><p>In any job.</p><div class="scroll" id="failures"></div></div>
+<div class="card" id="check-card"><h2>Checks</h2><p>Click a job to see its runs, steps and failures. Each bar of Last 30 runs is a run that passed, the newest on the right: the taller, the longer it took. Every job has its own scale. Waiting is the time until GitHub gave the job a machine.</p><div class="scroll" id="check-list"></div></div>
+<div class="card" id="upkeep-card"><h2>Behind the scenes</h2><p>Jobs that publish this site, collect its data and keep the saved simulator. No pull request waits for them.</p><div class="scroll" id="upkeep-list"></div></div>
+<div class="card"><h2>Latest failures</h2><div class="scroll" id="check-failures"></div></div>
+</section>
+
+<section id="delivery-page" hidden>
+<div id="delivery-tiles"></div>
+<div class="card" id="publishings-card"><h2>From the merge of a release to its publication</h2><p>The release pull request is merged, and CI tags the version, publishes the podspecs and the GitHub release. Days before the merge are in <a href="../releases/#compare">Releases compared</a>. Click a bar to see the jobs, a name to see all runs of the job.</p><div id="publishings"></div>
+<div class="legend"><span><i style="background:var(--blue)"></i>Its jobs are saved</span><span><i style="background:var(--blue);opacity:.45"></i>Only the time is known</span></div>
+<h3 id="publishing-title"></h3><p class="small" id="publishing-note"></p><div id="publishing"></div></div>
+<div class="card"><h2>Release branches and PushOk builds</h2><p>All saved runs of the jobs that prepare a release branch and start the builds of the PushOk test app. PushOk itself is built in GitLab. Click a job to see its runs, steps and failures.</p><div class="scroll" id="delivery-list"></div></div>
+<div class="card"><h2>Latest failures</h2><div class="scroll" id="delivery-failures"></div></div>
 </section>
 
 <p class="small">GitHub keeps runs for 7 days, this page keeps them for a year. Links of older runs open the pull request or the commit.</p>
@@ -71,10 +81,15 @@ const COVERAGE = '../coverage/';
 const COMPARED_RUNS = 20;
 const ENOUGH_RUNS = 10;
 const SHOWN_RUNS = 30;
-const QUIET_DAYS = 60;
 const LONG_RUN = 15 * 60;
 const SHOWN_MONTHS = 24;
-const TABS = [['tests', 'Unit tests'], ['health', 'Test health'], ['jobs', 'All jobs']];
+const TABS = [
+  ['checks', 'Pull request checks', 'How long a pull request waits for CI and which job holds it.'],
+  ['tests', 'Test runs', 'The Unit tests job: how long a run takes, what moved the time and why runs fail.'],
+  ['suite', 'Test suite', 'The tests themselves: flaky, failing and slow ones, and the move to Swift Testing.'],
+  ['delivery', 'Delivery', 'How a version gets from a merged release to clients, and the PushOk builds.'],
+];
+const OLD_TABS = { health: 'suite', jobs: 'checks' };
 const HOUR = DAY / 24;
 const MOSCOW = 3 * HOUR;
 const SHORT_RANGE_DAYS = 2;
@@ -85,11 +100,14 @@ const MARK_DISTANCE = 10;
 const LEAST_STEP_CHANGE = 10;
 const SHOWN_STEPS = 4;
 const SHOWN_PUSHES = 120;
+const SHOWN_RELEASES = 20;
+const SHOWN_FAILURES = 15;
+const ALL_TIME = '?period=all';
 const TOOLS = { xcode: 'Xcode', fastlane: 'fastlane', ruby: 'Ruby', simslim: 'simslim', image: 'macOS image' };
 const COLORS = ['--blue', '--orange', '--green', '--violet'];
 const OTHER_STEPS = 'Other steps';
 const [choice, choose] = choiceInAddress({ period: DEFAULT_PERIOD, where: 'all' });
-let coverage = [], testDays = [], timesOnDevelop = {};
+let releases = [], coverage = [], testDays = [], timesOnDevelop = {};
 
 
 function shownTime() {
@@ -492,29 +510,22 @@ function drawTrend(cell, jobs) {
   chart.addEventListener('pointerleave', hideTip);
 }
 
-function drawJobs(jobs, finished) {
-  const latest = Object.fromEntries(history.map(job => [job.key, job])), end = time(history.at(-1).started);
-  const { isAllTime } = shownTime(), inPeriod = new Set(jobs.map(job => job.key));
-  const isQuiet = key => isAllTime ? end - time(latest[key].started) > QUIET_DAYS * DAY : !inPeriod.has(key);
-  const groups = (jobs, isShown) => Object.entries(Object.groupBy(jobs, job => job.key)).filter(([key]) => isShown(key));
-  const filter = choice.where === 'all' ? '' : `&where=${choice.where}`, address = key => `${isAllTime || inPeriod.has(key) ? '' : `?period=all${filter}`}#jobs/${encodeURIComponent(key)}`;
-  const list = (id, entries) => table(id, ['Job', 'Workflow', `Last ${SHOWN_RUNS} runs`, '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
+const isDelivery = key => names.delivery.includes(workflowOf(key));
+
+function drawJobList(id, jobs, period = '') {
+  const address = key => `${period}#jobs/${encodeURIComponent(key)}`, entries = Object.entries(Object.groupBy(jobs, job => job.key));
+  table(id, ['Job', 'Workflow', `Last ${SHOWN_RUNS} runs`, '#Runs', '#Median', '#90% under', '#Slowest', '#Longest wait', '#Failed', 'Last run'], entries.map(([key, runs]) => {
     const good = runs.filter(passed), seconds = good.map(job => job.seconds), failed = runs.length - good.length;
-    return [link(address(key), nameOf(key)), latest[key].workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
+    return [link(address(key), nameOf(key)), runs.at(-1).workflow_name || workflowOf(key), good.length ? { draw: cell => drawTrend(cell, good.slice(-SHOWN_RUNS)) } : '',
       runs.length, duration(median(seconds)), duration(percentile90(seconds)), duration(seconds.length ? Math.max(...seconds) : null), duration(longestWait(runs.filter(job => !job.restored))),
       failed || '', runLink(runs.at(-1))];
   }), { targets: entries.map(([key]) => address(key)), sort: [3, true] });
-  const old = groups(finished, isQuiet);
-  const [delivery, integration] = [true, false].map(isDelivery => groups(jobs, key => !isQuiet(key) && names.delivery.includes(workflowOf(key)) === isDelivery));
-  list('job-list', integration);
-  list('delivery-list', delivery);
-  $('integration-card').hidden = !integration.length;
-  $('delivery-card').hidden = !delivery.length;
-  list('quiet-list', old);
-  $('quiet-card').hidden = !old.length;
-  $('quiet-title').textContent = `${count(old.length, 'job')} without a run in ${isAllTime ? `the last ${QUIET_DAYS} days` : 'this period'}`;
-  table('failures', ['When', 'Job', 'Pull request or branch', 'Step', 'Errors'], jobs.filter(job => !passed(job)).reverse().slice(0, 15).map(job => [
-    runLink(job), link(`#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), source(job),
+  return entries.length;
+}
+
+function drawFailures(id, jobs, period = '') {
+  table(id, ['When', 'Job', 'Pull request or branch', 'Step', 'Errors'], jobs.filter(job => !passed(job)).reverse().slice(0, SHOWN_FAILURES).map(job => [
+    runLink(job), link(`${period}#jobs/${encodeURIComponent(job.key)}`, nameOf(job.key)), source(job),
     job.failed_step || 'not saved', failureErrors(job),
   ]), { sort: [0, true] });
 }
@@ -538,24 +549,32 @@ function waitingTiles(pushes, before) {
     isComparable && changeOf(measure(pushes), measure(before), '%', false)]);
 }
 
-function drawPush(push) {
-  const { pr, title, sha } = push.last, width = 1000, left = 180, row = 28, height = push.jobs.length * row + 24, box = $('push');
-  $('push-title').textContent = `${clock(push.total)} for #${pr} ${title}`;
-  $('push-note').textContent = `${moment(push.asked)}, commit ${sha.slice(0, 9)}, ${nameOf(push.last.key)} was the last one.`;
+function drawTimeline(box, jobs, asked, total, label) {
+  const rows = [...Map.groupBy(jobs.toSorted((a, b) => time(a.started) - time(b.started)), job => job.key)], width = 1000, left = 180, row = 28, height = rows.length * row + 24;
   box.replaceChildren();
-  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Checks of one push' });
-  const x = seconds => left + seconds / push.total * (width - left - 30), step = niceStep(push.total, [10, 30, 60, 120, 300, 600, 1200]);
-  for (let at = 0; at <= push.total; at += step) {
+  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': label });
+  const x = seconds => left + seconds / total * (width - left - 30), step = niceStep(total, [10, 30, 60, 120, 300, 600, 1200]);
+  for (let at = 0; at <= total; at += step) {
     add(chart, 'line', { x1: x(at), x2: x(at), y1: 0, y2: height - 20, stroke: 'var(--grid)' });
     add(chart, 'text', { x: x(at), y: height - 4, 'text-anchor': 'middle' }, clock(at));
   }
-  push.jobs.toSorted((a, b) => time(a.started) - time(b.started)).forEach((job, index) => {
-    const start = (time(job.started) - push.asked) / 1000, y = index * row + 4, line = add(chart, 'g');
-    add(chart, 'text', { x: left - 10, y: y + 14, 'text-anchor': 'end' }, nameOf(job.key));
-    add(line, 'rect', { x: x(start - job.queue), y: y + 7, width: Math.max(1, x(start) - x(start - job.queue)), height: 6, rx: 3, fill: 'var(--gray)' });
-    add(line, 'rect', { x: x(start), y, width: Math.max(2, x(start + job.seconds) - x(start)), height: 20, rx: 3, fill: `var(${passed(job) ? '--blue' : '--bad'})` });
-    interactive(line, describe(job), jobLink(job));
+  rows.forEach(([key, runs], index) => {
+    const y = index * row + 4;
+    add(add(chart, 'a', { href: `${ALL_TIME}#jobs/${encodeURIComponent(key)}` }), 'text', { x: left - 10, y: y + 14, 'text-anchor': 'end' }, nameOf(key));
+    for (const job of runs) {
+      const start = (time(job.started) - asked) / 1000, line = add(chart, 'g');
+      add(line, 'rect', { x: x(start - job.queue), y: y + 7, width: Math.max(1, x(start) - x(start - job.queue)), height: 6, rx: 3, fill: 'var(--gray)' });
+      add(line, 'rect', { x: x(start), y, width: Math.max(2, x(start + job.seconds) - x(start)), height: 20, rx: 3, fill: `var(${passed(job) ? '--blue' : '--bad'})` });
+      interactive(line, describe(job), jobLink(job));
+    }
   });
+}
+
+function drawPush(push) {
+  const { pr, title, sha } = push.last;
+  $('push-title').textContent = `${clock(push.total)} for #${pr} ${title}`;
+  $('push-note').textContent = `${moment(push.asked)}, commit ${sha.slice(0, 9)}, ${nameOf(push.last.key)} was the last one.`;
+  drawTimeline($('push'), push.jobs, push.asked, push.total, 'Checks of one push');
 }
 
 function drawWaiting(jobs, before) {
@@ -584,6 +603,67 @@ function drawWaiting(jobs, before) {
   drawPush(shown.at(-1));
 }
 
+const inMinutes = seconds => `${Math.round(seconds / 60)} min`;
+
+function drawPublishing({ version, merged, published, seconds, jobs }) {
+  $('publishing-title').textContent = `${inMinutes(seconds)} for ${version}`;
+  $('publishing').replaceChildren();
+  if (!jobs.length) {
+    $('publishing-note').textContent = `${fullDay(published)}. The jobs of this release are not saved.`;
+    return;
+  }
+  const failed = jobs.filter(job => !passed(job)).length, ended = Math.max(...jobs.map(job => time(job.started) + job.seconds * 1000));
+  $('publishing-note').textContent = `${moment(merged)}, ${failed ? `${count(failed, 'job')} failed and ran again: the gap in a row is the time until somebody started it` : 'nothing failed'}.`;
+  drawTimeline($('publishing'), jobs, time(merged), (ended - time(merged)) / 1000, `Jobs that published ${version}`);
+}
+
+function drawPublishings() {
+  const shown = releases.filter(release => release.merged).slice(0, SHOWN_RELEASES).reverse().map(({ version, merged, published }) => ({
+    version, merged, published, seconds: (time(published) - time(merged)) / 1000,
+    jobs: history.filter(job => job.branch === `release/${version}` && isDelivery(job.key) && time(job.started) >= time(merged) && job.result !== 'cancelled'),
+  })), box = $('publishings');
+  $('publishings-card').hidden = $('delivery-tiles').hidden = !shown.length;
+  if (!shown.length) return;
+  const last = shown.at(-1), known = shown.filter(release => release.jobs.length), failed = known.filter(release => release.jobs.some(job => !passed(job)));
+  drawTiles($('delivery-tiles'), [
+    ['Last release', last.version, `${fullDay(last.published)}, ${inMinutes(last.seconds)} after the merge`, `../releases/#${last.version}`],
+    [`Median of ${count(shown.length, 'release')}`, inMinutes(median(shown.map(({ seconds }) => seconds))), 'from the merge to the publication'],
+    ['Had to be started again', known.length ? `${failed.length} of ${known.length}` : '–', 'releases whose jobs are saved'],
+  ]);
+  box.replaceChildren();
+  const width = 1000, height = 230, left = 36, bottom = 24, top = 20, longest = Math.max(...shown.map(({ seconds }) => seconds)) / 60, step = niceStep(longest, [5, 10, 20, 30, 60, 120]), limit = Math.ceil(longest / step) * step;
+  const chart = add(box, 'svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Minutes from the merge of each release to its publication' });
+  const y = seconds => height - bottom - seconds / 60 / limit * (height - bottom - top), slot = (width - left) / shown.length, bar = Math.min(26, slot * .6);
+  for (let minutes = 0; minutes <= limit; minutes += step) {
+    add(chart, 'line', { x1: left, x2: width, y1: y(minutes * 60), y2: y(minutes * 60), stroke: minutes ? 'var(--grid)' : 'var(--axis)' });
+    add(chart, 'text', { x: left - 8, y: y(minutes * 60) + 4, 'text-anchor': 'end' }, minutes);
+  }
+  add(chart, 'text', { x: 0, y: 10 }, 'min');
+  shown.forEach((release, index) => {
+    const group = add(chart, 'g'), middle = left + (index + .5) * slot, failures = release.jobs.filter(job => !passed(job)).length;
+    add(group, 'rect', { x: middle - slot / 2, y: top, width: slot, height: height - bottom - top, fill: 'transparent' });
+    add(group, 'rect', { x: middle - bar / 2, y: y(release.seconds), width: bar, height: y(0) - y(release.seconds), rx: 2, fill: 'var(--blue)', 'fill-opacity': release.jobs.length ? 1 : .45 });
+    interactive(group, { title: inMinutes(release.seconds), note: `${release.version}, ${fullDay(release.published)}`, rows: release.jobs.length && failures ? [[failures, failures === 1 ? 'failed job' : 'failed jobs']] : [], foot: release.jobs.length ? null : 'Jobs are not saved' }, () => drawPublishing(release));
+    add(chart, 'text', { x: middle, y: height - 6, 'text-anchor': 'middle' }, release.version);
+  });
+  drawPublishing(known.at(-1) || last);
+}
+
+function drawChecks(jobs, before) {
+  const isUpkeep = job => names.upkeep.includes(workflowOf(job.key)), checks = jobs.filter(job => !isDelivery(job.key));
+  drawWaiting(jobs, before);
+  $('check-card').hidden = !drawJobList('check-list', checks.filter(job => !isUpkeep(job)));
+  $('upkeep-card').hidden = !drawJobList('upkeep-list', checks.filter(isUpkeep));
+  drawFailures('check-failures', checks);
+}
+
+function drawDelivery() {
+  const jobs = history.filter(job => isDelivery(job.key) && job.result !== 'cancelled');
+  drawPublishings();
+  drawJobList('delivery-list', jobs.filter(job => !names.publishing.includes(workflowOf(job.key))), ALL_TIME);
+  drawFailures('delivery-failures', jobs, ALL_TIME);
+}
+
 function drawFilters() {
   const { from, to } = shownTime(), isRange = choice.period.includes('-');
   const choices = {
@@ -596,17 +676,21 @@ function drawFilters() {
 }
 
 function draw() {
-  const [tab, ...rest] = location.hash.slice(1).split('/'), selected = decodeURIComponent(rest.join('/'));
-  const current = TABS.some(([id]) => id === tab) ? tab : 'tests';
-  const [workflow, ...job] = selected.split(' / '), renamed = currentKey(workflow, job.join(' / '));
-  const key = current === 'tests' ? names.unitTests : history.some(job => job.key === renamed) ? renamed : null;
-  const section = current === 'health' || (current === 'jobs' && !key) ? current : 'job';
+  const [tab, ...rest] = location.hash.slice(1).split('/'), [workflow, ...job] = decodeURIComponent(rest.join('/')).split(' / '), renamed = currentKey(workflow, job.join(' / '));
+  const named = OLD_TABS[tab] || tab, opened = tab === 'jobs' && history.some(job => job.key === renamed) ? renamed : null;
+  const current = opened ? opened === names.unitTests ? 'tests' : isDelivery(opened) ? 'delivery' : 'checks' : TABS.some(([id]) => id === named) ? named : TABS[0][0];
+  const key = opened || (current === 'tests' ? names.unitTests : null), section = key ? 'job' : current, [, title, about] = TABS.find(([id]) => id === current);
   keepFocus($('tabs'), () => {
     $('tabs').replaceChildren();
     for (const [id, name] of TABS) add($('tabs'), 'a', { href: `#${id}`, ...(id === current && { 'aria-current': 'page' }) }, name);
   });
-  for (const id of ['job', 'health', 'jobs']) $(`${id}-page`).hidden = id !== section;
+  $('tab-about').textContent = about;
+  $('tab-about').hidden = section === 'job' && current !== 'tests';
+  for (const id of ['job', 'suite', 'checks', 'delivery']) $(`${id}-page`).hidden = id !== section;
   $('job-head').hidden = current === 'tests';
+  $('job-back').textContent = `← ${title}`;
+  $('job-back').href = `#${current}`;
+  $('filters').hidden = section === 'delivery';
   hideTip();
   drawFilters();
   const { from, to } = shownTime();
@@ -614,13 +698,11 @@ function draw() {
     && (choice.where === 'all' || (choice.where === 'develop' ? job.branch === 'develop' : job.event === 'pull_request')));
   const between = (from, to) => finished.filter(job => time(job.started) >= from && time(job.started) < to);
   const jobs = between(from, to), before = between(2 * from - to, from);
-  if (section === 'jobs') {
-    drawWaiting(jobs, before);
-    drawJobs(jobs, finished);
-  }
-  else if (section === 'health') drawTests(jobs.filter(job => job.key === names.unitTests));
+  if (section === 'checks') drawChecks(jobs, before);
+  else if (section === 'suite') drawTests(jobs.filter(job => job.key === names.unitTests));
+  else if (section === 'delivery') drawDelivery();
   else drawJob(key, jobs, before);
-  for (const id of ['durations', 'growth', 'steps', 'progress', 'pushes']) showNewest($(id));
+  for (const id of ['durations', 'growth', 'steps', 'progress', 'pushes', 'publishings']) showNewest($(id));
 }
 
 function leadToReleases() {
@@ -630,12 +712,13 @@ function leadToReleases() {
 }
 
 addEventListener('hashchange', () => { if (leadToReleases()) return; draw(); showPlace(); });
-if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] })), load(`${DATA}tests.json`).catch(() => [])]).then(([saved, { points }, days]) => {
+if (!leadToReleases()) Promise.all([loadJobs(), load(`${DATA}coverage.json`).catch(() => ({ points: [] })), load(`${DATA}tests.json`).catch(() => []), load(`${DATA}releases.json`).catch(() => ({ releases: [] }))]).then(([saved, { points }, days, published]) => {
   const jobs = new Map(history.map(job => [String(job.job), job]));
   timesOnDevelop = Object.fromEntries(Object.entries(saved.testTimes || {}).map(([name, times]) => [name,
     Object.entries(times).map(([job, seconds]) => ({ job: jobs.get(job), group: jobs.get(job)?.pr || job, seconds })).filter(run => run.job).sort((a, b) => time(a.job.started) - time(b.job.started))]));
   coverage = points;
   testDays = days;
+  releases = published.releases;
   offerDownload('jobs-data', 'jobs.json', JSON.stringify(saved));
   offerDownload('tests-data', 'tests.json', JSON.stringify(testDays));
   $('tests-data').hidden = !testDays.length;
