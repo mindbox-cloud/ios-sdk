@@ -8,6 +8,9 @@
 import Testing
 
 extension OneAtATime {
+    @Suite("Advertising id", .tags(.trackingIds))
+    enum AdvertisingIdentifier {}
+
     @Suite("Start of the app", .tags(.start))
     enum Start {}
 
