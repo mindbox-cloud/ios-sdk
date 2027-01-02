@@ -10,7 +10,7 @@ import Foundation
 import Testing
 @testable import Mindbox
 
-@Suite("Operations URL routing", .tags(.operationsRouting))
+@Suite("Operations URL routing", .tags(.operationsRouting, .customOperation))
 struct OperationsURLRoutingTests {
 
     private let domain = "api.mindbox.ru"

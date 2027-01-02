@@ -8,7 +8,7 @@
 import Foundation
 import Testing
 
-extension OneAtATime {
+extension OneAtATime.Pushes {
     @MainActor
     @Suite("Delivery of a push")
     struct PushDeliveryTests {
