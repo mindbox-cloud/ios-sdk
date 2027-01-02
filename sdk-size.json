@@ -1,0 +1,700 @@
+{
+ "develop": {
+  "26.6": {
+   "app": {
+    "installed": 3346215,
+    "compressed": 1285701
+   },
+   "extension": {
+    "installed": 174308,
+    "compressed": 71205
+   },
+   "sha": "538078e9907a19dad41d69b97bde11f2cac556df"
+  }
+ },
+ "2.17.0": {
+  "26.6": {
+   "app": {
+    "installed": 3190342,
+    "compressed": 1217056
+   },
+   "extension": {
+    "installed": 88472,
+    "compressed": 35759
+   }
+  }
+ },
+ "2.18.0-rc": {
+  "26.6": {
+   "app": {
+    "installed": 3312350,
+    "compressed": 1271743
+   },
+   "extension": {
+    "installed": 174308,
+    "compressed": 71205
+   }
+  }
+ },
+ "2.16.0": {
+  "26.6": {
+   "app": {
+    "installed": 3159790,
+    "compressed": 1210862
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38922
+   }
+  }
+ },
+ "2.15.3": {
+  "26.6": {
+   "app": {
+    "installed": 2578310,
+    "compressed": 975050
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38923
+   }
+  }
+ },
+ "2.15.2": {
+  "26.6": {
+   "app": {
+    "installed": 2575758,
+    "compressed": 969667
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38921
+   }
+  }
+ },
+ "2.15.1": {
+  "26.6": {
+   "app": {
+    "installed": 2474814,
+    "compressed": 920575
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38922
+   }
+  }
+ },
+ "2.15.0": {
+  "26.6": {
+   "app": {
+    "installed": 2439702,
+    "compressed": 907234
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38923
+   }
+  }
+ },
+ "2.14.5": {
+  "26.6": {
+   "app": {
+    "installed": 2201662,
+    "compressed": 803437
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38922
+   }
+  }
+ },
+ "2.14.4": {
+  "26.6": {
+   "app": {
+    "installed": 3658783,
+    "compressed": 1214496
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38922
+   }
+  }
+ },
+ "2.14.3": {
+  "26.6": {
+   "app": {
+    "installed": 3684847,
+    "compressed": 1178353
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38921
+   }
+  }
+ },
+ "2.14.2": {
+  "26.6": {
+   "app": {
+    "installed": 3650607,
+    "compressed": 1169215
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38922
+   }
+  }
+ },
+ "2.14.1": {
+  "26.6": {
+   "app": {
+    "installed": 3607479,
+    "compressed": 1150794
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38923
+   }
+  }
+ },
+ "2.14.0": {
+  "26.6": {
+   "app": {
+    "installed": 2062726,
+    "compressed": 748784
+   },
+   "extension": {
+    "installed": 90349,
+    "compressed": 38921
+   }
+  }
+ },
+ "2.13.4": {
+  "26.6": {
+   "app": {
+    "installed": 1996062,
+    "compressed": 722230
+   },
+   "extension": {
+    "installed": 251991,
+    "compressed": 108366
+   }
+  }
+ },
+ "2.13.3": {
+  "26.6": {
+   "app": {
+    "installed": 1995686,
+    "compressed": 718983
+   },
+   "extension": {
+    "installed": 251991,
+    "compressed": 108247
+   }
+  }
+ },
+ "2.13.1": {
+  "26.6": {
+   "app": {
+    "installed": 1995462,
+    "compressed": 718824
+   },
+   "extension": {
+    "installed": 251719,
+    "compressed": 109912
+   }
+  }
+ },
+ "2.13.0": {
+  "26.6": {
+   "app": {
+    "installed": 1995462,
+    "compressed": 718636
+   },
+   "extension": {
+    "installed": 251719,
+    "compressed": 109910
+   }
+  }
+ },
+ "2.12.0": {
+  "26.6": {
+   "app": {
+    "installed": 1978862,
+    "compressed": 712034
+   },
+   "extension": {
+    "installed": 251719,
+    "compressed": 109911
+   }
+  }
+ },
+ "2.11.2": {
+  "26.6": {
+   "app": {
+    "installed": 1978862,
+    "compressed": 712656
+   },
+   "extension": {
+    "installed": 251719,
+    "compressed": 109900
+   }
+  }
+ },
+ "2.11.1": {
+  "26.6": {
+   "app": {
+    "installed": 1962166,
+    "compressed": 707907
+   },
+   "extension": {
+    "installed": 250487,
+    "compressed": 105482
+   }
+  }
+ },
+ "2.11.0": {
+  "26.6": {
+   "app": {
+    "installed": 1961550,
+    "compressed": 703892
+   },
+   "extension": {
+    "installed": 250223,
+    "compressed": 105308
+   }
+  }
+ },
+ "2.10.2": {
+  "26.6": {
+   "app": {
+    "installed": 1896238,
+    "compressed": 687150
+   },
+   "extension": {
+    "installed": 274039,
+    "compressed": 116296
+   }
+  }
+ },
+ "2.10.1": {
+  "26.6": {
+   "app": {
+    "installed": 1893096,
+    "compressed": 684850
+   },
+   "extension": {
+    "installed": 270583,
+    "compressed": 114121
+   }
+  }
+ },
+ "2.10.0": {
+  "26.6": {
+   "app": {
+    "installed": 1893096,
+    "compressed": 684847
+   },
+   "extension": {
+    "installed": 270583,
+    "compressed": 114120
+   }
+  }
+ },
+ "2.9.0": {
+  "26.6": {
+   "app": {
+    "installed": 1825160,
+    "compressed": 663800
+   },
+   "extension": {
+    "installed": 270423,
+    "compressed": 114069
+   }
+  }
+ },
+ "2.8.6": {
+  "26.6": {
+   "app": {
+    "installed": 1807640,
+    "compressed": 652513
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109094
+   }
+  }
+ },
+ "2.8.5": {
+  "26.6": {
+   "app": {
+    "installed": 1807640,
+    "compressed": 652513
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109095
+   }
+  }
+ },
+ "2.8.4": {
+  "26.6": {
+   "app": {
+    "installed": 1807648,
+    "compressed": 652533
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109094
+   }
+  }
+ },
+ "2.8.3": {
+  "26.6": {
+   "app": {
+    "installed": 1791176,
+    "compressed": 647894
+   },
+   "extension": {
+    "installed": 253623,
+    "compressed": 109649
+   }
+  }
+ },
+ "2.8.2": {
+  "26.6": {
+   "app": {
+    "installed": 1772896,
+    "compressed": 637071
+   },
+   "extension": {
+    "installed": 253623,
+    "compressed": 109647
+   }
+  }
+ },
+ "2.8.1": {
+  "26.6": {
+   "app": {
+    "installed": 1772824,
+    "compressed": 636732
+   },
+   "extension": {
+    "installed": 253623,
+    "compressed": 109650
+   }
+  }
+ },
+ "2.8.0": {
+  "26.6": {
+   "app": {
+    "installed": 1772816,
+    "compressed": 636698
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109630
+   }
+  }
+ },
+ "2.7.0": {
+  "26.6": {
+   "app": {
+    "installed": 1520560,
+    "compressed": 555470
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109628
+   }
+  }
+ },
+ "2.6.4": {
+  "26.6": {
+   "app": {
+    "installed": 1453664,
+    "compressed": 533368
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109607
+   }
+  }
+ },
+ "2.6.3": {
+  "26.6": {
+   "app": {
+    "installed": 1452096,
+    "compressed": 532281
+   },
+   "extension": {
+    "installed": 253615,
+    "compressed": 109607
+   }
+  }
+ },
+ "2.6.1": {
+  "26.6": {
+   "app": {
+    "installed": 1426704,
+    "compressed": 516594
+   },
+   "extension": {
+    "installed": 252895,
+    "compressed": 106987
+   }
+  }
+ },
+ "2.6.0": {
+  "26.6": {
+   "app": {
+    "installed": 1426664,
+    "compressed": 516439
+   },
+   "extension": {
+    "installed": 252895,
+    "compressed": 106986
+   }
+  }
+ },
+ "2.5.0": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "2.4.2": {
+  "26.6": {
+   "app": {
+    "installed": 1326912,
+    "compressed": 480431
+   },
+   "extension": {
+    "installed": 252895,
+    "compressed": 106985
+   }
+  }
+ },
+ "2.4.1": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "2.4.0": {
+  "26.6": {
+   "app": {
+    "installed": 1268641,
+    "compressed": 457419
+   },
+   "extension": {
+    "installed": 131752,
+    "compressed": 49802
+   }
+  }
+ },
+ "2.3.0": {
+  "26.6": {
+   "app": {
+    "installed": 1235217,
+    "compressed": 443025
+   },
+   "extension": {
+    "installed": 131752,
+    "compressed": 49804
+   }
+  }
+ },
+ "2.2.0": {
+  "26.6": {
+   "app": {
+    "installed": 1235089,
+    "compressed": 443108
+   },
+   "extension": {
+    "installed": 131752,
+    "compressed": 49804
+   }
+  }
+ },
+ "2.1.5": {
+  "26.6": {
+   "app": {
+    "installed": 1056145,
+    "compressed": 379035
+   },
+   "extension": {
+    "installed": 131752,
+    "compressed": 49805
+   }
+  }
+ },
+ "2.1.4": {
+  "26.6": {
+   "app": {
+    "installed": 1056121,
+    "compressed": 381553
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49568
+   }
+  }
+ },
+ "2.1.3": {
+  "26.6": {
+   "app": {
+    "installed": 1056121,
+    "compressed": 381283
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49568
+   }
+  }
+ },
+ "2.1.2": {
+  "26.6": {
+   "app": {
+    "installed": 1056121,
+    "compressed": 381184
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49568
+   }
+  }
+ },
+ "2.1.1": {
+  "26.6": {
+   "app": {
+    "installed": 1056121,
+    "compressed": 381197
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49568
+   }
+  }
+ },
+ "2.1.0": {
+  "26.6": {
+   "app": {
+    "installed": 1056025,
+    "compressed": 380958
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49494
+   }
+  }
+ },
+ "2.0.1": {
+  "26.6": {
+   "app": {
+    "installed": 1039345,
+    "compressed": 377987
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49494
+   }
+  }
+ },
+ "2.0.0": {
+  "26.6": {
+   "app": {
+    "installed": 1039329,
+    "compressed": 377979
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49494
+   }
+  }
+ },
+ "1.3.3": {
+  "26.6": {
+   "app": {
+    "installed": 1039321,
+    "compressed": 377540
+   },
+   "extension": {
+    "installed": 131592,
+    "compressed": 49494
+   }
+  }
+ },
+ "1.3.2": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.3.1": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.3.0": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.2.0": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.1.1": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.1.0": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.7": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.6": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.5": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.4": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.3": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.2": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.1": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "1.0.0": {
+  "26.6": {
+   "failed": 3
+  }
+ },
+ "0.4.0": {
+  "26.6": {
+   "failed": 3
+  }
+ }
+}

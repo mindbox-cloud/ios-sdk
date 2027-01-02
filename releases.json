@@ -1,0 +1,6250 @@
+{
+ "updated": "2027-01-02T01:22:01Z",
+ "releases": [
+  {
+   "version": "2.17.0",
+   "previous": "2.16.0",
+   "published": "2026-11-26T09:20:40Z",
+   "notes": "### Breaking Changes\n- Raised the minimum iOS version to 15. Apps that support iOS 12–14 stay on 2.16.0, see [the SDK requirements](https://developers.mindbox.ru/docs/mindbox-sdk)\n- The SDK no longer reads the IDFA or IDFV and no longer uses AdSupport and AppTrackingTransparency. New installs get a random `deviceUUID`, existing installs keep theirs, and a reinstalled app is no longer merged with its previous anonymous customer\n\n### New Features\n- Added `setAdvertisingIdentifier(_:)` to pass the IDFA to Mindbox. The app's privacy manifest must list the Mindbox tracking host, see [the integration guide](https://developers.mindbox.ru/docs/ios-advertising-identifier) and [the sample](https://github.com/mindbox-cloud/ios-sdk/blob/2.17.0/Example/Samples/SceneDelegate_IDFA.swift)\n\n### Improvements\n- Updated the privacy manifest to match what the SDK collects, see [what it declares](https://developers.mindbox.ru/docs/ios-app-privacy). The SDK no longer reads free disk space\n- Public push notification models are now `Sendable`\n- Internal improvements and maintenance",
+   "candidates": [],
+   "pr": 855,
+   "opened": "2026-11-19T11:58:27Z",
+   "merged": "2026-11-26T08:39:59Z",
+   "base": "master",
+   "size": {
+    "files": 36,
+    "added": 788,
+    "removed": 413
+   },
+   "changes": [
+    {
+     "pr": 849,
+     "ticket": null,
+     "title": "Build the Swift package on every PR and stop re-testing releases",
+     "date": "2026-11-16T11:44:25Z",
+     "sdk": false
+    },
+    {
+     "pr": 851,
+     "ticket": null,
+     "title": "Remove the Carthage build script",
+     "date": "2026-11-16T09:58:43Z",
+     "sdk": false
+    },
+    {
+     "pr": 852,
+     "ticket": null,
+     "title": "Run the settings.open bridge tests that were left out of the project",
+     "date": "2026-11-13T20:47:52Z",
+     "sdk": false
+    },
+    {
+     "pr": 850,
+     "ticket": "MOBILE-390",
+     "title": "Log at error level when the tracking ids are not sent",
+     "date": "2026-11-13T20:33:14Z",
+     "sdk": true
+    },
+    {
+     "pr": 845,
+     "ticket": "MOBILE-648",
+     "title": "Publish podspecs to the Mindbox spec repo",
+     "date": "2026-11-13T07:12:31Z",
+     "sdk": false
+    },
+    {
+     "pr": 764,
+     "ticket": null,
+     "title": "Add Sendable conformance to public push notification models",
+     "date": "2026-11-12T15:16:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 844,
+     "ticket": "MOBILE-429",
+     "title": "Make the public push notification models Sendable",
+     "date": "2026-11-12T15:16:25Z",
+     "sdk": true
+    },
+    {
+     "pr": 843,
+     "ticket": null,
+     "title": "Retry pod trunk push until trunk confirms the version",
+     "date": "2026-11-12T14:51:05Z",
+     "sdk": false
+    },
+    {
+     "pr": 840,
+     "ticket": "MOBILE-558",
+     "title": "Raise the minimum deployment target to iOS 15",
+     "date": "2026-11-12T11:36:00Z",
+     "sdk": true
+    },
+    {
+     "pr": 838,
+     "ticket": "MOBILE-427",
+     "title": "Bring the privacy manifests in line with the SDK code",
+     "date": "2026-11-11T11:23:47Z",
+     "sdk": true
+    },
+    {
+     "pr": 837,
+     "ticket": "MOBILE-427",
+     "title": "Reset the event store only when corrupt or incompatible",
+     "date": "2026-11-11T11:23:46Z",
+     "sdk": true
+    },
+    {
+     "pr": 835,
+     "ticket": null,
+     "title": "MBContainer: store factories and instances in typed boxes",
+     "date": "2026-11-10T11:55:51Z",
+     "sdk": true
+    },
+    {
+     "pr": 834,
+     "ticket": null,
+     "title": "MBContainer: key registrations by ObjectIdentifier instead of type name",
+     "date": "2026-11-10T11:55:50Z",
+     "sdk": true
+    },
+    {
+     "pr": 836,
+     "ticket": null,
+     "title": "Key MBContainer by ObjectIdentifier and type its storage",
+     "date": "2026-11-10T11:55:48Z",
+     "sdk": true
+    },
+    {
+     "pr": 832,
+     "ticket": "MOBILE-390",
+     "title": "Keep ids out of retries and drop a failed ids-only event",
+     "date": "2026-11-10T09:48:27Z",
+     "sdk": true
+    },
+    {
+     "pr": 831,
+     "ticket": "MOBILE-390",
+     "title": "Send the app's IDFA from a setter to the tracking host",
+     "date": "2026-11-10T09:48:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 830,
+     "ticket": "MOBILE-390",
+     "title": "Stop reading the IDFA and IDFV; deviceUUID is a random UUID",
+     "date": "2026-11-10T09:48:25Z",
+     "sdk": true
+    },
+    {
+     "pr": 829,
+     "ticket": "MOBILE-499",
+     "title": "Drop an in-app whose display condition cannot be read",
+     "date": "2026-11-09T10:17:55Z",
+     "sdk": true
+    },
+    {
+     "pr": 828,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2026-11-01T02:39:25Z",
+     "sdk": false
+    },
+    {
+     "pr": 827,
+     "ticket": null,
+     "title": "Update all dependencies",
+     "date": "2026-10-31T22:52:45Z",
+     "sdk": false
+    },
+    {
+     "pr": 825,
+     "ticket": null,
+     "title": "Cap type bodies at 400 lines and files at 600",
+     "date": "2026-10-28T15:45:31Z",
+     "sdk": false
+    },
+    {
+     "pr": 823,
+     "ticket": null,
+     "title": "Read the coverage history only from /coverage/",
+     "date": "2026-10-28T11:16:33Z",
+     "sdk": false
+    },
+    {
+     "pr": 821,
+     "ticket": null,
+     "title": "Use a GitHub App token instead of the PAT in release flows",
+     "date": "2026-10-28T10:55:48Z",
+     "sdk": false
+    },
+    {
+     "pr": 820,
+     "ticket": null,
+     "title": "Publish the API reference next to the test coverage",
+     "date": "2026-10-28T09:33:29Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.16.0",
+   "previous": "2.15.3",
+   "published": "2026-10-30T08:49:11Z",
+   "notes": "### New Features\n- Added the stories feed — an embedded block for UIKit and SwiftUI that shows Mindbox content right inside your screens; more content types will follow\n- Feed content comes from Mindbox and updates without an app release\n- Added ways to fit the feed into your app: your own placeholder and error view, and load, empty and fail callbacks\n\n### Fixes\n- Fixed a crash when closing a WebView in-app message in apps where another library or app code wraps the `WKWebView` navigation delegate (introduced in 2.15.2)\n\n### Improvements\n- Improved thread safety of the SDK's shared state\n- Improved SDK logs for in-apps and stories to simplify troubleshooting\n- Internal improvements and maintenance",
+   "candidates": [
+    {
+     "tag": "2.16.0-rc",
+     "published": "2026-09-11T10:40:00Z",
+     "notes": "### New Features\n- Added embedded blocks: a native container for UIKit and SwiftUI that shows Mindbox content in place — the stories feed today, other mechanics later\n- Added support for managing embedded blocks from the Mindbox admin panel: content, targeting and A/B tests, all changeable on the fly\n- Added ability to customize an embedded block: a custom placeholder while it loads, a custom error view, ready and fail delegates and a load timeout\n\n> [!IMPORTANT]\n> The SwiftUI MindboxEmbeddedBlock requires iOS 13 or newer. On iOS 12 use the UIKit MindboxEmbeddedBlockView, which keeps the SDK's own minimum deployment target.\n>\n> A block is identified by its placeSystemName: keep that value constant for the screen and reuse the same block instead of building a new one. A different name, or a freshly created block, starts from scratch — the content reloads and the stories carousel restarts from the first page.\n\n> [!WARNING]\n> Known issue: closing a WebView in-app message can crash apps where another library or app code wraps the `WKWebView` navigation delegate. Fixed in [2.16.0](https://github.com/mindbox-cloud/ios-sdk/releases/tag/2.16.0).",
+     "size": {
+      "files": 102,
+      "added": 7458,
+      "removed": 1584
+     },
+     "changes": [
+      {
+       "pr": 769,
+       "ticket": "MOBILE-438",
+       "title": "Redraw the embedded block shimmer to the design",
+       "date": "2026-09-09T15:52:30Z",
+       "sdk": true
+      },
+      {
+       "pr": 768,
+       "ticket": "MOBILE-425",
+       "title": "Reserve show budget slots and answer the bridge by outcome",
+       "date": "2026-09-08T13:11:52Z",
+       "sdk": true
+      },
+      {
+       "pr": 765,
+       "ticket": "MOBILE-419",
+       "title": "Send in-app events for embedded blocks in parity with Android",
+       "date": "2026-09-01T09:03:53Z",
+       "sdk": true
+      },
+      {
+       "pr": 763,
+       "ticket": "MOBILE-341",
+       "title": "Give wrappers the block's appearance, host visibility and release",
+       "date": "2026-08-31T10:35:22Z",
+       "sdk": true
+      },
+      {
+       "pr": 762,
+       "ticket": "MOBILE-416",
+       "title": "Rename the feed's bridge action to filterShowableInapps",
+       "date": "2026-08-19T15:22:07Z",
+       "sdk": true
+      },
+      {
+       "pr": 761,
+       "ticket": "MOBILE-415",
+       "title": "Answer ready with inappId, the backend's spelling",
+       "date": "2026-08-19T12:30:12Z",
+       "sdk": true
+      },
+      {
+       "pr": 758,
+       "ticket": "MOBILE-332",
+       "title": "Put the embedded block on the in-app pipeline",
+       "date": "2026-08-19T12:01:43Z",
+       "sdk": true
+      },
+      {
+       "pr": 757,
+       "ticket": "MOBILE-328",
+       "title": "Web bridge action handler registry, embedded blocks on the shared bridge",
+       "date": "2026-08-17T14:04:43Z",
+       "sdk": true
+      },
+      {
+       "pr": 751,
+       "ticket": "MOBILE-323",
+       "title": "Embedded blocks foundation — web contract, resolver, page, actions",
+       "date": "2026-08-12T15:18:53Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 819,
+   "opened": "2026-10-27T11:56:49Z",
+   "merged": "2026-10-30T07:38:30Z",
+   "base": "master",
+   "size": {
+    "files": 202,
+    "added": 9985,
+    "removed": 3180
+   },
+   "changes": [
+    {
+     "pr": 824,
+     "ticket": "MOBILE-609",
+     "title": "Recover the feed and close the story when their web content process dies",
+     "date": "2026-10-29T08:14:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 818,
+     "ticket": "MOBILE-608",
+     "title": "Answer a page's question while a pass loads its images",
+     "date": "2026-10-27T10:12:44Z",
+     "sdk": true
+    },
+    {
+     "pr": 814,
+     "ticket": null,
+     "title": "Time the in-app init wait without the boot time API",
+     "date": "2026-10-26T07:16:03Z",
+     "sdk": true
+    },
+    {
+     "pr": 813,
+     "ticket": "MOBILE-602",
+     "title": "Cover a shown block with its placeholder in a new session",
+     "date": "2026-10-23T07:34:20Z",
+     "sdk": true
+    },
+    {
+     "pr": 812,
+     "ticket": "MOBILE-599",
+     "title": "Hide the block when its targeting data could not be fetched",
+     "date": "2026-10-22T15:03:15Z",
+     "sdk": true
+    },
+    {
+     "pr": 806,
+     "ticket": null,
+     "title": "Cut the public API docs down to the host contract",
+     "date": "2026-10-21T16:06:44Z",
+     "sdk": true
+    },
+    {
+     "pr": 811,
+     "ticket": null,
+     "title": "Name tests after what their deleted comments explained",
+     "date": "2026-10-20T18:12:37Z",
+     "sdk": false
+    },
+    {
+     "pr": 805,
+     "ticket": null,
+     "title": "Drop comments from the tests",
+     "date": "2026-10-20T18:09:51Z",
+     "sdk": false
+    },
+    {
+     "pr": 804,
+     "ticket": null,
+     "title": "Drop comments from the SDK code",
+     "date": "2026-10-20T18:09:11Z",
+     "sdk": true
+    },
+    {
+     "pr": 810,
+     "ticket": null,
+     "title": "Take the show's bridge off the warm WebView before parking",
+     "date": "2026-10-20T09:35:56Z",
+     "sdk": true
+    },
+    {
+     "pr": 809,
+     "ticket": null,
+     "title": "Pin that a pass holds the mapper's queue until it finishes",
+     "date": "2026-10-19T14:23:18Z",
+     "sdk": false
+    },
+    {
+     "pr": 808,
+     "ticket": null,
+     "title": "Keep deliveries off the database the tests read",
+     "date": "2026-10-19T14:22:14Z",
+     "sdk": false
+    },
+    {
+     "pr": 802,
+     "ticket": null,
+     "title": "Invalidate the image download session after its task",
+     "date": "2026-10-19T12:02:19Z",
+     "sdk": true
+    },
+    {
+     "pr": 800,
+     "ticket": "MOBILE-586",
+     "title": "Build a requested show beside the selection passes",
+     "date": "2026-10-19T12:02:18Z",
+     "sdk": true
+    },
+    {
+     "pr": 799,
+     "ticket": null,
+     "title": "Embedded blocks memory audit: release the bridge, the retry markup and the dropped page",
+     "date": "2026-10-19T11:37:57Z",
+     "sdk": true
+    },
+    {
+     "pr": 798,
+     "ticket": "MOBILE-580",
+     "title": "Keep embedded block place memory when the endpoint changes",
+     "date": "2026-10-19T10:03:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 797,
+     "ticket": "MOBILE-585",
+     "title": "Make embedded block and in-app logs readable for support",
+     "date": "2026-10-19T09:36:49Z",
+     "sdk": true
+    },
+    {
+     "pr": 796,
+     "ticket": "MOBILE-578",
+     "title": "Update a live block in place when a new session starts",
+     "date": "2026-10-16T08:51:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 795,
+     "ticket": null,
+     "title": "fix: Take the GitLab host from a secret and fail on a non-201 trigger",
+     "date": "2026-10-14T12:12:56Z",
+     "sdk": false
+    },
+    {
+     "pr": 794,
+     "ticket": null,
+     "title": "fix: Take the GitLab host from a secret and fail on a non-201 trigger",
+     "date": "2026-10-14T12:12:46Z",
+     "sdk": false
+    },
+    {
+     "pr": 793,
+     "ticket": "MOBILE-495",
+     "title": "Leave a block's time off screen out of its timeToDisplay",
+     "date": "2026-10-13T13:39:41Z",
+     "sdk": true
+    },
+    {
+     "pr": 792,
+     "ticket": null,
+     "title": "Let the embedded block be created from a storyboard or xib",
+     "date": "2026-10-12T12:31:47Z",
+     "sdk": true
+    },
+    {
+     "pr": 791,
+     "ticket": "MOBILE-500",
+     "title": "Match placeSystemName case-insensitively",
+     "date": "2026-10-12T09:46:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 790,
+     "ticket": "MOBILE-561",
+     "title": "Let a page's operation carry the tags of the in-app it names",
+     "date": "2026-10-09T07:37:54Z",
+     "sdk": true
+    },
+    {
+     "pr": 789,
+     "ticket": null,
+     "title": "fix: Warm up UIKit before tests to stop a flaky first-window timeout",
+     "date": "2026-10-06T17:12:58Z",
+     "sdk": false
+    },
+    {
+     "pr": 788,
+     "ticket": null,
+     "title": "chore: Add Swift Package Index manifest and live SPI badges",
+     "date": "2026-10-06T16:45:32Z",
+     "sdk": false
+    },
+    {
+     "pr": 783,
+     "ticket": "MOBILE-556",
+     "title": "Let the view decide the animated reveal for every wrapper, SwiftUI included",
+     "date": "2026-10-06T12:18:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 787,
+     "ticket": "MOBILE-554",
+     "title": "Report a requested show's failure only for a started show",
+     "date": "2026-10-06T10:55:55Z",
+     "sdk": true
+    },
+    {
+     "pr": 785,
+     "ticket": "MOBILE-554",
+     "title": "Let the overlay page ask for in-apps and open the next one",
+     "date": "2026-10-06T10:55:54Z",
+     "sdk": true
+    },
+    {
+     "pr": 784,
+     "ticket": "MOBILE-554",
+     "title": "Keep one in-app on screen and pass the warm WebView on",
+     "date": "2026-10-06T10:55:53Z",
+     "sdk": true
+    },
+    {
+     "pr": 782,
+     "ticket": "MOBILE-526",
+     "title": "Name a broken native JS bridge in the timeout errorDetails",
+     "date": "2026-10-05T17:00:33Z",
+     "sdk": true
+    },
+    {
+     "pr": 781,
+     "ticket": "MOBILE-536",
+     "title": "Close the overlay on a page error the way a page close does",
+     "date": "2026-10-01T10:16:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 779,
+     "ticket": "MOBILE-536",
+     "title": "Check the surface before the payload and trim the dispatcher",
+     "date": "2026-10-01T08:06:57Z",
+     "sdk": true
+    },
+    {
+     "pr": 778,
+     "ticket": "MOBILE-536",
+     "title": "Refuse bridge requests nobody owns as not_served",
+     "date": "2026-10-01T08:06:55Z",
+     "sdk": true
+    },
+    {
+     "pr": 777,
+     "ticket": "MOBILE-536",
+     "title": "Answer bridge refusals with a code from the contract",
+     "date": "2026-10-01T08:06:54Z",
+     "sdk": true
+    },
+    {
+     "pr": 773,
+     "ticket": "MOBILE-516",
+     "title": "Let an embedded block start hidden or with a placeholder and reveal its content with animation",
+     "date": "2026-09-30T15:59:20Z",
+     "sdk": true
+    },
+    {
+     "pr": 776,
+     "ticket": "MOBILE-536",
+     "title": "Let page operations trigger in-apps like app operations",
+     "date": "2026-09-29T13:03:15Z",
+     "sdk": true
+    },
+    {
+     "pr": 775,
+     "ticket": "MOBILE-536",
+     "title": "Drop whitespace around the url in openLink",
+     "date": "2026-09-29T11:17:13Z",
+     "sdk": true
+    },
+    {
+     "pr": 774,
+     "ticket": "MOBILE-536",
+     "title": "Stop reading index and sourceInappId in showInApp",
+     "date": "2026-09-29T11:00:39Z",
+     "sdk": true
+    },
+    {
+     "pr": 771,
+     "ticket": "MOBILE-504",
+     "title": "Split the embedded block outcome into onLoad, onEmpty and onFail(reason)",
+     "date": "2026-09-28T10:46:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 772,
+     "ticket": null,
+     "title": "Bump rubyzip from 2.4.1 to 3.4.0",
+     "date": "2026-09-28T08:30:38Z",
+     "sdk": false
+    },
+    {
+     "pr": 769,
+     "ticket": "MOBILE-438",
+     "title": "Redraw the embedded block shimmer to the design",
+     "date": "2026-09-09T15:52:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 768,
+     "ticket": "MOBILE-425",
+     "title": "Reserve show budget slots and answer the bridge by outcome",
+     "date": "2026-09-08T13:11:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 765,
+     "ticket": "MOBILE-419",
+     "title": "Send in-app events for embedded blocks in parity with Android",
+     "date": "2026-09-01T09:03:53Z",
+     "sdk": true
+    },
+    {
+     "pr": 767,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2026-09-01T04:01:13Z",
+     "sdk": false
+    },
+    {
+     "pr": 766,
+     "ticket": null,
+     "title": "Update all dependencies",
+     "date": "2026-08-31T23:46:25Z",
+     "sdk": false
+    },
+    {
+     "pr": 763,
+     "ticket": "MOBILE-341",
+     "title": "Give wrappers the block's appearance, host visibility and release",
+     "date": "2026-08-31T10:35:22Z",
+     "sdk": true
+    },
+    {
+     "pr": 762,
+     "ticket": "MOBILE-416",
+     "title": "Rename the feed's bridge action to filterShowableInapps",
+     "date": "2026-08-19T15:22:07Z",
+     "sdk": true
+    },
+    {
+     "pr": 761,
+     "ticket": "MOBILE-415",
+     "title": "Answer ready with inappId, the backend's spelling",
+     "date": "2026-08-19T12:30:12Z",
+     "sdk": true
+    },
+    {
+     "pr": 758,
+     "ticket": "MOBILE-332",
+     "title": "Put the embedded block on the in-app pipeline",
+     "date": "2026-08-19T12:01:43Z",
+     "sdk": true
+    },
+    {
+     "pr": 757,
+     "ticket": "MOBILE-328",
+     "title": "Web bridge action handler registry, embedded blocks on the shared bridge",
+     "date": "2026-08-17T14:04:43Z",
+     "sdk": true
+    },
+    {
+     "pr": 751,
+     "ticket": "MOBILE-323",
+     "title": "Embedded blocks foundation — web contract, resolver, page, actions",
+     "date": "2026-08-12T15:18:53Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.15.3",
+   "previous": "2.15.2",
+   "published": "2026-08-19T12:02:45Z",
+   "notes": "### New Features\n- Added support for a URL path prefix in `operationsDomain` (e.g. `domain.com/api/v2`)\n\n### Fixes\n- Fixed `promoActions` being dropped from synchronous operation responses\n\n### Improvements\n- Internal improvements and maintenance\n\n> [!WARNING]\n> Known issue: closing a WebView in-app message can crash apps where another library or app code wraps the `WKWebView` navigation delegate. Fixed in [2.16.0](https://github.com/mindbox-cloud/ios-sdk/releases/tag/2.16.0).",
+   "candidates": [],
+   "pr": 753,
+   "opened": "2026-08-10T12:27:45Z",
+   "merged": "2026-08-19T11:15:19Z",
+   "base": "master",
+   "size": {
+    "files": 19,
+    "added": 161,
+    "removed": 30
+   },
+   "changes": [
+    {
+     "pr": 749,
+     "ticket": null,
+     "title": "Bump json from 2.20.0 to 2.21.2",
+     "date": "2026-08-09T16:39:47Z",
+     "sdk": false
+    },
+    {
+     "pr": 748,
+     "ticket": null,
+     "title": "Drop ticket and PR references from comments and test names",
+     "date": "2026-08-04T11:23:05Z",
+     "sdk": true
+    },
+    {
+     "pr": 747,
+     "ticket": null,
+     "title": "Add start and app-state separators to SDK logs",
+     "date": "2026-08-04T10:54:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 746,
+     "ticket": "MOBILE-340",
+     "title": "Replace deviceUUID with MD5 target hash in monitoring logs",
+     "date": "2026-08-04T10:44:50Z",
+     "sdk": true
+    },
+    {
+     "pr": 745,
+     "ticket": null,
+     "title": "Update actions/checkout action to v7",
+     "date": "2026-08-03T09:39:27Z",
+     "sdk": false
+    },
+    {
+     "pr": 744,
+     "ticket": null,
+     "title": "Update all dependencies",
+     "date": "2026-07-31T23:54:37Z",
+     "sdk": false
+    },
+    {
+     "pr": 739,
+     "ticket": "MOBILE-303",
+     "title": "Decode promo actions from the plural promoActions key",
+     "date": "2026-07-30T15:43:32Z",
+     "sdk": true
+    },
+    {
+     "pr": 742,
+     "ticket": "MOBILE-312",
+     "title": "Heal poisoned in-app WebView cache",
+     "date": "2026-07-30T11:09:05Z",
+     "sdk": true
+    },
+    {
+     "pr": 741,
+     "ticket": "MOBILE-258",
+     "title": "Allow path prefix for operaionsDomain",
+     "date": "2026-07-24T08:03:06Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.15.2",
+   "previous": "2.15.1",
+   "published": "2026-07-30T14:44:33Z",
+   "notes": "### New Features\n- Added WebView pre-warming and caching to speed up in-app message display\n\n### Fixes\n- Fixed a crash that could terminate the host app when the App Group container is unavailable or misconfigured; the SDK now disables its logger gracefully instead\n- Fixed `executeSyncOperation` not calling its completion handler on invalid operation name or JSON\n- Fixed various minor issues\n\n### Improvements\n- Improved responsiveness — public SDK methods no longer block the calling thread\n\n> [!IMPORTANT]\n> `executeSyncOperation` now always calls its completion handler on invalid input (previously it could return without calling it). If your retry logic keys off the completion result, do not retry on `.validationError` — such input is permanently invalid\n\n> [!WARNING]\n> Known issue: closing a WebView in-app message can crash apps where another library or app code wraps the `WKWebView` navigation delegate. Fixed in [2.16.0](https://github.com/mindbox-cloud/ios-sdk/releases/tag/2.16.0).",
+   "candidates": [],
+   "pr": 740,
+   "opened": "2026-07-20T17:19:44Z",
+   "merged": "2026-07-30T13:54:42Z",
+   "base": "master",
+   "size": {
+    "files": 58,
+    "added": 2103,
+    "removed": 426
+   },
+   "changes": [
+    {
+     "pr": 738,
+     "ticket": "MOBILE-197",
+     "title": "Send data-only payload in WebView sync onError",
+     "date": "2026-07-16T08:14:16Z",
+     "sdk": true
+    },
+    {
+     "pr": 737,
+     "ticket": null,
+     "title": "chore: tighten per-test timeout allowance to 60s",
+     "date": "2026-07-09T15:46:08Z",
+     "sdk": false
+    },
+    {
+     "pr": 736,
+     "ticket": null,
+     "title": "chore: regenerate Gemfile.lock on Bundler 4 (fastlane 2.237.0)",
+     "date": "2026-07-09T11:44:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 735,
+     "ticket": "MOBILE-268",
+     "title": "In-app WebView shared cache & pre-warm",
+     "date": "2026-07-09T10:56:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 730,
+     "ticket": "MOBILE-213",
+     "title": "Send in-app tags in tracking events and WebView operations",
+     "date": "2026-07-08T13:50:25Z",
+     "sdk": true
+    },
+    {
+     "pr": 728,
+     "ticket": "MOBILE-230",
+     "title": "Fix sync operation error delivery and date-migration hour cycle",
+     "date": "2026-06-29T13:44:18Z",
+     "sdk": true
+    },
+    {
+     "pr": 729,
+     "ticket": "MOBILE-187",
+     "title": "Logger coverage",
+     "date": "2026-06-26T16:08:03Z",
+     "sdk": false
+    },
+    {
+     "pr": 725,
+     "ticket": "MOBILE-187",
+     "title": "Remove AppGroup misconfiguration crash",
+     "date": "2026-06-26T14:43:21Z",
+     "sdk": true
+    },
+    {
+     "pr": 727,
+     "ticket": null,
+     "title": "Simplify fastlane — Ruby Fastfile, drop swift runner & abbrev",
+     "date": "2026-06-26T11:08:58Z",
+     "sdk": false
+    },
+    {
+     "pr": 726,
+     "ticket": null,
+     "title": "Update bundler deps; fix concurrent-ruby & faraday CVEs",
+     "date": "2026-06-25T20:50:54Z",
+     "sdk": false
+    },
+    {
+     "pr": 723,
+     "ticket": "MOBILE-206",
+     "title": "Fix infinite layout loop in modal in-app messages",
+     "date": "2026-06-22T09:06:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 722,
+     "ticket": null,
+     "title": "Delete .github/pull_request_template.md",
+     "date": "2026-06-17T15:06:27Z",
+     "sdk": false
+    },
+    {
+     "pr": 721,
+     "ticket": "MOBILE-121",
+     "title": "Add Gitleaks secret-scanning workflow",
+     "date": "2026-06-17T13:32:43Z",
+     "sdk": false
+    },
+    {
+     "pr": 720,
+     "ticket": null,
+     "title": "Raise `MindboxNotifications` coverage to ~96%; drop unused `logger` dep",
+     "date": "2026-06-16T14:57:43Z",
+     "sdk": false
+    },
+    {
+     "pr": 719,
+     "ticket": null,
+     "title": "Unit tests via shared test plan + Thread/Address Sanitizer plans",
+     "date": "2026-06-16T10:32:28Z",
+     "sdk": false
+    },
+    {
+     "pr": 716,
+     "ticket": "MOBILE-208",
+     "title": "UI thread operations",
+     "date": "2026-06-16T10:20:47Z",
+     "sdk": true
+    },
+    {
+     "pr": 718,
+     "ticket": null,
+     "title": "Tests Coverage",
+     "date": "2026-06-15T18:59:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 717,
+     "ticket": null,
+     "title": "Publish unit-test reports on CI runs",
+     "date": "2026-06-15T18:54:13Z",
+     "sdk": false
+    },
+    {
+     "pr": 715,
+     "ticket": "MOBILE-121",
+     "title": "Remove unused LOOP notify jobs & fix actionlint finding",
+     "date": "2026-06-15T08:02:02Z",
+     "sdk": false
+    },
+    {
+     "pr": 713,
+     "ticket": null,
+     "title": "Fix flaky InappScheduleManager delay-0 tests",
+     "date": "2026-06-09T09:25:41Z",
+     "sdk": false
+    },
+    {
+     "pr": 714,
+     "ticket": "MOBILE-183",
+     "title": "Persist dates as fixed-pattern UTC and stabilize install/device UUID",
+     "date": "2026-06-09T09:14:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 711,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2026-06-01T05:31:11Z",
+     "sdk": false
+    },
+    {
+     "pr": 710,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.235.0",
+     "date": "2026-05-31T22:53:22Z",
+     "sdk": false
+    },
+    {
+     "pr": 706,
+     "ticket": "MOBILE-182",
+     "title": "Pin DateFormatter locale to fix dateTimeUtc on InAppShowFailure",
+     "date": "2026-05-27T05:48:31Z",
+     "sdk": true
+    },
+    {
+     "pr": 709,
+     "ticket": null,
+     "title": "Treat trunk 409 Conflict as success in pod push wrapper",
+     "date": "2026-05-25T09:07:35Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.15.1",
+   "previous": "2.15.0",
+   "published": "2026-05-22T10:26:16Z",
+   "notes": "### New Features\n- Added Mindbox anonymizer support\n\n### Improvements\n- Internal improvements and maintenance",
+   "candidates": [],
+   "pr": 707,
+   "opened": "2026-05-21T08:41:33Z",
+   "merged": "2026-05-22T09:17:47Z",
+   "base": "master",
+   "size": {
+    "files": 22,
+    "added": 602,
+    "removed": 131
+   },
+   "changes": [
+    {
+     "pr": 703,
+     "ticket": "MOBILE-164",
+     "title": "Forward raw 2xx sync-operation body to WebView JS",
+     "date": "2026-05-14T11:44:22Z",
+     "sdk": true
+    },
+    {
+     "pr": 704,
+     "ticket": "MOBILE-180",
+     "title": "Trim `operationsDomain` config value before blank check",
+     "date": "2026-05-14T10:34:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 700,
+     "ticket": "MOBILE-120",
+     "title": "Limit errorDetails to 1000 characters in InappShowFailureManager",
+     "date": "2026-04-29T15:08:45Z",
+     "sdk": true
+    },
+    {
+     "pr": 701,
+     "ticket": "MOBILE-130",
+     "title": "Add operationsDomain",
+     "date": "2026-04-29T14:30:18Z",
+     "sdk": true
+    },
+    {
+     "pr": 702,
+     "ticket": null,
+     "title": "Bump fastlane to 2.233.0 to fix scan crash on Xcode 26.4",
+     "date": "2026-04-28T11:00:54Z",
+     "sdk": false
+    },
+    {
+     "pr": 695,
+     "ticket": "MOBILE-108",
+     "title": "Migrate Example app from CocoaPods to SPM",
+     "date": "2026-04-10T11:09:37Z",
+     "sdk": false
+    },
+    {
+     "pr": 694,
+     "ticket": null,
+     "title": "Bump addressable from 2.8.9 to 2.9.0",
+     "date": "2026-04-08T08:01:38Z",
+     "sdk": false
+    },
+    {
+     "pr": 692,
+     "ticket": "MOBILE-72",
+     "title": "Refactor HTTP response handling to prioritize HTTP status code",
+     "date": "2026-04-06T14:55:40Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.15.0",
+   "previous": "2.14.5",
+   "published": "2026-04-06T08:04:45Z",
+   "notes": "### New Features\n- Added a new in-app format — onboarding: a sequence of fullscreen screens shown one after another, configured entirely in the Mindbox dashboard without additional development. Learn more in the [guide](https://help.mindbox.ru/docs/in-apps.html#shablon-onbording)\n\n### Improvements\n- Internal improvements and maintenance",
+   "candidates": [
+    {
+     "tag": "2.15.0-rc",
+     "published": "2026-03-10T16:18:46Z",
+     "notes": "### New Features\n- Added a new in-app format — onboarding: a sequence of fullscreen screens shown one after another, configured entirely in the Mindbox dashboard without additional development. Learn more in the [guide](https://help.mindbox.ru/docs/in-apps.html#shablon-onbording)",
+     "size": {
+      "files": 73,
+      "added": 3277,
+      "removed": 935
+     },
+     "changes": [
+      {
+       "pr": 669,
+       "ticket": "MOBILEWEBVIEW-63",
+       "title": "Add tags and trigger-to-display metric for InApp",
+       "date": "2026-03-06T11:29:48Z",
+       "sdk": true
+      },
+      {
+       "pr": 668,
+       "ticket": "MOBILEWEBVIEW-27",
+       "title": "Restrict addFailure to filtered inapps only",
+       "date": "2026-03-04T09:45:19Z",
+       "sdk": true
+      },
+      {
+       "pr": 656,
+       "ticket": "MOBILEWEBVIEW-27",
+       "title": "Add InApp show failure manager and geo 5xx handling",
+       "date": "2026-03-03T07:22:29Z",
+       "sdk": true
+      },
+      {
+       "pr": 666,
+       "ticket": "WMSDK-622",
+       "title": "Fix snackbar window intercepting touches after dismiss",
+       "date": "2026-03-02T14:55:40Z",
+       "sdk": true
+      },
+      {
+       "pr": 662,
+       "ticket": "MOBILEWEBVIEW-55",
+       "title": "Add `openUrl` bridge action and URL navigation from WebView InApp",
+       "date": "2026-03-02T13:43:56Z",
+       "sdk": true
+      },
+      {
+       "pr": 661,
+       "ticket": "MOBILEWEBVIEW-47",
+       "title": "Fix `Inapp.Click` not sent when redirectUrl and intentPayload are empty",
+       "date": "2026-02-24T14:57:05Z",
+       "sdk": true
+      },
+      {
+       "pr": 655,
+       "ticket": "MOBILEWEBVIEW-54",
+       "title": "Fix JS bridge for new WebView InApp API",
+       "date": "2026-02-19T11:52:06Z",
+       "sdk": true
+      },
+      {
+       "pr": 654,
+       "ticket": "MOBILEWEBVIEW-47",
+       "title": "(2): Unify InApp tap action callback for Modal, Snackbar and WebView",
+       "date": "2026-02-19T11:43:57Z",
+       "sdk": true
+      },
+      {
+       "pr": 653,
+       "ticket": "MOBILEWEBVIEW-47",
+       "title": "(1): sync/async operations, click handling, bridge improvements",
+       "date": "2026-02-19T11:27:04Z",
+       "sdk": true
+      },
+      {
+       "pr": 651,
+       "ticket": "MOBILEWEBVIEW-51",
+       "title": "Feature/mobilewebview 51-Feature Toggles",
+       "date": "2026-02-18T14:47:20Z",
+       "sdk": true
+      },
+      {
+       "pr": 650,
+       "ticket": "MOBILEWEBVIEW-22",
+       "title": "Unit tests",
+       "date": "2026-02-17T13:46:20Z",
+       "sdk": false
+      },
+      {
+       "pr": 649,
+       "ticket": "MOBILEWEBVIEW-22",
+       "title": "Parsing new InApp Layer",
+       "date": "2026-02-17T13:44:26Z",
+       "sdk": true
+      },
+      {
+       "pr": 646,
+       "ticket": "MOBILEWEBVIEW-25",
+       "title": "Pass info to WebView initialization",
+       "date": "2026-02-12T09:57:59Z",
+       "sdk": true
+      },
+      {
+       "pr": 645,
+       "ticket": "MOBILEWEBVIEW-23",
+       "title": "Fix duplicate ready responses with incorrect payload/ID",
+       "date": "2026-02-06T07:58:27Z",
+       "sdk": true
+      },
+      {
+       "pr": 644,
+       "ticket": "MOBILEWEBVIEW-23",
+       "title": "Fix crashes from uncalled WebKit completion handlers",
+       "date": "2026-02-05T10:36:11Z",
+       "sdk": true
+      },
+      {
+       "pr": 641,
+       "ticket": "MOBILEWEBVIEW-23",
+       "title": "Feature/mobilewebview 23 web view bridge",
+       "date": "2026-02-03T11:32:09Z",
+       "sdk": true
+      },
+      {
+       "pr": 643,
+       "ticket": null,
+       "title": "Lock file maintenance",
+       "date": "2026-01-31T22:11:33Z",
+       "sdk": false
+      },
+      {
+       "pr": 642,
+       "ticket": null,
+       "title": "Update dependency fastlane to v2.231.1",
+       "date": "2026-01-31T22:11:13Z",
+       "sdk": false
+      },
+      {
+       "pr": 638,
+       "ticket": "WMSDK-608",
+       "title": "Support app distribution from all branches",
+       "date": "2026-01-26T08:37:10Z",
+       "sdk": false
+      },
+      {
+       "pr": 637,
+       "ticket": "MOBILEWEBVIEW-21",
+       "title": "Feature/mobilewebview 3 spi web view facade",
+       "date": "2026-01-20T09:49:45Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 691,
+   "opened": "2026-04-01T09:55:26Z",
+   "merged": "2026-04-06T07:28:18Z",
+   "base": "master",
+   "size": {
+    "files": 91,
+    "added": 5435,
+    "removed": 1011
+   },
+   "changes": [
+    {
+     "pr": 688,
+     "ticket": null,
+     "title": "Code maintance before release ",
+     "date": "2026-04-01T09:43:11Z",
+     "sdk": true
+    },
+    {
+     "pr": 689,
+     "ticket": null,
+     "title": "Update nick-fields/retry action to v4",
+     "date": "2026-03-31T23:05:33Z",
+     "sdk": false
+    },
+    {
+     "pr": 690,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2026-03-31T22:46:30Z",
+     "sdk": false
+    },
+    {
+     "pr": 687,
+     "ticket": null,
+     "title": "Update `Gemfile.lock`",
+     "date": "2026-03-30T10:33:47Z",
+     "sdk": false
+    },
+    {
+     "pr": 681,
+     "ticket": "MOBILE-42",
+     "title": "Add motion gestures (`shake` & `flip`) for `WebView` in-app messages",
+     "date": "2026-03-27T15:12:05Z",
+     "sdk": true
+    },
+    {
+     "pr": 685,
+     "ticket": "MOBILE-70",
+     "title": "Exclude background time from timeToDisplay metric",
+     "date": "2026-03-27T10:42:15Z",
+     "sdk": true
+    },
+    {
+     "pr": 684,
+     "ticket": "MOBILE-41",
+     "title": "Send settings.open bridge response after iOS callback",
+     "date": "2026-03-27T10:42:01Z",
+     "sdk": true
+    },
+    {
+     "pr": 683,
+     "ticket": "MOBILE-70",
+     "title": "Pause/resume WebView timeout timer on app background/foreground",
+     "date": "2026-03-26T10:43:08Z",
+     "sdk": true
+    },
+    {
+     "pr": 679,
+     "ticket": "MOBILE-41",
+     "title": "Add settings.open bridge action for WebView inApp",
+     "date": "2026-03-24T08:01:33Z",
+     "sdk": true
+    },
+    {
+     "pr": 678,
+     "ticket": "MOBILEWEBVIEW-90",
+     "title": "Call `checkInappSession` on skipped `direct` to set `lastTrackVisitTimestamp`",
+     "date": "2026-03-23T14:41:33Z",
+     "sdk": true
+    },
+    {
+     "pr": 677,
+     "ticket": "MOBILEWEBVIEW-90",
+     "title": "Prevent duplicate `direct` `track-visit` when `push` or `universal link` fires",
+     "date": "2026-03-23T09:06:20Z",
+     "sdk": true
+    },
+    {
+     "pr": 675,
+     "ticket": "MOBILEWEBVIEW-132",
+     "title": "Keep only pushNotifications permission, add PushPermissionHelper",
+     "date": "2026-03-20T06:09:05Z",
+     "sdk": true
+    },
+    {
+     "pr": 674,
+     "ticket": "MOBILEWEBVIEW-99",
+     "title": "Add haptic feedback support for WebView in-app messages",
+     "date": "2026-03-18T14:44:25Z",
+     "sdk": true
+    },
+    {
+     "pr": 673,
+     "ticket": "MOBILEWEBVIEW-101",
+     "title": "Add permission handlers for WebView bridge",
+     "date": "2026-03-17T11:34:38Z",
+     "sdk": true
+    },
+    {
+     "pr": 672,
+     "ticket": "MOBILEWEBVIEW-96",
+     "title": "Add firstInitializationDateTime support and migration",
+     "date": "2026-03-13T09:19:46Z",
+     "sdk": true
+    },
+    {
+     "pr": 671,
+     "ticket": "MOBILEWEBVIEW-95",
+     "title": "Add localState bridge for WebView persistent storage",
+     "date": "2026-03-12T12:21:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 669,
+     "ticket": "MOBILEWEBVIEW-63",
+     "title": "Add tags and trigger-to-display metric for InApp",
+     "date": "2026-03-06T11:29:48Z",
+     "sdk": true
+    },
+    {
+     "pr": 668,
+     "ticket": "MOBILEWEBVIEW-27",
+     "title": "Restrict addFailure to filtered inapps only",
+     "date": "2026-03-04T09:45:19Z",
+     "sdk": true
+    },
+    {
+     "pr": 656,
+     "ticket": "MOBILEWEBVIEW-27",
+     "title": "Add InApp show failure manager and geo 5xx handling",
+     "date": "2026-03-03T07:22:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 666,
+     "ticket": "WMSDK-622",
+     "title": "Fix snackbar window intercepting touches after dismiss",
+     "date": "2026-03-02T14:55:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 662,
+     "ticket": "MOBILEWEBVIEW-55",
+     "title": "Add `openUrl` bridge action and URL navigation from WebView InApp",
+     "date": "2026-03-02T13:43:56Z",
+     "sdk": true
+    },
+    {
+     "pr": 665,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2026-02-28T22:10:18Z",
+     "sdk": false
+    },
+    {
+     "pr": 664,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.232.2",
+     "date": "2026-02-28T22:10:02Z",
+     "sdk": false
+    },
+    {
+     "pr": 661,
+     "ticket": "MOBILEWEBVIEW-47",
+     "title": "Fix `Inapp.Click` not sent when redirectUrl and intentPayload are empty",
+     "date": "2026-02-24T14:57:05Z",
+     "sdk": true
+    },
+    {
+     "pr": 655,
+     "ticket": "MOBILEWEBVIEW-54",
+     "title": "Fix JS bridge for new WebView InApp API",
+     "date": "2026-02-19T11:52:06Z",
+     "sdk": true
+    },
+    {
+     "pr": 654,
+     "ticket": "MOBILEWEBVIEW-47",
+     "title": "(2): Unify InApp tap action callback for Modal, Snackbar and WebView",
+     "date": "2026-02-19T11:43:57Z",
+     "sdk": true
+    },
+    {
+     "pr": 653,
+     "ticket": "MOBILEWEBVIEW-47",
+     "title": "(1): sync/async operations, click handling, bridge improvements",
+     "date": "2026-02-19T11:27:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 651,
+     "ticket": "MOBILEWEBVIEW-51",
+     "title": "Feature/mobilewebview 51-Feature Toggles",
+     "date": "2026-02-18T14:47:20Z",
+     "sdk": true
+    },
+    {
+     "pr": 650,
+     "ticket": "MOBILEWEBVIEW-22",
+     "title": "Unit tests",
+     "date": "2026-02-17T13:46:20Z",
+     "sdk": false
+    },
+    {
+     "pr": 649,
+     "ticket": "MOBILEWEBVIEW-22",
+     "title": "Parsing new InApp Layer",
+     "date": "2026-02-17T13:44:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 648,
+     "ticket": null,
+     "title": "Update Gemfile.lock",
+     "date": "2026-02-12T15:21:55Z",
+     "sdk": false
+    },
+    {
+     "pr": 646,
+     "ticket": "MOBILEWEBVIEW-25",
+     "title": "Pass info to WebView initialization",
+     "date": "2026-02-12T09:57:59Z",
+     "sdk": true
+    },
+    {
+     "pr": 645,
+     "ticket": "MOBILEWEBVIEW-23",
+     "title": "Fix duplicate ready responses with incorrect payload/ID",
+     "date": "2026-02-06T07:58:27Z",
+     "sdk": true
+    },
+    {
+     "pr": 644,
+     "ticket": "MOBILEWEBVIEW-23",
+     "title": "Fix crashes from uncalled WebKit completion handlers",
+     "date": "2026-02-05T10:36:11Z",
+     "sdk": true
+    },
+    {
+     "pr": 641,
+     "ticket": "MOBILEWEBVIEW-23",
+     "title": "Feature/mobilewebview 23 web view bridge",
+     "date": "2026-02-03T11:32:09Z",
+     "sdk": true
+    },
+    {
+     "pr": 643,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2026-01-31T22:11:33Z",
+     "sdk": false
+    },
+    {
+     "pr": 642,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.231.1",
+     "date": "2026-01-31T22:11:13Z",
+     "sdk": false
+    },
+    {
+     "pr": 638,
+     "ticket": "WMSDK-608",
+     "title": "Support app distribution from all branches",
+     "date": "2026-01-26T08:37:10Z",
+     "sdk": false
+    },
+    {
+     "pr": 637,
+     "ticket": "MOBILEWEBVIEW-21",
+     "title": "Feature/mobilewebview 3 spi web view facade",
+     "date": "2026-01-20T09:49:45Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.14.5",
+   "previous": "2.14.4",
+   "published": "2026-01-16T08:26:26Z",
+   "notes": "### Fixes\n- Fixed random crashes related to `MindboxCommon` caused by garbage collection",
+   "candidates": [],
+   "pr": 635,
+   "opened": "2026-01-15T08:28:34Z",
+   "merged": "2026-01-16T07:40:10Z",
+   "base": "master",
+   "size": {
+    "files": 6,
+    "added": 100,
+    "removed": 15
+   },
+   "changes": [
+    {
+     "pr": 632,
+     "ticket": "WMSDK-598",
+     "title": "(1 - source code): Remove `MindboxCommon`",
+     "date": "2026-01-14T08:38:06Z",
+     "sdk": true
+    },
+    {
+     "pr": 631,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-12-31T23:10:08Z",
+     "sdk": false
+    },
+    {
+     "pr": 630,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.230.0",
+     "date": "2025-12-31T23:09:53Z",
+     "sdk": false
+    },
+    {
+     "pr": 629,
+     "ticket": null,
+     "title": "Bump aws-sdk-s3 from 1.205.0 to 1.208.0",
+     "date": "2025-12-24T04:28:42Z",
+     "sdk": false
+    },
+    {
+     "pr": 628,
+     "ticket": "WMSDK-572",
+     "title": "Bridges push clicks to RN",
+     "date": "2025-12-16T10:30:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 626,
+     "ticket": null,
+     "title": "Update fastlane",
+     "date": "2025-12-04T11:59:49Z",
+     "sdk": false
+    },
+    {
+     "pr": 624,
+     "ticket": null,
+     "title": "Update actions/checkout action to v6",
+     "date": "2025-12-02T13:16:23Z",
+     "sdk": false
+    },
+    {
+     "pr": 625,
+     "ticket": null,
+     "title": "Update `Gemfile.lock`",
+     "date": "2025-12-02T12:53:36Z",
+     "sdk": false
+    },
+    {
+     "pr": 623,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.229.1",
+     "date": "2025-11-30T22:56:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 621,
+     "ticket": null,
+     "title": "Fix flaky tests and Swift Testing usage",
+     "date": "2025-11-21T14:48:02Z",
+     "sdk": false
+    },
+    {
+     "pr": 620,
+     "ticket": null,
+     "title": "Fix `xcodebuildFormatter` from `xcpretty` to `xcbeautify` in Fastlane file",
+     "date": "2025-11-20T10:03:21Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.14.4",
+   "previous": "2.14.3",
+   "published": "2025-11-19T11:26:15Z",
+   "notes": "### New Features\n- `notificationsRequestAuthorization(granted: Bool)` is **deprecated**. Use `refreshNotificationPermissionStatus` instead\n\n### Fixes\n- Fixed a class of random crashes on Thread 1 related to `MindboxCommon`, caused by a Kotlin/Native garbage collection bug in versions 1.9.*–2.0.0.\n\n### Improvements\n- Updated **Universal Links** docs and Example; removed `window` from `MindboxSceneDelegate` — declare your own `UIWindow` if needed\n\n### Known issues\n- A small number of crashes related to Kotlin/Native garbage collection in MindboxCommon may still occur and are under investigation.",
+   "candidates": [],
+   "pr": 617,
+   "opened": "2025-11-13T12:46:54Z",
+   "merged": "2025-11-19T10:34:02Z",
+   "base": "master",
+   "size": {
+    "files": 5,
+    "added": 23,
+    "removed": 9
+   },
+   "changes": [
+    {
+     "pr": 618,
+     "ticket": null,
+     "title": "ci: switch GitHub Actions workflow from macos-15 to macos-26 runner",
+     "date": "2025-11-19T09:37:48Z",
+     "sdk": false
+    },
+    {
+     "pr": 615,
+     "ticket": "WMSDK-552",
+     "title": "New public method `refreshNotificationPermissionStatus`",
+     "date": "2025-11-06T14:08:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 614,
+     "ticket": "WMSDK-547",
+     "title": "MindboxCommon CI",
+     "date": "2025-11-01T10:56:41Z",
+     "sdk": false
+    },
+    {
+     "pr": 613,
+     "ticket": null,
+     "title": "Remove `UNNotificationExtensionUserInteractionEnabled` is `true`",
+     "date": "2025-10-23T07:25:16Z",
+     "sdk": false
+    },
+    {
+     "pr": 611,
+     "ticket": "WMSDK-511",
+     "title": "Remove the `UIWindow` possession from `MindboxSceneDelegate` and update the Example to use `MindboxSceneDelegate`",
+     "date": "2025-10-20T12:44:36Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.14.3",
+   "previous": "2.14.2",
+   "published": "2025-10-20T13:17:34Z",
+   "notes": "Internal improvements and maintenance",
+   "candidates": [],
+   "pr": 610,
+   "opened": "2025-10-17T10:30:45Z",
+   "merged": "2025-10-20T12:33:30Z",
+   "base": "master",
+   "size": {
+    "files": 6,
+    "added": 385,
+    "removed": 3
+   },
+   "changes": [
+    {
+     "pr": 607,
+     "ticket": "WMSDK-542",
+     "title": "Feature/wmsdk 542 mindbox app delegate proxy",
+     "date": "2025-10-13T12:34:36Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.14.2",
+   "previous": "2.14.1",
+   "published": "2025-10-09T16:41:11Z",
+   "notes": "### Improvements\n\n- Reduced crash risk by removing `fatalError` calls and replacing them with safe error handling & logging",
+   "candidates": [],
+   "pr": 605,
+   "opened": "2025-10-07T18:48:32Z",
+   "merged": "2025-10-09T14:16:04Z",
+   "base": "master",
+   "size": {
+    "files": 38,
+    "added": 1308,
+    "removed": 472
+   },
+   "changes": [
+    {
+     "pr": 603,
+     "ticket": "WMSDK-543",
+     "title": "Migrate metadata from `MBDatabase` to `PersistenceStorage` (UserDefaults)",
+     "date": "2025-10-07T10:06:03Z",
+     "sdk": true
+    },
+    {
+     "pr": 601,
+     "ticket": null,
+     "title": "Update all dependencies to v5 (major)",
+     "date": "2025-10-02T10:33:37Z",
+     "sdk": false
+    },
+    {
+     "pr": 604,
+     "ticket": "WMSDK-533",
+     "title": "Fix log `Mindbox SDK initialized in duration`",
+     "date": "2025-10-02T10:30:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 600,
+     "ticket": "WMSDK-533",
+     "title": "Add stopwatch use",
+     "date": "2025-10-01T06:31:47Z",
+     "sdk": true
+    },
+    {
+     "pr": 602,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-10-01T00:27:46Z",
+     "sdk": false
+    },
+    {
+     "pr": 599,
+     "ticket": null,
+     "title": "fix(coredata): use enqueued timestamp for `CDEvent.timestamp`",
+     "date": "2025-09-30T11:04:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 598,
+     "ticket": "WMSDK-518",
+     "title": "Fix fatal error `MBDatabaseRepository`",
+     "date": "2025-09-30T11:01:41Z",
+     "sdk": true
+    },
+    {
+     "pr": 596,
+     "ticket": null,
+     "title": "Update publish-reusable.yml",
+     "date": "2025-09-12T09:39:55Z",
+     "sdk": false
+    },
+    {
+     "pr": 594,
+     "ticket": "WMSDK-510",
+     "title": "Remove fatal error through loadPersistentStores, add fallbacks and states. New trim DB size if needed.",
+     "date": "2025-09-12T09:28:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 593,
+     "ticket": null,
+     "title": "Fix SwiftLint: rename deprecated rule, remove fixed TODO",
+     "date": "2025-09-09T06:35:57Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.14.1",
+   "previous": "2.14.0",
+   "published": "2025-09-12T09:32:44Z",
+   "notes": "### New Features\n\n- Added a new in-app format for running satisfaction surveys, enabling user feedback collection directly in the app\n\n### Improvements\n\n- Improved multiple in-apps per session handling, setting priorities, and delaying in-app display",
+   "candidates": [
+    {
+     "tag": "2.13.5-rc",
+     "published": "2025-07-18T12:53:01Z",
+     "notes": "# What's new:\n\nAdded support for in-app surveys",
+     "size": {
+      "files": 19,
+      "added": 856,
+      "removed": 15
+     },
+     "changes": [
+      {
+       "pr": 564,
+       "ticket": "WMSDK-504",
+       "title": "Prerelease fixes",
+       "date": "2025-07-15T08:28:39Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 592,
+   "opened": "2025-09-04T12:24:23Z",
+   "merged": "2025-09-12T08:46:21Z",
+   "base": "master",
+   "size": {
+    "files": 26,
+    "added": 892,
+    "removed": 119
+   },
+   "changes": [
+    {
+     "pr": 588,
+     "ticket": "WMSDK-523",
+     "title": "Add MindboxCommon to sdk",
+     "date": "2025-09-02T09:33:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 589,
+     "ticket": null,
+     "title": "Update renovate.json",
+     "date": "2025-09-01T21:59:03Z",
+     "sdk": false
+    },
+    {
+     "pr": 591,
+     "ticket": null,
+     "title": "Update SwiftLint",
+     "date": "2025-09-01T21:17:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 587,
+     "ticket": "WMSDK-509",
+     "title": "Feature/wmsdk 509 delay time more accuracy",
+     "date": "2025-08-29T13:50:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 561,
+     "ticket": null,
+     "title": "Webview to develop",
+     "date": "2025-08-19T15:53:12Z",
+     "sdk": true
+    },
+    {
+     "pr": 564,
+     "ticket": "WMSDK-504",
+     "title": "Prerelease fixes",
+     "date": "2025-07-15T08:28:39Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.14.0",
+   "previous": "2.13.4",
+   "published": "2025-08-19T09:49:42Z",
+   "notes": "### New Features\n- Added support for showing multiple in-apps in one user session\n- Added ability to set in-app priority to control which one to show\n- Added option to delay in-app display after a trigger\n\n### Fixes\n- Removed logger using `SharedContainer` in extensions to prevent SQLite crash (`0xdead10cc`)\n\n### Improvements\n- Optimized background task performance by reducing wake-ups and improving throughput",
+   "candidates": [
+    {
+     "tag": "2.14.0-rc",
+     "published": "2025-07-21T14:33:13Z",
+     "notes": "# What's new:\n\n- Added support for showing multiple in-apps in one user session\n- Added ability to set in-app priority to control which one to show\n- Added option to delay in-app display after a trigger",
+     "size": {
+      "files": 26,
+      "added": 723,
+      "removed": 169
+     },
+     "changes": [
+      {
+       "pr": 567,
+       "ticket": "WMSDK-462",
+       "title": "Feature/wmsdk 0000 priority check frequency",
+       "date": "2025-07-17T19:45:42Z",
+       "sdk": true
+      },
+      {
+       "pr": 566,
+       "ticket": "WMSDK-462",
+       "title": "Feature/wmsdk 462 inapp delay logic",
+       "date": "2025-07-17T12:03:20Z",
+       "sdk": true
+      },
+      {
+       "pr": 565,
+       "ticket": null,
+       "title": "date formatter",
+       "date": "2025-07-14T11:42:27Z",
+       "sdk": true
+      },
+      {
+       "pr": 560,
+       "ticket": "WMSDK-462",
+       "title": "Feature/wmsdk 462 delayed inapp",
+       "date": "2025-07-09T10:02:28Z",
+       "sdk": true
+      },
+      {
+       "pr": 555,
+       "ticket": "WMSDK-487",
+       "title": "Feature/wmsdk 487 delay time parsing",
+       "date": "2025-06-25T11:01:14Z",
+       "sdk": true
+      },
+      {
+       "pr": 553,
+       "ticket": "WMSDK-460",
+       "title": "Feature/wmsdk 460 priority logic",
+       "date": "2025-06-23T06:06:46Z",
+       "sdk": true
+      },
+      {
+       "pr": 552,
+       "ticket": "WMSDK-459",
+       "title": "Feature/wmsdk 459 priority parsing",
+       "date": "2025-06-18T12:42:23Z",
+       "sdk": true
+      },
+      {
+       "pr": 551,
+       "ticket": "WMSDK-459",
+       "title": "Feature/wmsdk 459 parsing is priority",
+       "date": "2025-06-17T07:36:33Z",
+       "sdk": true
+      },
+      {
+       "pr": 549,
+       "ticket": "WMSDK-461",
+       "title": "Feature/wmsdk 461 minimal interval between inapps",
+       "date": "2025-06-11T09:31:26Z",
+       "sdk": true
+      },
+      {
+       "pr": 550,
+       "ticket": "WMSDK-458",
+       "title": "Migration filter updated",
+       "date": "2025-06-10T10:49:24Z",
+       "sdk": true
+      },
+      {
+       "pr": 548,
+       "ticket": "WMSDK-458",
+       "title": "Feature/wmsdk 458 inapp per day",
+       "date": "2025-06-05T12:23:56Z",
+       "sdk": true
+      },
+      {
+       "pr": 546,
+       "ticket": "WMSDK-457",
+       "title": "Feature/wmsdk 457 limit per session",
+       "date": "2025-06-02T08:22:08Z",
+       "sdk": true
+      },
+      {
+       "pr": 544,
+       "ticket": "WMSDK-456",
+       "title": "Feature/wmsdk 456 no inapp limits anymore",
+       "date": "2025-05-27T09:25:04Z",
+       "sdk": true
+      },
+      {
+       "pr": 539,
+       "ticket": "WMSDK-455",
+       "title": "Feature/wmsdk 455 parsing inapp quota",
+       "date": "2025-05-23T12:09:12Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 584,
+   "opened": "2025-08-11T15:03:03Z",
+   "merged": "2025-08-19T08:27:29Z",
+   "base": "master",
+   "size": {
+    "files": 53,
+    "added": 1232,
+    "removed": 520
+   },
+   "changes": [
+    {
+     "pr": 582,
+     "ticket": null,
+     "title": "Update renovate.json",
+     "date": "2025-08-07T16:31:07Z",
+     "sdk": false
+    },
+    {
+     "pr": 576,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-08-07T16:12:01Z",
+     "sdk": false
+    },
+    {
+     "pr": 581,
+     "ticket": null,
+     "title": "Update renovate.json",
+     "date": "2025-08-07T16:11:43Z",
+     "sdk": false
+    },
+    {
+     "pr": 575,
+     "ticket": "WMSDK-512",
+     "title": "Update Example with new project data",
+     "date": "2025-08-07T13:04:42Z",
+     "sdk": false
+    },
+    {
+     "pr": 579,
+     "ticket": "WMSDK-407",
+     "title": "0xdead10cc extensions",
+     "date": "2025-08-06T10:05:19Z",
+     "sdk": true
+    },
+    {
+     "pr": 578,
+     "ticket": "WMSDK-505",
+     "title": "Update BGTaskManager and GuaranteeDeliveryManager",
+     "date": "2025-08-04T13:10:36Z",
+     "sdk": true
+    },
+    {
+     "pr": 574,
+     "ticket": "WMSDK-468",
+     "title": "VisitTargeting > 0",
+     "date": "2025-07-31T06:26:14Z",
+     "sdk": true
+    },
+    {
+     "pr": 573,
+     "ticket": "WMSDK-468",
+     "title": "Feature/wmsdk 468 negative params value incorrect behavior",
+     "date": "2025-07-30T07:51:44Z",
+     "sdk": true
+    },
+    {
+     "pr": 570,
+     "ticket": null,
+     "title": "Update publish-reusable.yml",
+     "date": "2025-07-21T08:22:09Z",
+     "sdk": false
+    },
+    {
+     "pr": 567,
+     "ticket": "WMSDK-462",
+     "title": "Feature/wmsdk 0000 priority check frequency",
+     "date": "2025-07-17T19:45:42Z",
+     "sdk": true
+    },
+    {
+     "pr": 566,
+     "ticket": "WMSDK-462",
+     "title": "Feature/wmsdk 462 inapp delay logic",
+     "date": "2025-07-17T12:03:20Z",
+     "sdk": true
+    },
+    {
+     "pr": 563,
+     "ticket": "WMSDK-499",
+     "title": "Logger with `writesImmediately` mode and background tasks. New lightweight tests.",
+     "date": "2025-07-16T07:10:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 565,
+     "ticket": null,
+     "title": "date formatter",
+     "date": "2025-07-14T11:42:27Z",
+     "sdk": true
+    },
+    {
+     "pr": 559,
+     "ticket": "WMSDK-485",
+     "title": "Stabilize testFailureAndRetryScheduleByTimer expectations",
+     "date": "2025-07-11T11:35:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 560,
+     "ticket": "WMSDK-462",
+     "title": "Feature/wmsdk 462 delayed inapp",
+     "date": "2025-07-09T10:02:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 557,
+     "ticket": "WMSDK-488",
+     "title": "Remove background tasks data from Persistence Storage",
+     "date": "2025-07-02T14:22:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 558,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-07-01T07:40:43Z",
+     "sdk": false
+    },
+    {
+     "pr": 555,
+     "ticket": "WMSDK-487",
+     "title": "Feature/wmsdk 487 delay time parsing",
+     "date": "2025-06-25T11:01:14Z",
+     "sdk": true
+    },
+    {
+     "pr": 547,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-06-23T10:24:17Z",
+     "sdk": false
+    },
+    {
+     "pr": 554,
+     "ticket": "WMSDK-485",
+     "title": "Fix flaky tests",
+     "date": "2025-06-23T10:18:05Z",
+     "sdk": false
+    },
+    {
+     "pr": 553,
+     "ticket": "WMSDK-460",
+     "title": "Feature/wmsdk 460 priority logic",
+     "date": "2025-06-23T06:06:46Z",
+     "sdk": true
+    },
+    {
+     "pr": 552,
+     "ticket": "WMSDK-459",
+     "title": "Feature/wmsdk 459 priority parsing",
+     "date": "2025-06-18T12:42:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 551,
+     "ticket": "WMSDK-459",
+     "title": "Feature/wmsdk 459 parsing is priority",
+     "date": "2025-06-17T07:36:33Z",
+     "sdk": true
+    },
+    {
+     "pr": 549,
+     "ticket": "WMSDK-461",
+     "title": "Feature/wmsdk 461 minimal interval between inapps",
+     "date": "2025-06-11T09:31:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 550,
+     "ticket": "WMSDK-458",
+     "title": "Migration filter updated",
+     "date": "2025-06-10T10:49:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 548,
+     "ticket": "WMSDK-458",
+     "title": "Feature/wmsdk 458 inapp per day",
+     "date": "2025-06-05T12:23:56Z",
+     "sdk": true
+    },
+    {
+     "pr": 546,
+     "ticket": "WMSDK-457",
+     "title": "Feature/wmsdk 457 limit per session",
+     "date": "2025-06-02T08:22:08Z",
+     "sdk": true
+    },
+    {
+     "pr": 544,
+     "ticket": "WMSDK-456",
+     "title": "Feature/wmsdk 456 no inapp limits anymore",
+     "date": "2025-05-27T09:25:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 539,
+     "ticket": "WMSDK-455",
+     "title": "Feature/wmsdk 455 parsing inapp quota",
+     "date": "2025-05-23T12:09:12Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.13.4",
+   "previous": "2.13.3",
+   "published": "2025-05-30T08:40:59Z",
+   "notes": "# What's new:\n\nThe push token reactivation flow has been improved: users who reinstall an app after it was offloaded by the system or manually will continue to receive push notifications without having to take additional steps.",
+   "candidates": [],
+   "pr": 543,
+   "opened": "2025-05-26T13:21:40Z",
+   "merged": "2025-05-30T08:02:40Z",
+   "base": "master",
+   "size": {
+    "files": 15,
+    "added": 209,
+    "removed": 35
+   },
+   "changes": [
+    {
+     "pr": 542,
+     "ticket": "WMSDK-450",
+     "title": "Lint and test by push to mission",
+     "date": "2025-05-26T10:56:50Z",
+     "sdk": false
+    },
+    {
+     "pr": 541,
+     "ticket": "WMSDK-450",
+     "title": "Fix distribution and tests",
+     "date": "2025-05-26T08:08:30Z",
+     "sdk": false
+    },
+    {
+     "pr": 540,
+     "ticket": "WMSDK-447",
+     "title": "Keepalive",
+     "date": "2025-05-23T08:12:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 538,
+     "ticket": "WMSDK-447",
+     "title": "Update lastInfoUpdateDate",
+     "date": "2025-05-22T17:05:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 536,
+     "ticket": "WMSDK-447",
+     "title": "Fix protocol conformance error in Release build",
+     "date": "2025-05-21T08:28:31Z",
+     "sdk": true
+    },
+    {
+     "pr": 534,
+     "ticket": "WMSDK-447",
+     "title": "ApplicationKeepalive",
+     "date": "2025-05-21T06:14:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 535,
+     "ticket": "WMSDK-450",
+     "title": "added check unit test for release PR on master or mission",
+     "date": "2025-05-20T10:58:58Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.13.3",
+   "previous": "2.13.1",
+   "published": "2025-05-21T10:11:34Z",
+   "notes": "# What's new:\n\nFixed some bugs and improved performance",
+   "candidates": [],
+   "pr": 533,
+   "opened": "2025-05-13T10:09:15Z",
+   "merged": "2025-05-21T09:33:18Z",
+   "base": "master",
+   "size": {
+    "files": 21,
+    "added": 174,
+    "removed": 85
+   },
+   "changes": [
+    {
+     "pr": 532,
+     "ticket": "WMSDK-440",
+     "title": "Update checks, releases and distribution",
+     "date": "2025-05-13T07:17:46Z",
+     "sdk": false
+    },
+    {
+     "pr": 531,
+     "ticket": "WMSDK-416",
+     "title": "Returned logging in different application lifecycle methods",
+     "date": "2025-05-05T12:20:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 530,
+     "ticket": "WMSDK-433",
+     "title": "Feature/wmsdk 433 check product segment",
+     "date": "2025-04-23T08:35:14Z",
+     "sdk": true
+    },
+    {
+     "pr": 526,
+     "ticket": null,
+     "title": "Remove Tests directory for SwiftLint",
+     "date": "2025-04-14T16:52:00Z",
+     "sdk": false
+    },
+    {
+     "pr": 525,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-04-01T07:50:04Z",
+     "sdk": false
+    },
+    {
+     "pr": 521,
+     "ticket": "WMSDK-426",
+     "title": "Update release flow",
+     "date": "2025-03-28T10:16:36Z",
+     "sdk": false
+    },
+    {
+     "pr": 520,
+     "ticket": "WMSDK-420",
+     "title": "Feature/wmsdk 420 last track visit after init",
+     "date": "2025-03-27T14:08:06Z",
+     "sdk": true
+    },
+    {
+     "pr": 514,
+     "ticket": "WMSDK-416",
+     "title": "Logger WAL and contextPerform fix",
+     "date": "2025-03-27T08:51:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 515,
+     "ticket": "WMSDK-420",
+     "title": "[WIP] WMSDK-420 Last track visit after init",
+     "date": "2025-03-27T08:01:31Z",
+     "sdk": true
+    },
+    {
+     "pr": 519,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.227.0",
+     "date": "2025-03-26T10:23:07Z",
+     "sdk": false
+    },
+    {
+     "pr": 512,
+     "ticket": null,
+     "title": "Bump json from 2.10.1 to 2.10.2",
+     "date": "2025-03-24T18:33:49Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.13.1",
+   "previous": "2.13.0",
+   "published": "2025-03-20T10:39:41Z",
+   "notes": "# What's new:\n\nFixed some bugs and improved performance",
+   "candidates": [],
+   "pr": 516,
+   "opened": "2025-03-18T11:23:08Z",
+   "merged": "2025-03-20T09:58:45Z",
+   "base": "master",
+   "size": {
+    "files": 10,
+    "added": 24,
+    "removed": 16
+   },
+   "changes": [
+    {
+     "pr": 513,
+     "ticket": null,
+     "title": "test pushok after pr merge",
+     "date": "2025-03-13T11:21:33Z",
+     "sdk": false
+    },
+    {
+     "pr": 509,
+     "ticket": null,
+     "title": "Feature/wmsdk 0000 pushok after release",
+     "date": "2025-03-13T11:19:51Z",
+     "sdk": false
+    },
+    {
+     "pr": 511,
+     "ticket": "WMSDK-422",
+     "title": "Product and Category hardcode removed",
+     "date": "2025-03-13T09:30:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 507,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-03-10T13:34:09Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.13.0",
+   "previous": "2.12.0",
+   "published": "2025-03-05T13:17:47Z",
+   "notes": "# What's new:\n\nRefined in-app message display logic for more precise control",
+   "candidates": [
+    {
+     "tag": "2.13.0-rc",
+     "published": "2025-02-18T14:47:19Z",
+     "notes": "# What's new:\n\nRefined in-app message display logic for more precise control",
+     "size": {
+      "files": 20,
+      "added": 335,
+      "removed": 95
+     },
+     "changes": [
+      {
+       "pr": 503,
+       "ticket": null,
+       "title": "Fix TTL",
+       "date": "2025-02-18T12:55:33Z",
+       "sdk": true
+      },
+      {
+       "pr": 502,
+       "ticket": "WMSDK-411",
+       "title": "Rename config JSON key",
+       "date": "2025-02-14T11:59:16Z",
+       "sdk": true
+      },
+      {
+       "pr": 501,
+       "ticket": null,
+       "title": "Poziev/change worfklow dispatch to gitlab",
+       "date": "2025-02-12T09:59:38Z",
+       "sdk": false
+      },
+      {
+       "pr": 497,
+       "ticket": "WMSDK-389",
+       "title": "Duplicate requests",
+       "date": "2025-02-11T11:38:56Z",
+       "sdk": true
+      },
+      {
+       "pr": 498,
+       "ticket": "WMSDK-399",
+       "title": "Feature/wmsdk 399 log in right place",
+       "date": "2025-02-07T14:41:28Z",
+       "sdk": true
+      },
+      {
+       "pr": 496,
+       "ticket": "WMSDK-399",
+       "title": "Feature/wmsdk 399 parse inapp session",
+       "date": "2025-02-06T08:35:41Z",
+       "sdk": true
+      },
+      {
+       "pr": 495,
+       "ticket": "WMSDK-398",
+       "title": "Feature/wmsdk 398 storage reset",
+       "date": "2025-02-03T12:46:59Z",
+       "sdk": true
+      },
+      {
+       "pr": 494,
+       "ticket": null,
+       "title": "Lock file maintenance",
+       "date": "2025-02-03T10:16:35Z",
+       "sdk": false
+      },
+      {
+       "pr": 492,
+       "ticket": "WMSDK-408",
+       "title": "Fix show again",
+       "date": "2025-01-31T11:06:13Z",
+       "sdk": true
+      },
+      {
+       "pr": 491,
+       "ticket": "WMSDK-408",
+       "title": "Refactor handle inapps",
+       "date": "2025-01-30T12:29:17Z",
+       "sdk": true
+      },
+      {
+       "pr": 487,
+       "ticket": "WMSDK-397",
+       "title": "Feature/wmsdk 397 session timer",
+       "date": "2025-01-29T08:14:50Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 508,
+   "opened": "2025-03-03T13:38:25Z",
+   "merged": "2025-03-05T12:39:20Z",
+   "base": "master",
+   "size": {
+    "files": 22,
+    "added": 340,
+    "removed": 98
+   },
+   "changes": [
+    {
+     "pr": 506,
+     "ticket": "WMSDK-398",
+     "title": "Feature/wmsdk 399 all track visits renew session",
+     "date": "2025-02-26T13:04:22Z",
+     "sdk": true
+    },
+    {
+     "pr": 503,
+     "ticket": null,
+     "title": "Fix TTL",
+     "date": "2025-02-18T12:55:33Z",
+     "sdk": true
+    },
+    {
+     "pr": 502,
+     "ticket": "WMSDK-411",
+     "title": "Rename config JSON key",
+     "date": "2025-02-14T11:59:16Z",
+     "sdk": true
+    },
+    {
+     "pr": 501,
+     "ticket": null,
+     "title": "Poziev/change worfklow dispatch to gitlab",
+     "date": "2025-02-12T09:59:38Z",
+     "sdk": false
+    },
+    {
+     "pr": 497,
+     "ticket": "WMSDK-389",
+     "title": "Duplicate requests",
+     "date": "2025-02-11T11:38:56Z",
+     "sdk": true
+    },
+    {
+     "pr": 498,
+     "ticket": "WMSDK-399",
+     "title": "Feature/wmsdk 399 log in right place",
+     "date": "2025-02-07T14:41:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 496,
+     "ticket": "WMSDK-399",
+     "title": "Feature/wmsdk 399 parse inapp session",
+     "date": "2025-02-06T08:35:41Z",
+     "sdk": true
+    },
+    {
+     "pr": 495,
+     "ticket": "WMSDK-398",
+     "title": "Feature/wmsdk 398 storage reset",
+     "date": "2025-02-03T12:46:59Z",
+     "sdk": true
+    },
+    {
+     "pr": 494,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-02-03T10:16:35Z",
+     "sdk": false
+    },
+    {
+     "pr": 492,
+     "ticket": "WMSDK-408",
+     "title": "Fix show again",
+     "date": "2025-01-31T11:06:13Z",
+     "sdk": true
+    },
+    {
+     "pr": 491,
+     "ticket": "WMSDK-408",
+     "title": "Refactor handle inapps",
+     "date": "2025-01-30T12:29:17Z",
+     "sdk": true
+    },
+    {
+     "pr": 487,
+     "ticket": "WMSDK-397",
+     "title": "Feature/wmsdk 397 session timer",
+     "date": "2025-01-29T08:14:50Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.12.0",
+   "previous": "2.11.2",
+   "published": "2025-01-31T12:12:29Z",
+   "notes": "# What's new:\n\nFixed some bugs and improved performance",
+   "candidates": [],
+   "pr": 490,
+   "opened": "2025-01-29T12:03:46Z",
+   "merged": "2025-01-31T11:26:42Z",
+   "base": "master",
+   "size": {
+    "files": 39,
+    "added": 166,
+    "removed": 163
+   },
+   "changes": [
+    {
+     "pr": 488,
+     "ticket": null,
+     "title": "Remove swiftlint `trailing_whitespace` rule",
+     "date": "2025-01-28T09:15:08Z",
+     "sdk": false
+    },
+    {
+     "pr": 486,
+     "ticket": "WMSDK-406",
+     "title": "`macos-15` instead of `macos-latest`",
+     "date": "2025-01-27T14:05:27Z",
+     "sdk": false
+    },
+    {
+     "pr": 485,
+     "ticket": "WMSDK-390",
+     "title": "feature/WMSDK-390 remove script and versions",
+     "date": "2025-01-20T12:28:14Z",
+     "sdk": false
+    },
+    {
+     "pr": 484,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2025-01-01T15:10:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 483,
+     "ticket": null,
+     "title": "Fix Example integration",
+     "date": "2024-12-28T11:16:54Z",
+     "sdk": false
+    },
+    {
+     "pr": 481,
+     "ticket": "WMSDK-384",
+     "title": "Added right trigger to unit tests",
+     "date": "2024-12-28T11:11:19Z",
+     "sdk": false
+    },
+    {
+     "pr": 482,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.226.0",
+     "date": "2024-12-27T10:27:59Z",
+     "sdk": false
+    },
+    {
+     "pr": 480,
+     "ticket": "WMSDK-381",
+     "title": "Improving logging",
+     "date": "2024-12-23T09:23:10Z",
+     "sdk": true
+    },
+    {
+     "pr": 479,
+     "ticket": "WMSDK-384",
+     "title": "Added updated scripts",
+     "date": "2024-12-19T08:31:57Z",
+     "sdk": false
+    },
+    {
+     "pr": 478,
+     "ticket": null,
+     "title": "Reduce the number of logs in test, increase the waiting time",
+     "date": "2024-12-10T12:06:46Z",
+     "sdk": false
+    },
+    {
+     "pr": 477,
+     "ticket": "MBX-3746",
+     "title": "Versioning Tests",
+     "date": "2024-12-05T05:55:44Z",
+     "sdk": false
+    },
+    {
+     "pr": 476,
+     "ticket": "MBX-3747",
+     "title": "Feature/mbx 3747 ab tests unit tests",
+     "date": "2024-12-05T05:30:43Z",
+     "sdk": false
+    },
+    {
+     "pr": 474,
+     "ticket": "MBX-3748",
+     "title": "Feature/mbx 3748 config tests",
+     "date": "2024-12-05T05:21:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 469,
+     "ticket": "WMRUSTORE-6",
+     "title": "Change token format for MobileApplicationInfoUpdated and MobileApplicationInstalled events",
+     "date": "2024-12-02T17:24:40Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.11.2",
+   "previous": "2.11.1",
+   "published": "2024-12-04T14:31:27Z",
+   "notes": "# What's new:\n\nFixed some bugs and improved performance",
+   "candidates": [],
+   "pr": 473,
+   "opened": "2024-12-03T08:07:21Z",
+   "merged": "2024-12-04T13:47:10Z",
+   "base": "master",
+   "size": {
+    "files": 209,
+    "added": 1861,
+    "removed": 1769
+   },
+   "changes": [
+    {
+     "pr": 472,
+     "ticket": "MBX-3390",
+     "title": "Fix settings operations",
+     "date": "2024-12-02T12:24:06Z",
+     "sdk": true
+    },
+    {
+     "pr": 470,
+     "ticket": "MBX-3739",
+     "title": "New func `performAndWait` for CoreData",
+     "date": "2024-12-02T11:03:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 471,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2024-12-02T08:26:05Z",
+     "sdk": false
+    },
+    {
+     "pr": 468,
+     "ticket": "MBX-3749",
+     "title": "DatabaseRepositoryTestCase and others",
+     "date": "2024-11-27T14:50:46Z",
+     "sdk": false
+    },
+    {
+     "pr": 467,
+     "ticket": null,
+     "title": "Change Ubuntu version for SwiftLint job",
+     "date": "2024-11-26T10:20:35Z",
+     "sdk": false
+    },
+    {
+     "pr": 466,
+     "ticket": "MBX-3390",
+     "title": "Added filter for innaps by operation",
+     "date": "2024-11-22T08:27:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 465,
+     "ticket": "MBX-3390",
+     "title": "Fix ttl showing inapps",
+     "date": "2024-11-20T22:40:07Z",
+     "sdk": true
+    },
+    {
+     "pr": 464,
+     "ticket": "MBX-3712",
+     "title": "Fix potentially fluky test",
+     "date": "2024-11-18T15:00:17Z",
+     "sdk": false
+    },
+    {
+     "pr": 462,
+     "ticket": "MBX-3390",
+     "title": "Feature/mbx 3390 inapp event by hash code",
+     "date": "2024-11-18T10:36:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 461,
+     "ticket": "MBX-3712",
+     "title": "Logger Core Data NSBatchInsertRequest",
+     "date": "2024-11-14T09:06:20Z",
+     "sdk": true
+    },
+    {
+     "pr": 459,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2024-11-01T10:45:21Z",
+     "sdk": false
+    },
+    {
+     "pr": 456,
+     "ticket": null,
+     "title": "Bump rexml from 3.3.8 to 3.3.9",
+     "date": "2024-10-28T19:43:20Z",
+     "sdk": false
+    },
+    {
+     "pr": 453,
+     "ticket": "MBX-3703",
+     "title": "SwiftLint CI/CD",
+     "date": "2024-10-17T09:37:17Z",
+     "sdk": false
+    },
+    {
+     "pr": 454,
+     "ticket": "MBX-3703",
+     "title": "SwiftLint",
+     "date": "2024-10-17T09:36:49Z",
+     "sdk": true
+    },
+    {
+     "pr": 452,
+     "ticket": null,
+     "title": "Xcode recommendations fix",
+     "date": "2024-10-17T09:36:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 450,
+     "ticket": "MBX-3168",
+     "title": "IDFA Example sample",
+     "date": "2024-10-09T12:37:21Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.11.1",
+   "previous": "2.11.0",
+   "published": "2024-10-07T10:13:06Z",
+   "notes": "# What's new:\n\nFixed some bugs and improved performance",
+   "candidates": [],
+   "pr": 448,
+   "opened": "2024-10-02T14:01:30Z",
+   "merged": "2024-10-07T09:22:58Z",
+   "base": "master",
+   "size": {
+    "files": 21,
+    "added": 261,
+    "removed": 151
+   },
+   "changes": [
+    {
+     "pr": 447,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2024-10-01T07:37:21Z",
+     "sdk": false
+    },
+    {
+     "pr": 446,
+     "ticket": "MBX-3495",
+     "title": "Feature/mbx 3495 check product segment sent twice",
+     "date": "2024-09-30T09:16:17Z",
+     "sdk": true
+    },
+    {
+     "pr": 445,
+     "ticket": "MBX-3495",
+     "title": "Added local cache",
+     "date": "2024-09-27T08:33:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 444,
+     "ticket": "MBX-3635",
+     "title": "Safe config parsing",
+     "date": "2024-09-13T11:32:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 443,
+     "ticket": "MBX-3608",
+     "title": "Feature/mbx 3608 logger w queue",
+     "date": "2024-09-13T09:35:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 442,
+     "ticket": null,
+     "title": "`bundle install` with version 2.5.18",
+     "date": "2024-09-03T09:47:36Z",
+     "sdk": false
+    },
+    {
+     "pr": 439,
+     "ticket": "MBX-3584",
+     "title": "Implement `migrateShownInAppsIds` in `MigrationManger` ",
+     "date": "2024-09-02T15:35:38Z",
+     "sdk": true
+    },
+    {
+     "pr": 441,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2024-09-02T11:57:08Z",
+     "sdk": false
+    },
+    {
+     "pr": 433,
+     "ticket": "MBX-3601",
+     "title": "Update Example App with new extension methods",
+     "date": "2024-08-30T10:13:12Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.11.0",
+   "previous": "2.10.2",
+   "published": "2024-08-30T09:54:24Z",
+   "notes": "# What's new:\n\n- Improved image display format in mobile push notifications. Images will now be fully displayed regardless of aspect ratio. Learn more in the [guide](https://help.mindbox.ru/docs/techmobpush)\n- Raised the minimum iOS version to `12`\n- The methods `isMindboxPush` and `getMindboxPushData` are now available in `MindboxNotifications`",
+   "candidates": [
+    {
+     "tag": "2.10.3-rc",
+     "published": "2024-07-26T16:12:54Z",
+     "notes": "# What's new:\n\n- The format for displaying images in mobile push notifications has been improved. Images will now be displayed in full, regardless of the aspect ratio",
+     "size": {
+      "files": 4,
+      "added": 19,
+      "removed": 9
+     },
+     "changes": [
+      {
+       "pr": 426,
+       "ticket": null,
+       "title": "Infrastructure: trigger script",
+       "date": "2024-07-26T15:33:15Z",
+       "sdk": false
+      },
+      {
+       "pr": 423,
+       "ticket": "MBX-3507",
+       "title": "New image size for rich push notifications",
+       "date": "2024-07-24T16:34:36Z",
+       "sdk": true
+      },
+      {
+       "pr": 424,
+       "ticket": "MBX-3455",
+       "title": "Release scripts",
+       "date": "2024-07-22T12:59:59Z",
+       "sdk": false
+      },
+      {
+       "pr": 418,
+       "ticket": null,
+       "title": "Added Loop Message",
+       "date": "2024-07-18T08:47:50Z",
+       "sdk": false
+      },
+      {
+       "pr": 417,
+       "ticket": null,
+       "title": "Remove Slack messages",
+       "date": "2024-07-11T20:01:33Z",
+       "sdk": false
+      }
+     ]
+    }
+   ],
+   "pr": 438,
+   "opened": "2024-08-28T09:32:26Z",
+   "merged": "2024-08-30T08:49:44Z",
+   "base": "master",
+   "size": {
+    "files": 69,
+    "added": 1409,
+    "removed": 1402
+   },
+   "changes": [
+    {
+     "pr": 437,
+     "ticket": "MBX-3568",
+     "title": "iOS Minimum Deployment Target up to 12",
+     "date": "2024-08-27T11:43:27Z",
+     "sdk": true
+    },
+    {
+     "pr": 434,
+     "ticket": null,
+     "title": "Bump rexml from 3.2.9 to 3.3.6",
+     "date": "2024-08-27T10:41:38Z",
+     "sdk": false
+    },
+    {
+     "pr": 436,
+     "ticket": "MBX-3568",
+     "title": "Xcode project",
+     "date": "2024-08-26T13:12:07Z",
+     "sdk": true
+    },
+    {
+     "pr": 435,
+     "ticket": "MBX-3568",
+     "title": "Package managers",
+     "date": "2024-08-26T13:11:53Z",
+     "sdk": true
+    },
+    {
+     "pr": 432,
+     "ticket": "MBX-3601",
+     "title": "New methods extensions",
+     "date": "2024-08-20T08:52:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 428,
+     "ticket": "MBX-3411",
+     "title": "MigrationManager",
+     "date": "2024-08-15T13:41:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 405,
+     "ticket": null,
+     "title": "Feature/mbx 0000 di init",
+     "date": "2024-08-15T10:33:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 430,
+     "ticket": "MBX-3569",
+     "title": "Remove push delivered request. Refactoring. Tests",
+     "date": "2024-08-14T17:48:21Z",
+     "sdk": true
+    },
+    {
+     "pr": 431,
+     "ticket": "MBX-3562",
+     "title": "Fix fatalError AppGroup setup log",
+     "date": "2024-08-14T17:21:37Z",
+     "sdk": true
+    },
+    {
+     "pr": 429,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2024-08-01T19:53:45Z",
+     "sdk": false
+    },
+    {
+     "pr": 426,
+     "ticket": null,
+     "title": "Infrastructure: trigger script",
+     "date": "2024-07-26T15:33:15Z",
+     "sdk": false
+    },
+    {
+     "pr": 423,
+     "ticket": "MBX-3507",
+     "title": "New image size for rich push notifications",
+     "date": "2024-07-24T16:34:36Z",
+     "sdk": true
+    },
+    {
+     "pr": 424,
+     "ticket": "MBX-3455",
+     "title": "Release scripts",
+     "date": "2024-07-22T12:59:59Z",
+     "sdk": false
+    },
+    {
+     "pr": 418,
+     "ticket": null,
+     "title": "Added Loop Message",
+     "date": "2024-07-18T08:47:50Z",
+     "sdk": false
+    },
+    {
+     "pr": 417,
+     "ticket": null,
+     "title": "Remove Slack messages",
+     "date": "2024-07-11T20:01:33Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.10.2",
+   "previous": "2.10.1",
+   "published": "2024-07-04T13:40:38Z",
+   "notes": "# What's new:\n\n- Resolved the issue of the missing Privacy Manifest report when installing the SDK via SPM. Added necessary SPM resources\n- Added support for sending numeric IDs in category/product targeting requests\n- Added support for parsing custom keys in push notifications",
+   "candidates": [],
+   "pr": 414,
+   "opened": "2024-07-01T19:00:10Z",
+   "merged": "2024-07-04T13:33:49Z",
+   "base": "master",
+   "size": {
+    "files": 7,
+    "added": 76,
+    "removed": 8
+   },
+   "changes": [
+    {
+     "pr": 413,
+     "ticket": null,
+     "title": "UPD path to Licence",
+     "date": "2024-07-01T18:58:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 411,
+     "ticket": null,
+     "title": "Updating repo after release",
+     "date": "2024-07-01T15:53:10Z",
+     "sdk": false
+    },
+    {
+     "pr": 409,
+     "ticket": null,
+     "title": "Update and rename LICENSE to LICENSE.md",
+     "date": "2024-07-01T14:23:53Z",
+     "sdk": false
+    },
+    {
+     "pr": 408,
+     "ticket": null,
+     "title": "Lock file maintenance",
+     "date": "2024-07-01T09:19:09Z",
+     "sdk": false
+    },
+    {
+     "pr": 407,
+     "ticket": "MBX-3488",
+     "title": "SPM Privacy manifest generation",
+     "date": "2024-06-28T13:19:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 406,
+     "ticket": "MBX-3446",
+     "title": "Add CodableValue with opportunity decode int and double to string",
+     "date": "2024-06-28T13:18:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 404,
+     "ticket": "MBX-3394",
+     "title": "Extra field APNS Push Notification for old format",
+     "date": "2024-06-25T12:01:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 403,
+     "ticket": null,
+     "title": "Add lockFileMaintenance for Gemfile.lock",
+     "date": "2024-06-14T12:29:16Z",
+     "sdk": false
+    },
+    {
+     "pr": 402,
+     "ticket": "MBX-3458",
+     "title": "Notification Center Example",
+     "date": "2024-06-14T09:11:40Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.10.1",
+   "previous": "2.10.0",
+   "published": "2024-06-11T11:56:02Z",
+   "notes": "# What's new:\n\n- The in-app cache on the device is now limited by `ttl`",
+   "candidates": [],
+   "pr": 401,
+   "opened": "2024-06-11T11:50:20Z",
+   "merged": "2024-06-11T11:52:14Z",
+   "base": "master",
+   "size": {
+    "files": 2,
+    "added": 2,
+    "removed": 2
+   },
+   "changes": [
+    {
+     "pr": 399,
+     "ticket": "MBX-3419",
+     "title": "Change ttl format to TimeSpan",
+     "date": "2024-06-05T12:00:26Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.10.0",
+   "previous": "2.9.0",
+   "published": "2024-06-11T11:24:28Z",
+   "notes": "# What's new:\n\n- In-app display frequency can now be customized\n- Added logs during `Track.Click` parsing\n- Fixed a bug related to CoreData (prewarming) that was causing MindboxLogger crashes",
+   "candidates": [
+    {
+     "tag": "2.10.0-rc",
+     "published": "2024-05-14T08:48:49Z",
+     "notes": "# What's new:\n\n- In-app display frequency can now be customized\n- The in-app cache on the device is now limited by `ttl`\n- Added logs during `Track.Click` parsing\n- Fixed a bug related to CoreData (prewarming) that was causing MindboxLogger crashes",
+     "size": {
+      "files": 32,
+      "added": 679,
+      "removed": 98
+     },
+     "changes": [
+      {
+       "pr": 387,
+       "ticket": "MBX-3337",
+       "title": "Setup Renovate Bot",
+       "date": "2024-05-10T08:49:06Z",
+       "sdk": true
+      },
+      {
+       "pr": 388,
+       "ticket": "MBX-3252",
+       "title": "Feature/mbx 3252 inapp frequency shown dictionary",
+       "date": "2024-05-08T12:59:34Z",
+       "sdk": true
+      },
+      {
+       "pr": 384,
+       "ticket": "MBX-3359",
+       "title": "Added logs",
+       "date": "2024-05-06T07:17:15Z",
+       "sdk": true
+      },
+      {
+       "pr": 376,
+       "ticket": "MBX-3315",
+       "title": "InApp starts when state is active",
+       "date": "2024-05-03T14:39:49Z",
+       "sdk": true
+      },
+      {
+       "pr": 374,
+       "ticket": "MBX-3332",
+       "title": "Trigger creation of release branch by creating branch",
+       "date": "2024-04-24T11:20:14Z",
+       "sdk": false
+      },
+      {
+       "pr": 352,
+       "ticket": "MBX-3300",
+       "title": "fix In-App hiding by inactive state ",
+       "date": "2024-04-24T09:57:01Z",
+       "sdk": true
+      },
+      {
+       "pr": 370,
+       "ticket": "MBX-3252",
+       "title": "Trigger to create build",
+       "date": "2024-04-23T12:53:52Z",
+       "sdk": true
+      },
+      {
+       "pr": 354,
+       "ticket": "MBX-3252",
+       "title": "Feature/mbx 3252 inapps frequency",
+       "date": "2024-04-23T10:54:10Z",
+       "sdk": true
+      },
+      {
+       "pr": 355,
+       "ticket": "MBX-3245",
+       "title": "Feature/mbx 3245 ttl reverted",
+       "date": "2024-04-22T20:12:00Z",
+       "sdk": true
+      },
+      {
+       "pr": 353,
+       "ticket": null,
+       "title": "Update slackapi/slack-github-action action to v1.26.0",
+       "date": "2024-04-22T20:11:36Z",
+       "sdk": false
+      },
+      {
+       "pr": 345,
+       "ticket": null,
+       "title": "Update dependency fastlane to v2.220.0",
+       "date": "2024-04-22T19:15:59Z",
+       "sdk": false
+      },
+      {
+       "pr": 334,
+       "ticket": "MBX-3280",
+       "title": "Add FileProtectionType.none for MBLogger CoreData",
+       "date": "2024-04-22T19:11:22Z",
+       "sdk": true
+      },
+      {
+       "pr": 356,
+       "ticket": null,
+       "title": "Update dependency macos to v14",
+       "date": "2024-04-22T08:48:55Z",
+       "sdk": false
+      }
+     ]
+    }
+   ],
+   "pr": 398,
+   "opened": "2024-05-23T13:58:32Z",
+   "merged": "2024-06-07T10:15:12Z",
+   "base": "master",
+   "size": {
+    "files": 33,
+    "added": 698,
+    "removed": 98
+   },
+   "changes": [
+    {
+     "pr": 390,
+     "ticket": "MBX-3346",
+     "title": "Feature/mbx 3346 mindbox logger ci",
+     "date": "2024-05-22T21:44:05Z",
+     "sdk": false
+    },
+    {
+     "pr": 393,
+     "ticket": "MBX-3336",
+     "title": "Autogenerate Release Notes",
+     "date": "2024-05-17T16:38:10Z",
+     "sdk": false
+    },
+    {
+     "pr": 394,
+     "ticket": "MBX-3279",
+     "title": "Feature/mbx 3279 dependency injection",
+     "date": "2024-05-17T14:50:59Z",
+     "sdk": true
+    },
+    {
+     "pr": 387,
+     "ticket": "MBX-3337",
+     "title": "Setup Renovate Bot",
+     "date": "2024-05-10T08:49:06Z",
+     "sdk": true
+    },
+    {
+     "pr": 388,
+     "ticket": "MBX-3252",
+     "title": "Feature/mbx 3252 inapp frequency shown dictionary",
+     "date": "2024-05-08T12:59:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 384,
+     "ticket": "MBX-3359",
+     "title": "Added logs",
+     "date": "2024-05-06T07:17:15Z",
+     "sdk": true
+    },
+    {
+     "pr": 376,
+     "ticket": "MBX-3315",
+     "title": "InApp starts when state is active",
+     "date": "2024-05-03T14:39:49Z",
+     "sdk": true
+    },
+    {
+     "pr": 374,
+     "ticket": "MBX-3332",
+     "title": "Trigger creation of release branch by creating branch",
+     "date": "2024-04-24T11:20:14Z",
+     "sdk": false
+    },
+    {
+     "pr": 352,
+     "ticket": "MBX-3300",
+     "title": "fix In-App hiding by inactive state ",
+     "date": "2024-04-24T09:57:01Z",
+     "sdk": true
+    },
+    {
+     "pr": 370,
+     "ticket": "MBX-3252",
+     "title": "Trigger to create build",
+     "date": "2024-04-23T12:53:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 354,
+     "ticket": "MBX-3252",
+     "title": "Feature/mbx 3252 inapps frequency",
+     "date": "2024-04-23T10:54:10Z",
+     "sdk": true
+    },
+    {
+     "pr": 355,
+     "ticket": "MBX-3245",
+     "title": "Feature/mbx 3245 ttl reverted",
+     "date": "2024-04-22T20:12:00Z",
+     "sdk": true
+    },
+    {
+     "pr": 353,
+     "ticket": null,
+     "title": "Update slackapi/slack-github-action action to v1.26.0",
+     "date": "2024-04-22T20:11:36Z",
+     "sdk": false
+    },
+    {
+     "pr": 345,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.220.0",
+     "date": "2024-04-22T19:15:59Z",
+     "sdk": false
+    },
+    {
+     "pr": 334,
+     "ticket": "MBX-3280",
+     "title": "Add FileProtectionType.none for MBLogger CoreData",
+     "date": "2024-04-22T19:11:22Z",
+     "sdk": true
+    },
+    {
+     "pr": 356,
+     "ticket": null,
+     "title": "Update dependency macos to v14",
+     "date": "2024-04-22T08:48:55Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.9.0",
+   "previous": "2.8.6",
+   "published": "2024-04-22T13:34:04Z",
+   "notes": "# What's new:\n\n- Added new in-app templates: a modal window and a snackbar, when clicked on, a system window opens to request push notifications.\n- Added new targeting based on user login frequency.",
+   "candidates": [
+    {
+     "tag": "2.9.0-rc",
+     "published": "2024-04-02T07:59:57Z",
+     "notes": "# What's new:\n\n- Added new in-app templates: a modal window and a snackbar, when clicked on, a system window opens to request push notifications.\n- Added new targeting based on user login frequency.\n- Template and targeting setup in the Mindbox interface will be available later.",
+     "size": {
+      "files": 44,
+      "added": 822,
+      "removed": 286
+     },
+     "changes": [
+      {
+       "pr": 314,
+       "ticket": "MBX-3100",
+       "title": "Fluky tests",
+       "date": "2024-03-28T16:15:16Z",
+       "sdk": true
+      },
+      {
+       "pr": 316,
+       "ticket": "MBX-3237",
+       "title": "Added PushEnabledTargeting",
+       "date": "2024-03-28T07:22:00Z",
+       "sdk": true
+      },
+      {
+       "pr": 315,
+       "ticket": "MBX-3186",
+       "title": "Changed logic of visit targeting checker",
+       "date": "2024-03-26T11:41:34Z",
+       "sdk": true
+      },
+      {
+       "pr": 313,
+       "ticket": "MBX-3220",
+       "title": "Change firstInit flag to check deviceUUID",
+       "date": "2024-03-26T08:42:27Z",
+       "sdk": true
+      },
+      {
+       "pr": 309,
+       "ticket": "MBX-3186",
+       "title": "Feature/mbx 3186 targeting visit",
+       "date": "2024-03-26T08:30:34Z",
+       "sdk": true
+      },
+      {
+       "pr": 310,
+       "ticket": "MBX-3110",
+       "title": "Magic numbers",
+       "date": "2024-03-25T12:02:04Z",
+       "sdk": true
+      },
+      {
+       "pr": 311,
+       "ticket": "MBX-3220",
+       "title": "Add visit counter",
+       "date": "2024-03-25T08:11:19Z",
+       "sdk": true
+      },
+      {
+       "pr": 307,
+       "ticket": "MBX-3194",
+       "title": "Feature/mbx 3194 push permission action",
+       "date": "2024-03-20T08:58:29Z",
+       "sdk": true
+      },
+      {
+       "pr": 303,
+       "ticket": "MBX-3195",
+       "title": "Feature/mbx 3195 config with push permission type",
+       "date": "2024-03-13T12:22:17Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 351,
+   "opened": "2024-04-18T14:17:22Z",
+   "merged": "2024-04-22T12:06:50Z",
+   "base": "master",
+   "size": {
+    "files": 59,
+    "added": 1178,
+    "removed": 460
+   },
+   "changes": [
+    {
+     "pr": 350,
+     "ticket": "MBX-3245",
+     "title": "Feature/mbx 3245 ttl fix",
+     "date": "2024-04-17T18:48:15Z",
+     "sdk": true
+    },
+    {
+     "pr": 347,
+     "ticket": "MBX-3296",
+     "title": "fixPayloadCopying2",
+     "date": "2024-04-17T10:36:58Z",
+     "sdk": true
+    },
+    {
+     "pr": 348,
+     "ticket": "MBX-3296",
+     "title": "Revert \"MBX-3296-fixPayloadCopying\"",
+     "date": "2024-04-17T10:34:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 343,
+     "ticket": "MBX-3296",
+     "title": "MBX-3296-fixPayloadCopying",
+     "date": "2024-04-16T14:28:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 339,
+     "ticket": "MBX-3291",
+     "title": "Gif images",
+     "date": "2024-04-16T12:01:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 342,
+     "ticket": "MBX-3307",
+     "title": "MBX-3307-fixInfoShowingInExample: update AppDelegate",
+     "date": "2024-04-15T18:59:01Z",
+     "sdk": false
+    },
+    {
+     "pr": 336,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.220.0",
+     "date": "2024-04-15T18:54:41Z",
+     "sdk": false
+    },
+    {
+     "pr": 341,
+     "ticket": "MBX-3296",
+     "title": "MBX-3296-fixPayloadCopying",
+     "date": "2024-04-12T09:06:16Z",
+     "sdk": true
+    },
+    {
+     "pr": 338,
+     "ticket": "MBX-3245",
+     "title": "TTL build trigger",
+     "date": "2024-04-10T09:38:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 337,
+     "ticket": "MBX-3245",
+     "title": "Feature/mbx 3245 ttl",
+     "date": "2024-04-09T10:33:30Z",
+     "sdk": true
+    },
+    {
+     "pr": 328,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.220.0",
+     "date": "2024-04-08T11:23:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 325,
+     "ticket": "MBX-3264",
+     "title": "Feature/mbx 3264 bug targeting",
+     "date": "2024-04-08T11:22:25Z",
+     "sdk": true
+    },
+    {
+     "pr": 312,
+     "ticket": "MBX-3233",
+     "title": "add logs to MindboxNotifications",
+     "date": "2024-04-08T08:45:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 323,
+     "ticket": "MBX-3248",
+     "title": "Example",
+     "date": "2024-04-04T12:34:51Z",
+     "sdk": false
+    },
+    {
+     "pr": 327,
+     "ticket": null,
+     "title": "Update peter-evans/create-pull-request action to v6",
+     "date": "2024-04-04T10:47:47Z",
+     "sdk": false
+    },
+    {
+     "pr": 326,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.220.0",
+     "date": "2024-04-04T10:47:26Z",
+     "sdk": false
+    },
+    {
+     "pr": 320,
+     "ticket": null,
+     "title": "Auto create and bump release branch",
+     "date": "2024-04-04T10:18:03Z",
+     "sdk": true
+    },
+    {
+     "pr": 322,
+     "ticket": null,
+     "title": "GitHub actions workflow setup update",
+     "date": "2024-04-01T14:38:14Z",
+     "sdk": false
+    },
+    {
+     "pr": 314,
+     "ticket": "MBX-3100",
+     "title": "Fluky tests",
+     "date": "2024-03-28T16:15:16Z",
+     "sdk": true
+    },
+    {
+     "pr": 316,
+     "ticket": "MBX-3237",
+     "title": "Added PushEnabledTargeting",
+     "date": "2024-03-28T07:22:00Z",
+     "sdk": true
+    },
+    {
+     "pr": 315,
+     "ticket": "MBX-3186",
+     "title": "Changed logic of visit targeting checker",
+     "date": "2024-03-26T11:41:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 313,
+     "ticket": "MBX-3220",
+     "title": "Change firstInit flag to check deviceUUID",
+     "date": "2024-03-26T08:42:27Z",
+     "sdk": true
+    },
+    {
+     "pr": 309,
+     "ticket": "MBX-3186",
+     "title": "Feature/mbx 3186 targeting visit",
+     "date": "2024-03-26T08:30:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 310,
+     "ticket": "MBX-3110",
+     "title": "Magic numbers",
+     "date": "2024-03-25T12:02:04Z",
+     "sdk": true
+    },
+    {
+     "pr": 311,
+     "ticket": "MBX-3220",
+     "title": "Add visit counter",
+     "date": "2024-03-25T08:11:19Z",
+     "sdk": true
+    },
+    {
+     "pr": 307,
+     "ticket": "MBX-3194",
+     "title": "Feature/mbx 3194 push permission action",
+     "date": "2024-03-20T08:58:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 303,
+     "ticket": "MBX-3195",
+     "title": "Feature/mbx 3195 config with push permission type",
+     "date": "2024-03-13T12:22:17Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.8.6",
+   "previous": "2.8.5",
+   "published": "2024-04-05T11:06:52Z",
+   "notes": "",
+   "candidates": [],
+   "pr": 330,
+   "opened": "2024-04-05T08:29:18Z",
+   "merged": "2024-04-05T10:19:00Z",
+   "base": "support/2.8.6",
+   "size": {
+    "files": 2,
+    "added": 2,
+    "removed": 2
+   },
+   "changes": []
+  },
+  {
+   "version": "2.8.5",
+   "previous": "2.8.4",
+   "published": "2024-03-27T12:19:02Z",
+   "notes": "## What's Changed\nAdded Privacy Manifest",
+   "candidates": [],
+   "pr": 317,
+   "opened": "2024-03-27T12:02:21Z",
+   "merged": "2024-03-27T12:04:22Z",
+   "base": "master",
+   "size": {
+    "files": 8,
+    "added": 93,
+    "removed": 110
+   },
+   "changes": [
+    {
+     "pr": 304,
+     "ticket": null,
+     "title": "Feature/mbx 0000 check init container",
+     "date": "2024-03-13T11:12:10Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.8.4",
+   "previous": "2.8.3",
+   "published": "2024-03-13T13:30:44Z",
+   "notes": "# What's new:\n\nSome fixes",
+   "candidates": [],
+   "pr": 302,
+   "opened": "2024-03-11T13:18:28Z",
+   "merged": "2024-03-13T12:32:59Z",
+   "base": "master",
+   "size": {
+    "files": 13,
+    "added": 212,
+    "removed": 89
+   },
+   "changes": [
+    {
+     "pr": 301,
+     "ticket": "MBX-3100",
+     "title": "Feature/mbx-3100 unit tests",
+     "date": "2024-03-11T07:59:12Z",
+     "sdk": true
+    },
+    {
+     "pr": 300,
+     "ticket": "MBX-3148",
+     "title": "Feature/mbx 3148 inapp targeting request",
+     "date": "2024-03-06T11:49:48Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.8.3",
+   "previous": "2.8.2",
+   "published": "2024-02-22T06:56:41Z",
+   "notes": "# What's new:\n\nAdded the [isMindboxPush](https://developers.mindbox.ru/docs/ios-sdk-methods#ismindboxpush-since-283) and [getMindboxPushData](https://developers.mindbox.ru/docs/ios-sdk-methods#getmindboxpushdata-since-283) methods for supporting push notification parsing.",
+   "candidates": [],
+   "pr": 297,
+   "opened": "2024-02-21T13:57:46Z",
+   "merged": "2024-02-21T14:41:03Z",
+   "base": "master",
+   "size": {
+    "files": 14,
+    "added": 378,
+    "removed": 3
+   },
+   "changes": [
+    {
+     "pr": 296,
+     "ticket": "MBX-3104",
+     "title": "Title is optional now",
+     "date": "2024-02-20T10:07:43Z",
+     "sdk": true
+    },
+    {
+     "pr": 295,
+     "ticket": "MBX-3104",
+     "title": "Feature/mbx 3104 push methods additional logs",
+     "date": "2024-02-19T06:41:03Z",
+     "sdk": true
+    },
+    {
+     "pr": 292,
+     "ticket": "MBX-3104",
+     "title": "Feature/mbx 3104 push check methods",
+     "date": "2024-02-15T06:15:22Z",
+     "sdk": true
+    },
+    {
+     "pr": 291,
+     "ticket": "MBX-3120",
+     "title": "Updating README.md",
+     "date": "2024-02-12T08:12:17Z",
+     "sdk": false
+    },
+    {
+     "pr": 290,
+     "ticket": "MBX-2875",
+     "title": "Feature/mbx 2875 privacy manifest",
+     "date": "2024-02-01T11:19:07Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.8.2",
+   "previous": "2.8.1",
+   "published": "2023-12-13T17:01:32Z",
+   "notes": "# What's new:\n\nResolved an issue with the top-positioned snackbar display",
+   "candidates": [],
+   "pr": 289,
+   "opened": "2023-12-13T16:14:24Z",
+   "merged": "2023-12-13T16:14:31Z",
+   "base": "master",
+   "size": {
+    "files": 6,
+    "added": 26,
+    "removed": 5
+   },
+   "changes": [
+    {
+     "pr": 286,
+     "ticket": "MBX-2969",
+     "title": "Feature/mbx 2969 snackbar offset",
+     "date": "2023-12-11T14:31:59Z",
+     "sdk": true
+    },
+    {
+     "pr": 272,
+     "ticket": null,
+     "title": "Update dependency cocoapods to v1.14.3",
+     "date": "2023-12-05T08:06:24Z",
+     "sdk": false
+    },
+    {
+     "pr": 284,
+     "ticket": "MBX-2887",
+     "title": "inAppMessagesDelegate doc",
+     "date": "2023-11-17T12:45:56Z",
+     "sdk": true
+    },
+    {
+     "pr": 283,
+     "ticket": "MBX-2726",
+     "title": "Check CI",
+     "date": "2023-11-13T08:09:23Z",
+     "sdk": false
+    },
+    {
+     "pr": 282,
+     "ticket": "MBX-2726",
+     "title": "CI Build check commit",
+     "date": "2023-11-13T07:58:22Z",
+     "sdk": false
+    },
+    {
+     "pr": 281,
+     "ticket": "MBX-2726",
+     "title": "Trigger",
+     "date": "2023-11-12T14:21:35Z",
+     "sdk": false
+    },
+    {
+     "pr": 279,
+     "ticket": "MBX-2726",
+     "title": "Feature/mbx 2726 ci builds pushok",
+     "date": "2023-11-12T14:17:55Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.8.1",
+   "previous": "2.8.0",
+   "published": "2023-11-01T08:54:51Z",
+   "notes": "# What's new:\n\nChanged default logging level to Error. Renaming the `performAndWait` method.",
+   "candidates": [],
+   "pr": 274,
+   "opened": "2023-10-31T12:15:13Z",
+   "merged": "2023-11-01T08:38:39Z",
+   "base": "master",
+   "size": {
+    "files": 7,
+    "added": 21,
+    "removed": 21
+   },
+   "changes": [
+    {
+     "pr": 273,
+     "ticket": "MBX-2864",
+     "title": "mindboxPerformAndWait",
+     "date": "2023-10-31T07:29:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 271,
+     "ticket": "MBX-2750",
+     "title": "LogLevelError by default",
+     "date": "2023-10-19T13:23:44Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.8.0",
+   "previous": "2.7.0",
+   "published": "2023-10-06T15:36:19Z",
+   "notes": "# What's new:\n\nIn this SDK version, we've added the capability to display the new in-app Snackbar template and customize the visual appearance of the cross.",
+   "candidates": [
+    {
+     "tag": "2.8.0-rc",
+     "published": "2023-08-31T15:48:07Z",
+     "notes": "# What's new:\n\nIn this SDK version, we've added the capability to display the new in-app Snackbar template and customize the visual appearance of the cross. Customization of templates in Mindbox interface will be available later.",
+     "size": {
+      "files": 65,
+      "added": 2357,
+      "removed": 335
+     },
+     "changes": [
+      {
+       "pr": 255,
+       "ticket": "MBX-2707",
+       "title": "Feature/mbx 2707 snackbar view",
+       "date": "2023-08-28T10:22:12Z",
+       "sdk": true
+      },
+      {
+       "pr": 251,
+       "ticket": null,
+       "title": "Update dependency macos to v13",
+       "date": "2023-08-15T11:51:55Z",
+       "sdk": false
+      },
+      {
+       "pr": 252,
+       "ticket": "MBX-2706",
+       "title": "Feature/mbx 2706 modal view and use cases",
+       "date": "2023-08-14T07:47:29Z",
+       "sdk": true
+      },
+      {
+       "pr": 250,
+       "ticket": "MBX-2706",
+       "title": "Feature/mbx 2706 updated models",
+       "date": "2023-08-09T09:30:46Z",
+       "sdk": true
+      },
+      {
+       "pr": 249,
+       "ticket": "MBX-2734",
+       "title": "Long press action",
+       "date": "2023-07-27T11:53:24Z",
+       "sdk": true
+      },
+      {
+       "pr": 248,
+       "ticket": "MBX-2734",
+       "title": "Add CrossView",
+       "date": "2023-07-24T08:58:59Z",
+       "sdk": true
+      },
+      {
+       "pr": 244,
+       "ticket": null,
+       "title": "Update dependency fastlane to v2.214.0",
+       "date": "2023-07-20T07:52:00Z",
+       "sdk": false
+      }
+     ]
+    }
+   ],
+   "pr": 270,
+   "opened": "2023-10-06T12:08:04Z",
+   "merged": "2023-10-06T15:27:08Z",
+   "base": "master",
+   "size": {
+    "files": 72,
+    "added": 3209,
+    "removed": 350
+   },
+   "changes": [
+    {
+     "pr": 269,
+     "ticket": null,
+     "title": "Feature/mbx 0000 snackbar new way",
+     "date": "2023-10-05T12:12:17Z",
+     "sdk": true
+    },
+    {
+     "pr": 264,
+     "ticket": "MBX-2792",
+     "title": "Feature/mbx 2792 inapps negative validation",
+     "date": "2023-09-25T15:33:13Z",
+     "sdk": true
+    },
+    {
+     "pr": 261,
+     "ticket": null,
+     "title": "Update actions/checkout action to v4",
+     "date": "2023-09-25T08:06:54Z",
+     "sdk": false
+    },
+    {
+     "pr": 260,
+     "ticket": null,
+     "title": "Update dependency macos to v13",
+     "date": "2023-09-25T08:06:31Z",
+     "sdk": false
+    },
+    {
+     "pr": 265,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.216.0",
+     "date": "2023-09-25T08:06:01Z",
+     "sdk": false
+    },
+    {
+     "pr": 263,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.215.1",
+     "date": "2023-09-19T07:14:47Z",
+     "sdk": false
+    },
+    {
+     "pr": 262,
+     "ticket": "MBX-2793",
+     "title": "Feature/mbx 2793 multiple layers",
+     "date": "2023-09-13T06:54:13Z",
+     "sdk": true
+    },
+    {
+     "pr": 255,
+     "ticket": "MBX-2707",
+     "title": "Feature/mbx 2707 snackbar view",
+     "date": "2023-08-28T10:22:12Z",
+     "sdk": true
+    },
+    {
+     "pr": 251,
+     "ticket": null,
+     "title": "Update dependency macos to v13",
+     "date": "2023-08-15T11:51:55Z",
+     "sdk": false
+    },
+    {
+     "pr": 252,
+     "ticket": "MBX-2706",
+     "title": "Feature/mbx 2706 modal view and use cases",
+     "date": "2023-08-14T07:47:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 250,
+     "ticket": "MBX-2706",
+     "title": "Feature/mbx 2706 updated models",
+     "date": "2023-08-09T09:30:46Z",
+     "sdk": true
+    },
+    {
+     "pr": 249,
+     "ticket": "MBX-2734",
+     "title": "Long press action",
+     "date": "2023-07-27T11:53:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 248,
+     "ticket": "MBX-2734",
+     "title": "Add CrossView",
+     "date": "2023-07-24T08:58:59Z",
+     "sdk": true
+    },
+    {
+     "pr": 244,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.214.0",
+     "date": "2023-07-20T07:52:00Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "2.7.0",
+   "previous": "2.6.4",
+   "published": "2023-08-11T11:35:52Z",
+   "notes": "# What's new:\n\nUsers with this version of the SDK will be able to participate in AB tests of the mobile app. Learn more in the [guide](https://help.mindbox.ru/docs/ab-test-app).",
+   "candidates": [
+    {
+     "tag": "2.7.0-rc",
+     "published": "2023-07-03T13:19:47Z",
+     "notes": "# What's new:\n\t\nUsers with this version of the SDK will be able to participate in AB tests of the mobile app (will be available in Mindbox later).",
+     "size": {
+      "files": 34,
+      "added": 1030,
+      "removed": 455
+     },
+     "changes": [
+      {
+       "pr": 240,
+       "ticket": "MBX-2530",
+       "title": "Feature/mbx 2530 ab test full",
+       "date": "2023-07-03T11:16:34Z",
+       "sdk": true
+      },
+      {
+       "pr": 223,
+       "ticket": "MBX-2530",
+       "title": "Feature/mbx 2530 ab logic",
+       "date": "2023-06-20T10:04:44Z",
+       "sdk": true
+      },
+      {
+       "pr": 224,
+       "ticket": "MBX-2530",
+       "title": "Feature/mbx 2530 response tests",
+       "date": "2023-06-20T08:09:13Z",
+       "sdk": true
+      },
+      {
+       "pr": 222,
+       "ticket": "MBX-2530",
+       "title": "Feature/mbx 2530 segmentation service",
+       "date": "2023-06-19T14:02:14Z",
+       "sdk": true
+      },
+      {
+       "pr": 221,
+       "ticket": "MBX-2530",
+       "title": "GeoServiceRefactor",
+       "date": "2023-06-16T09:59:48Z",
+       "sdk": true
+      },
+      {
+       "pr": 220,
+       "ticket": "MBX-2530",
+       "title": "ABTestDeviceMixer",
+       "date": "2023-06-15T12:55:28Z",
+       "sdk": true
+      },
+      {
+       "pr": 219,
+       "ticket": "MBX-2530",
+       "title": "Feature/mbx 2530 ab tests to config",
+       "date": "2023-06-15T12:34:11Z",
+       "sdk": true
+      },
+      {
+       "pr": 216,
+       "ticket": "MBX-2532",
+       "title": "sdkVersionNumeric",
+       "date": "2023-05-26T09:09:33Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 253,
+   "opened": "2023-08-11T11:21:41Z",
+   "merged": "2023-08-11T11:28:11Z",
+   "base": "master",
+   "size": {
+    "files": 35,
+    "added": 1031,
+    "removed": 456
+   },
+   "changes": [
+    {
+     "pr": 240,
+     "ticket": "MBX-2530",
+     "title": "Feature/mbx 2530 ab test full",
+     "date": "2023-07-03T11:16:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 239,
+     "ticket": null,
+     "title": "Add script for creating release branch",
+     "date": "2023-07-03T08:09:00Z",
+     "sdk": false
+    },
+    {
+     "pr": 223,
+     "ticket": "MBX-2530",
+     "title": "Feature/mbx 2530 ab logic",
+     "date": "2023-06-20T10:04:44Z",
+     "sdk": true
+    },
+    {
+     "pr": 224,
+     "ticket": "MBX-2530",
+     "title": "Feature/mbx 2530 response tests",
+     "date": "2023-06-20T08:09:13Z",
+     "sdk": true
+    },
+    {
+     "pr": 222,
+     "ticket": "MBX-2530",
+     "title": "Feature/mbx 2530 segmentation service",
+     "date": "2023-06-19T14:02:14Z",
+     "sdk": true
+    },
+    {
+     "pr": 221,
+     "ticket": "MBX-2530",
+     "title": "GeoServiceRefactor",
+     "date": "2023-06-16T09:59:48Z",
+     "sdk": true
+    },
+    {
+     "pr": 220,
+     "ticket": "MBX-2530",
+     "title": "ABTestDeviceMixer",
+     "date": "2023-06-15T12:55:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 219,
+     "ticket": "MBX-2530",
+     "title": "Feature/mbx 2530 ab tests to config",
+     "date": "2023-06-15T12:34:11Z",
+     "sdk": true
+    },
+    {
+     "pr": 216,
+     "ticket": "MBX-2532",
+     "title": "sdkVersionNumeric",
+     "date": "2023-05-26T09:09:33Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.6.4",
+   "previous": "2.6.3",
+   "published": "2023-07-18T14:23:03Z",
+   "notes": "# What's new:\n\nIn this version of the SDK, we’ve added options for handling clicks on in-app messages",
+   "candidates": [],
+   "pr": 246,
+   "opened": "2023-07-18T10:53:05Z",
+   "merged": "2023-07-18T11:13:20Z",
+   "base": "support/2.6.4",
+   "size": {
+    "files": 12,
+    "added": 301,
+    "removed": 25
+   },
+   "changes": [
+    {
+     "pr": 245,
+     "ticket": "MBX-2665",
+     "title": "Delegates",
+     "date": "2023-07-17T20:47:09Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.6.3",
+   "previous": "2.6.1",
+   "published": "2023-06-29T15:50:44Z",
+   "notes": "# What's new:\n\t\nFixed some bugs",
+   "candidates": [],
+   "pr": 238,
+   "opened": "2023-06-29T15:42:25Z",
+   "merged": "2023-06-29T15:42:38Z",
+   "base": "master",
+   "size": {
+    "files": 27,
+    "added": 593,
+    "removed": 352
+   },
+   "changes": [
+    {
+     "pr": 236,
+     "ticket": null,
+     "title": "Release/2.6.2 fix",
+     "date": "2023-06-29T12:47:56Z",
+     "sdk": true
+    },
+    {
+     "pr": 235,
+     "ticket": null,
+     "title": "MindboxLogger 0.0.2",
+     "date": "2023-06-28T14:54:33Z",
+     "sdk": true
+    },
+    {
+     "pr": 233,
+     "ticket": null,
+     "title": "Deleting version 2.6.2 from cocoapods",
+     "date": "2023-06-27T14:34:17Z",
+     "sdk": false
+    },
+    {
+     "pr": 232,
+     "ticket": null,
+     "title": "Update publish fix",
+     "date": "2023-06-27T12:56:48Z",
+     "sdk": false
+    },
+    {
+     "pr": 230,
+     "ticket": null,
+     "title": "Scripts updated",
+     "date": "2023-06-27T11:19:17Z",
+     "sdk": false
+    },
+    {
+     "pr": 229,
+     "ticket": null,
+     "title": "Revert \"Release/2.6.2 mindbox logger\"",
+     "date": "2023-06-27T11:12:47Z",
+     "sdk": true
+    },
+    {
+     "pr": 226,
+     "ticket": "MBX-2639",
+     "title": "Cross image to base64",
+     "date": "2023-06-27T07:03:07Z",
+     "sdk": true
+    },
+    {
+     "pr": 225,
+     "ticket": "MBX-2633",
+     "title": "Feature/mbx 2633 mindbox error public",
+     "date": "2023-06-26T11:24:08Z",
+     "sdk": true
+    },
+    {
+     "pr": 215,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.213.0",
+     "date": "2023-05-25T06:39:22Z",
+     "sdk": false
+    },
+    {
+     "pr": 212,
+     "ticket": "MBX-2584",
+     "title": "Feature/mbx 2584 unit tests fix",
+     "date": "2023-05-25T06:38:01Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.6.1",
+   "previous": "2.6.0",
+   "published": "2023-05-18T11:49:40Z",
+   "notes": "# What's new:\n\t\nFixed some problems with the display of in-apps",
+   "candidates": [],
+   "pr": 213,
+   "opened": "2023-05-18T10:46:48Z",
+   "merged": "2023-05-18T11:27:04Z",
+   "base": "master",
+   "size": {
+    "files": 17,
+    "added": 267,
+    "removed": 174
+   },
+   "changes": [
+    {
+     "pr": 211,
+     "ticket": "MBX-2574",
+     "title": "apns fix",
+     "date": "2023-05-17T07:24:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 210,
+     "ticket": "MBX-2457",
+     "title": "Feature/MBX-2457 Image preloading",
+     "date": "2023-05-16T07:54:21Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.6.0",
+   "previous": "2.5.0",
+   "published": "2023-05-05T12:51:40Z",
+   "notes": "# What's new:\n\t\nIn this version of the SDK, we’ve added the ability to customize the display in-app notifications on the screens of certain categories and products.",
+   "candidates": [
+    {
+     "tag": "2.6.0-rc",
+     "published": "2023-04-14T09:26:26Z",
+     "notes": "# What's new:\n\t\nIn this version of the SDK, we’ve added the ability to customize the display in-app notifications on the screens of certain categories and products.",
+     "size": {
+      "files": 32,
+      "added": 1034,
+      "removed": 311
+     },
+     "changes": [
+      {
+       "pr": 193,
+       "ticket": "MBX-2388",
+       "title": "Feature/mbx 2388 product targeting",
+       "date": "2023-04-12T20:05:57Z",
+       "sdk": true
+      },
+      {
+       "pr": 197,
+       "ticket": "MBX-2438",
+       "title": "Feature/mbx 2438 not skipping inapps",
+       "date": "2023-04-12T19:59:00Z",
+       "sdk": true
+      },
+      {
+       "pr": 189,
+       "ticket": "MBX-2365",
+       "title": "Feature/mbx 2365 category targeting",
+       "date": "2023-03-28T10:15:50Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 209,
+   "opened": "2023-05-05T08:26:01Z",
+   "merged": "2023-05-05T12:25:33Z",
+   "base": "master",
+   "size": {
+    "files": 34,
+    "added": 1042,
+    "removed": 315
+   },
+   "changes": [
+    {
+     "pr": 208,
+     "ticket": "MBX-2491",
+     "title": "Feature/MBX-2491-Inapps-not-showing",
+     "date": "2023-05-04T14:50:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 207,
+     "ticket": null,
+     "title": "Revert \"guard optional model url\"",
+     "date": "2023-05-02T07:02:08Z",
+     "sdk": true
+    },
+    {
+     "pr": 204,
+     "ticket": null,
+     "title": "Update dependency cocoapods to v1.12.1",
+     "date": "2023-04-19T11:54:50Z",
+     "sdk": false
+    },
+    {
+     "pr": 203,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.212.2",
+     "date": "2023-04-19T11:53:12Z",
+     "sdk": false
+    },
+    {
+     "pr": 193,
+     "ticket": "MBX-2388",
+     "title": "Feature/mbx 2388 product targeting",
+     "date": "2023-04-12T20:05:57Z",
+     "sdk": true
+    },
+    {
+     "pr": 197,
+     "ticket": "MBX-2438",
+     "title": "Feature/mbx 2438 not skipping inapps",
+     "date": "2023-04-12T19:59:00Z",
+     "sdk": true
+    },
+    {
+     "pr": 189,
+     "ticket": "MBX-2365",
+     "title": "Feature/mbx 2365 category targeting",
+     "date": "2023-03-28T10:15:50Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.5.0",
+   "previous": "2.4.2",
+   "published": "2023-04-07T13:55:21Z",
+   "notes": "# What's new:\n\nYou can now display in-app notifications when an API is called in your app. Display the message in a specific place in the app or when a user performs a specific action. Learn more in the [guide](https://developers.mindbox.ru/docs/in-app-targeting-by-custom-operation).",
+   "candidates": [
+    {
+     "tag": "2.5.0-rc",
+     "published": "2023-03-16T07:34:55Z",
+     "notes": "# What's new:\n\nYou can now display in-app notifications when an API is called in your app. Display the message in a specific place in the app or when a user performs a specific action. Learn more in the [guide](https://developers.mindbox.ru/docs/in-app-targeting-by-custom-operation).",
+     "size": {
+      "files": 142,
+      "added": 308,
+      "removed": 160
+     },
+     "changes": [
+      {
+       "pr": 178,
+       "ticket": "MBX-2325",
+       "title": "Feature/mbx 2325 custom operation",
+       "date": "2023-03-15T04:48:26Z",
+       "sdk": true
+      },
+      {
+       "pr": 179,
+       "ticket": "MBX-2343",
+       "title": "Feature/mbx 2343 guarantee delivery fix",
+       "date": "2023-03-14T11:49:07Z",
+       "sdk": true
+      }
+     ]
+    }
+   ],
+   "pr": 194,
+   "opened": "2023-04-07T13:03:14Z",
+   "merged": "2023-04-07T13:20:54Z",
+   "base": "master",
+   "size": {
+    "files": 144,
+    "added": 354,
+    "removed": 186
+   },
+   "changes": [
+    {
+     "pr": 192,
+     "ticket": null,
+     "title": "Feature/kfc special",
+     "date": "2023-04-06T12:17:36Z",
+     "sdk": true
+    },
+    {
+     "pr": 191,
+     "ticket": "MBX-2417",
+     "title": "Inapp-not-showing-fix",
+     "date": "2023-04-06T08:54:09Z",
+     "sdk": true
+    },
+    {
+     "pr": 188,
+     "ticket": null,
+     "title": "Update dependency fastlane to v2.212.1",
+     "date": "2023-03-27T07:00:36Z",
+     "sdk": false
+    },
+    {
+     "pr": 187,
+     "ticket": null,
+     "title": "Update dependency cocoapods to v1.12.0",
+     "date": "2023-03-27T06:56:25Z",
+     "sdk": false
+    },
+    {
+     "pr": 178,
+     "ticket": "MBX-2325",
+     "title": "Feature/mbx 2325 custom operation",
+     "date": "2023-03-15T04:48:26Z",
+     "sdk": true
+    },
+    {
+     "pr": 179,
+     "ticket": "MBX-2343",
+     "title": "Feature/mbx 2343 guarantee delivery fix",
+     "date": "2023-03-14T11:49:07Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.4.2",
+   "previous": "2.4.1",
+   "published": "2023-03-09T12:17:46Z",
+   "notes": "# What's new:\n\nFixed issue https://github.com/mindbox-cloud/ios-sdk/issues/174",
+   "candidates": [],
+   "pr": 176,
+   "opened": "2023-03-07T10:39:56Z",
+   "merged": "2023-03-09T12:07:20Z",
+   "base": "master",
+   "size": {
+    "files": 84,
+    "added": 127,
+    "removed": 34
+   },
+   "changes": [
+    {
+     "pr": 175,
+     "ticket": null,
+     "title": "Hotfix/spm fix",
+     "date": "2023-03-07T07:36:06Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.4.1",
+   "previous": "2.4.0",
+   "published": "2023-03-01T08:47:12Z",
+   "notes": "# What's new:\n\nAdded logging of important events in the sdk.",
+   "candidates": [],
+   "pr": 173,
+   "opened": "2023-03-01T07:17:30Z",
+   "merged": "2023-03-01T08:26:38Z",
+   "base": "master",
+   "size": {
+    "files": 74,
+    "added": 1222,
+    "removed": 804
+   },
+   "changes": [
+    {
+     "pr": 171,
+     "ticket": "MBX-2332",
+     "title": "Feature/mbx 2332 not segment",
+     "date": "2023-02-24T10:00:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 167,
+     "ticket": "MBX-2086",
+     "title": "Added Logger storage",
+     "date": "2023-02-23T09:43:57Z",
+     "sdk": true
+    },
+    {
+     "pr": 168,
+     "ticket": "MBX-2093",
+     "title": "Feature/mbx 2093 memory limit",
+     "date": "2023-02-23T08:05:08Z",
+     "sdk": true
+    },
+    {
+     "pr": 169,
+     "ticket": "MBX-2079",
+     "title": "Feature/mbx 2079 logs request so",
+     "date": "2023-02-23T07:01:54Z",
+     "sdk": true
+    },
+    {
+     "pr": 166,
+     "ticket": "MBX-2284",
+     "title": "Feature/mbx-2284 cached config call",
+     "date": "2023-02-09T14:36:38Z",
+     "sdk": true
+    },
+    {
+     "pr": 165,
+     "ticket": "MBX-2088",
+     "title": "Feature/mbx 2088 sdk logs",
+     "date": "2023-02-09T14:36:10Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.4.0",
+   "previous": "2.3.0",
+   "published": "2023-01-26T12:23:14Z",
+   "notes": "# What's new:\n\nIn this version of the SDK we’ve added support for new in-app targeting.\nYou can now launch in-app notifications for users from a certain city, region, or country. You can also exclude the segment of users who should not see the in-app notification.",
+   "candidates": [],
+   "pr": 162,
+   "opened": "2023-01-25T12:16:38Z",
+   "merged": "2023-01-26T12:17:29Z",
+   "base": "master",
+   "size": {
+    "files": 33,
+    "added": 847,
+    "removed": 192
+   },
+   "changes": [
+    {
+     "pr": 158,
+     "ticket": null,
+     "title": "Feature/tree-targeting",
+     "date": "2023-01-25T12:06:54Z",
+     "sdk": true
+    },
+    {
+     "pr": 159,
+     "ticket": "MBX-2100",
+     "title": "Feature/geo-targeting",
+     "date": "2023-01-25T11:59:53Z",
+     "sdk": true
+    },
+    {
+     "pr": 160,
+     "ticket": "MBX-2059",
+     "title": "feature/MBX-2059 Remove error message if nil",
+     "date": "2023-01-23T08:55:36Z",
+     "sdk": true
+    },
+    {
+     "pr": 134,
+     "ticket": null,
+     "title": "Feature/database refactoring",
+     "date": "2022-12-15T21:14:37Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.3.0",
+   "previous": "2.2.0",
+   "published": "2022-12-15T22:54:49Z",
+   "notes": "# What's new:\n\nFixed crashes on NSManagedObjectContext",
+   "candidates": [],
+   "pr": 157,
+   "opened": "2022-12-15T22:41:09Z",
+   "merged": "2022-12-15T22:42:24Z",
+   "base": "master",
+   "size": {
+    "files": 5,
+    "added": 110,
+    "removed": 145
+   },
+   "changes": []
+  },
+  {
+   "version": "2.2.0",
+   "previous": "2.1.5",
+   "published": "2022-11-21T10:46:38Z",
+   "notes": "# What's new:\n\n### **Beta version of In-App notifications**\nThis version of the SDK includes support for in-app messages. You will now be able to personalize your app by showing users appropriate campaigns based on their actions in the app, on the website, or purchases in retail stores.\n\nPlease note that this is a beta version of in-app notifications and we are still developing the functionality. If you're not ready to participate in beta testing, please wait for the next version of the SDK.\n\n---\nAlso in this release we have added the ability to copy the deviceUID to the clipboard. Minimize and reopen the application 5 times and the deviceUID will be added to your clipboard",
+   "candidates": [],
+   "pr": 154,
+   "opened": "2022-11-21T10:31:59Z",
+   "merged": "2022-11-21T10:36:06Z",
+   "base": "master",
+   "size": {
+    "files": 36,
+    "added": 1775,
+    "removed": 10
+   },
+   "changes": [
+    {
+     "pr": 136,
+     "ticket": "MBX-11",
+     "title": "Task/mbx 11 UUID debug",
+     "date": "2022-10-21T12:12:07Z",
+     "sdk": true
+    },
+    {
+     "pr": 144,
+     "ticket": "MBX-58",
+     "title": "Feature/mbx 58 show image only in app",
+     "date": "2022-09-13T09:26:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 143,
+     "ticket": "MBX-31",
+     "title": "Feature/mbx 31 check inapp by segmentation",
+     "date": "2022-09-13T07:54:54Z",
+     "sdk": true
+    },
+    {
+     "pr": 142,
+     "ticket": "MBX-29",
+     "title": "Feature/mbx 29 downloading in app config",
+     "date": "2022-09-09T09:41:14Z",
+     "sdk": true
+    },
+    {
+     "pr": 141,
+     "ticket": "MBX-61",
+     "title": "Upload image from network",
+     "date": "2022-09-08T08:50:25Z",
+     "sdk": true
+    },
+    {
+     "pr": 140,
+     "ticket": "MBX-59",
+     "title": "Feature/mbx 59 in app message presentation",
+     "date": "2022-09-07T12:44:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 139,
+     "ticket": "MBX-62",
+     "title": "Feature/mbx 62 architecture skeleton",
+     "date": "2022-09-07T08:06:04Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.1.5",
+   "previous": "2.1.4",
+   "published": "2022-10-21T14:15:42Z",
+   "notes": "# What's new:\n- Previously, no push notifications could be sent to devices where only [provisional](https://developer.apple.com/documentation/usernotifications/unauthorizationoptions/2993019-provisional/) push notifications were enabled. Users will now be able to receive provisional push notifications\n- Fixed issue with app suddenly stopping in background\n- Fixed issue with displaying the application version instead of the SDK version in Mindbox administrative section\n- Fixed issues that caused duplicate push notifications",
+   "candidates": [],
+   "pr": 153,
+   "opened": "2022-10-21T14:07:00Z",
+   "merged": "2022-10-21T14:08:20Z",
+   "base": "master",
+   "size": {
+    "files": 11,
+    "added": 184,
+    "removed": 158
+   },
+   "changes": [
+    {
+     "pr": 151,
+     "ticket": null,
+     "title": "Bug/duplication device id with same apns token",
+     "date": "2022-10-10T12:33:24Z",
+     "sdk": true
+    },
+    {
+     "pr": 150,
+     "ticket": null,
+     "title": "Fix: background task is not being finished properly",
+     "date": "2022-10-07T06:24:29Z",
+     "sdk": true
+    },
+    {
+     "pr": 148,
+     "ticket": null,
+     "title": "Sent 0 datetime offset when first try to send event",
+     "date": "2022-10-05T04:10:40Z",
+     "sdk": true
+    },
+    {
+     "pr": 147,
+     "ticket": null,
+     "title": "Bug/wrong sdk version in events",
+     "date": "2022-10-03T04:36:10Z",
+     "sdk": true
+    },
+    {
+     "pr": 146,
+     "ticket": null,
+     "title": "Support provisional push notifications",
+     "date": "2022-09-28T06:04:13Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.1.4",
+   "previous": "2.1.3",
+   "published": "2022-09-19T10:06:32Z",
+   "notes": "Fix Swift KVO crash on iOS 12\nhttps://github.com/apple/swift-corelibs-foundation/issues/3742",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 2,
+    "added": 3,
+    "removed": 3
+   },
+   "changes": [
+    {
+     "pr": 145,
+     "ticket": null,
+     "title": "Using keypath for async operation KVO starting from ios 13",
+     "date": "2022-09-19T09:39:08Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.1.3",
+   "previous": "2.1.2",
+   "published": "2022-08-29T16:28:20Z",
+   "notes": "# What's new:\nianaTimeZone property added in MobileApplicationInstalled struct",
+   "candidates": [],
+   "pr": 138,
+   "opened": "2022-08-29T16:05:19Z",
+   "merged": "2022-08-29T16:21:28Z",
+   "base": "master",
+   "size": {
+    "files": 2,
+    "added": 12,
+    "removed": 2
+   },
+   "changes": [
+    {
+     "pr": 137,
+     "ticket": "MBX-6",
+     "title": "Add ianaTimeZone property in MobileApplicationInstalled struct …",
+     "date": "2022-08-29T15:46:55Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.1.2",
+   "previous": "2.1.1",
+   "published": "2022-07-01T12:33:28Z",
+   "notes": "# What’s new:\n## Issues\n[Fix issue #266](https://github.com/mindbox-moscow/issues-mobile-sdk/issues/266)\nMinor changes to the CodingKey value for the customAction variable in the OperationBodyRequest class",
+   "candidates": [],
+   "pr": 133,
+   "opened": "2022-07-01T12:24:15Z",
+   "merged": "2022-07-01T12:26:06Z",
+   "base": "master",
+   "size": {
+    "files": 1,
+    "added": 2,
+    "removed": 2
+   },
+   "changes": [
+    {
+     "pr": 131,
+     "ticket": null,
+     "title": "Minor changes",
+     "date": "2022-07-01T11:35:31Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.1.1",
+   "previous": "2.1.0",
+   "published": "2022-05-18T15:17:25Z",
+   "notes": "# What’s new:\n## Issues\n[Fix thread issue #251](https://github.com/mindbox-moscow/issues-mobile-sdk/issues/251)\nFixed a library crash when using the observe function from different queues",
+   "candidates": [],
+   "pr": 129,
+   "opened": "2022-05-18T15:09:00Z",
+   "merged": "2022-05-18T15:10:45Z",
+   "base": "master",
+   "size": {
+    "files": 5,
+    "added": 34,
+    "removed": 10
+   },
+   "changes": [
+    {
+     "pr": 127,
+     "ticket": null,
+     "title": "Thread-safety for receiving APNS Token and Device UUID",
+     "date": "2022-05-18T15:00:57Z",
+     "sdk": true
+    },
+    {
+     "pr": 128,
+     "ticket": null,
+     "title": "Changing error message for application Group Identifier in case of ur…",
+     "date": "2022-05-18T14:59:54Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.1.0",
+   "previous": "2.0.1",
+   "published": "2022-04-28T15:27:56Z",
+   "notes": "# What’s new:\n## Issues\n[SDK reinitialization #246](https://github.com/mindbox-moscow/issues-mobile-sdk/issues/246)\nThis feature allows you to change your domain, endpoint and shouldCreateCustomer parameters in existing SDK integration. New domain and endpoint need to be specified in `MBConfiguration` passed to `Mindbox.init()`.\n- If Mindbox SDK detects, that domain or endpoint changed, it would be treated as a fresh installation: an ApplicationInstalled (or ApplicationInstalledWithoutCustomer) event will be sent, all previously stored events will not be sent.\n- If shouldCreateCustomer was changed from `false` to `true`, ApplicationInstalled will be sent and all previously stored events will not be sent.\n- If shouldCreateCustomer was changed from `true` to `false`, all previously stored events will not be sent",
+   "candidates": [],
+   "pr": 126,
+   "opened": "2022-04-28T15:14:01Z",
+   "merged": "2022-04-28T15:19:57Z",
+   "base": "master",
+   "size": {
+    "files": 7,
+    "added": 162,
+    "removed": 62
+   },
+   "changes": [
+    {
+     "pr": 125,
+     "ticket": null,
+     "title": "Feature/reinit",
+     "date": "2022-04-28T14:53:18Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.0.1",
+   "previous": "2.0.0",
+   "published": "2022-04-11T11:37:35Z",
+   "notes": "Что нового:\n\n- Поле isSubscriber в конструкторе запросов стало опциональным",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 3,
+    "added": 4,
+    "removed": 4
+   },
+   "changes": [
+    {
+     "pr": 123,
+     "ticket": null,
+     "title": "changed isSubscribed field",
+     "date": "2022-04-11T10:30:12Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "2.0.0",
+   "previous": "1.3.3",
+   "published": "2022-03-21T13:31:39Z",
+   "notes": "Что нового:\n\n- Добавлено поле `notificationProvider` для ивента `MobilePush.ApplicationInstalled`\n- Добавлено поле `notificationProvider` для ивента `MobilePush.ApplicationInfoUpdated` \nЗначение по-умолчанию `\"APNS\"`",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 3,
+    "added": 16,
+    "removed": 5
+   },
+   "changes": [
+    {
+     "pr": 121,
+     "ticket": null,
+     "title": "Added new param in InfoUpdated & ApplicationInstalled",
+     "date": "2022-03-21T13:10:28Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.3.3",
+   "previous": "1.3.2",
+   "published": "2021-12-16T11:39:23Z",
+   "notes": "Что нового:\n- Добавлена поддержка SPM\n\n---\nCheck more details at https://developers.mindbox.ru/docs/ios-sdk",
+   "candidates": [],
+   "pr": 119,
+   "opened": "2021-12-16T11:26:16Z",
+   "merged": "2021-12-16T11:29:48Z",
+   "base": "master",
+   "size": {
+    "files": 5,
+    "added": 11,
+    "removed": 9551
+   },
+   "changes": [
+    {
+     "pr": 118,
+     "ticket": null,
+     "title": "Add spm support",
+     "date": "2021-12-16T11:24:44Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.3.2",
+   "previous": "1.3.1",
+   "published": "2021-11-22T14:01:21Z",
+   "notes": "Autogenerated release. Check more details at https://developers.mindbox.ru/docs/ios-sdk",
+   "candidates": [],
+   "pr": 116,
+   "opened": "2021-11-22T13:54:07Z",
+   "merged": "2021-11-22T13:54:17Z",
+   "base": "master",
+   "size": {
+    "files": 1,
+    "added": 12,
+    "removed": 28
+   },
+   "changes": [
+    {
+     "pr": 115,
+     "ticket": null,
+     "title": "fix tests",
+     "date": "2021-11-22T13:53:35Z",
+     "sdk": false
+    },
+    {
+     "pr": 114,
+     "ticket": null,
+     "title": "removed throw when deviceuuid or InstallationId is invalid",
+     "date": "2021-11-22T12:18:11Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.3.1",
+   "previous": "1.3.0",
+   "published": "2021-11-17T17:33:01Z",
+   "notes": "Autogenerated release. Check more details at https://developers.mindbox.ru/docs/ios-sdk",
+   "candidates": [],
+   "pr": 113,
+   "opened": "2021-11-17T17:16:19Z",
+   "merged": "2021-11-17T17:16:24Z",
+   "base": "master",
+   "size": {
+    "files": 3,
+    "added": 130,
+    "removed": 2
+   },
+   "changes": [
+    {
+     "pr": 112,
+     "ticket": null,
+     "title": "Added JSON convert operation",
+     "date": "2021-11-17T14:57:33Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "previous": "1.2.0",
+   "published": "2021-11-02T08:44:40Z",
+   "notes": "Autogenerated release. Check more details at https://developers.mindbox.ru/docs/ios-sdk",
+   "candidates": [],
+   "pr": 110,
+   "opened": "2021-11-02T07:42:59Z",
+   "merged": "2021-11-02T08:31:17Z",
+   "base": "master",
+   "size": {
+    "files": 59,
+    "added": 177,
+    "removed": 74
+   },
+   "changes": [
+    {
+     "pr": 108,
+     "ticket": null,
+     "title": "objc support",
+     "date": "2021-11-01T14:00:52Z",
+     "sdk": true
+    },
+    {
+     "pr": 107,
+     "ticket": null,
+     "title": "Sync/async operation with json",
+     "date": "2021-11-01T14:00:38Z",
+     "sdk": true
+    },
+    {
+     "pr": 105,
+     "ticket": null,
+     "title": "Fixed setmetadata crush",
+     "date": "2021-10-29T07:11:58Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.2.0",
+   "previous": "1.1.1",
+   "published": "2021-09-20T13:35:16Z",
+   "notes": "Autogenerated release. Check more details at https://developers.mindbox.ru/docs/ios-sdk",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 2,
+    "added": 19,
+    "removed": 16
+   },
+   "changes": [
+    {
+     "pr": 103,
+     "ticket": null,
+     "title": "Release 1.2.0",
+     "date": "2021-09-20T13:13:30Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.1.1",
+   "previous": "1.1.0",
+   "published": "2021-08-21T12:12:31Z",
+   "notes": "Autogenerated release. Check more details at https://developers.mindbox.ru/docs/ios-sdk",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 3,
+    "added": 3,
+    "removed": 3
+   },
+   "changes": []
+  },
+  {
+   "version": "1.1.0",
+   "previous": "1.0.7",
+   "published": "2021-07-26T14:21:18Z",
+   "notes": "major bump to 1.1.0",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 1,
+    "added": 1,
+    "removed": 0
+   },
+   "changes": []
+  },
+  {
+   "version": "1.0.7",
+   "previous": "1.0.6",
+   "published": "2021-07-22T13:40:58Z",
+   "notes": "mindbox notifications",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 121,
+    "added": 2552,
+    "removed": 697
+   },
+   "changes": [
+    {
+     "pr": 97,
+     "ticket": null,
+     "title": "Added unknown case",
+     "date": "2021-07-08T14:37:42Z",
+     "sdk": true
+    },
+    {
+     "pr": 94,
+     "ticket": null,
+     "title": "Feature/new v3 sync operation",
+     "date": "2021-07-08T10:39:03Z",
+     "sdk": true
+    },
+    {
+     "pr": 95,
+     "ticket": null,
+     "title": "Fixed database bug",
+     "date": "2021-07-08T10:31:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 96,
+     "ticket": null,
+     "title": "Fixed versions",
+     "date": "2021-07-08T10:29:44Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.0.6",
+   "previous": "1.0.5",
+   "published": "2021-07-01T13:34:36Z",
+   "notes": "",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 9,
+    "added": 38,
+    "removed": 30
+   },
+   "changes": [
+    {
+     "pr": 92,
+     "ticket": null,
+     "title": "Update LICENSE",
+     "date": "2021-06-22T16:30:42Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "1.0.5",
+   "previous": "1.0.4",
+   "published": "2021-06-07T11:29:59Z",
+   "notes": "",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 76,
+    "added": 2334,
+    "removed": 1058
+   },
+   "changes": [
+    {
+     "pr": 90,
+     "ticket": null,
+     "title": "Feature/classes",
+     "date": "2021-06-07T10:57:12Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.0.4",
+   "previous": "1.0.3",
+   "published": "2021-05-26T12:31:33Z",
+   "notes": "",
+   "candidates": [],
+   "pr": 89,
+   "opened": "2021-05-26T12:10:56Z",
+   "merged": "2021-05-26T12:24:39Z",
+   "base": "master",
+   "size": {
+    "files": 50,
+    "added": 263,
+    "removed": 229
+   },
+   "changes": [
+    {
+     "pr": 5,
+     "ticket": null,
+     "title": "Configure Renovate",
+     "date": "2021-05-19T07:00:39Z",
+     "sdk": false
+    }
+   ]
+  },
+  {
+   "version": "1.0.3",
+   "previous": "1.0.2",
+   "published": "2021-05-17T07:13:00Z",
+   "notes": "Xcode 12.5 Support",
+   "candidates": [],
+   "pr": 87,
+   "opened": "2021-04-26T12:44:39Z",
+   "merged": "2021-05-17T07:06:48Z",
+   "base": "master",
+   "size": {
+    "files": 57,
+    "added": 1710,
+    "removed": 137
+   },
+   "changes": [
+    {
+     "pr": 86,
+     "ticket": null,
+     "title": "Feature/notifications",
+     "date": "2021-04-26T12:43:59Z",
+     "sdk": true
+    }
+   ]
+  },
+  {
+   "version": "1.0.2",
+   "previous": "1.0.1",
+   "published": "2021-05-11T12:09:06Z",
+   "notes": "Automatically generated Pre-release",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 3,
+    "added": 5,
+    "removed": 5
+   },
+   "changes": []
+  },
+  {
+   "version": "1.0.1",
+   "previous": "1.0.0",
+   "published": "2021-04-23T10:25:31Z",
+   "notes": "Automatically generated Pre-release",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 0,
+    "added": 0,
+    "removed": 0
+   },
+   "changes": []
+  },
+  {
+   "version": "1.0.0",
+   "previous": "0.4.0",
+   "published": "2021-04-23T08:36:50Z",
+   "notes": "Automatically generated Pre-release",
+   "candidates": [],
+   "pr": null,
+   "opened": null,
+   "merged": null,
+   "base": null,
+   "size": {
+    "files": 37,
+    "added": 1014,
+    "removed": 397
+   },
+   "changes": [
+    {
+     "pr": 84,
+     "ticket": null,
+     "title": "custom async",
+     "date": "2021-04-20T08:50:27Z",
+     "sdk": true
+    },
+    {
+     "pr": 83,
+     "ticket": null,
+     "title": "Фикс треквизита",
+     "date": "2021-04-16T13:55:16Z",
+     "sdk": true
+    },
+    {
+     "pr": 82,
+     "ticket": null,
+     "title": "#63 Оптимизация логирования ",
+     "date": "2021-04-16T12:19:22Z",
+     "sdk": true
+    },
+    {
+     "pr": 81,
+     "ticket": null,
+     "title": "Release check",
+     "date": "2021-04-16T09:37:03Z",
+     "sdk": true
+    },
+    {
+     "pr": 80,
+     "ticket": null,
+     "title": "152 track visit",
+     "date": "2021-04-15T13:27:43Z",
+     "sdk": true
+    },
+    {
+     "pr": 79,
+     "ticket": null,
+     "title": "Implemented instanceId version param",
+     "date": "2021-04-14T13:00:34Z",
+     "sdk": true
+    },
+    {
+     "pr": 78,
+     "ticket": null,
+     "title": "163 mb configuration params rename",
+     "date": "2021-04-14T07:50:44Z",
+     "sdk": true
+    },
+    {
+     "pr": 76,
+     "ticket": null,
+     "title": "Updated logger config",
+     "date": "2021-04-08T20:02:19Z",
+     "sdk": true
+    },
+    {
+     "pr": 75,
+     "ticket": null,
+     "title": "Updated logic of threads. Added test case",
+     "date": "2021-04-08T19:14:23Z",
+     "sdk": true
+    },
+    {
+     "pr": 74,
+     "ticket": null,
+     "title": "Updated logic of Logger config",
+     "date": "2021-04-08T10:11:39Z",
+     "sdk": true
+    },
+    {
+     "pr": 73,
+     "ticket": null,
+     "title": "Implemented logic to store versions in metadata",
+     "date": "2021-04-07T07:00:41Z",
+     "sdk": true
+    },
+    {
+     "pr": 72,
+     "ticket": null,
+     "title": "Updated test cases",
+     "date": "2021-04-06T08:52:06Z",
+     "sdk": true
+    },
+    {
+     "pr": 69,
+     "ticket": null,
+     "title": "Updated logic of primaryInitialization",
+     "date": "2021-04-05T07:11:01Z",
+     "sdk": true
+    },
+    {
+     "pr": 68,
+     "ticket": null,
+     "title": "Notification image attachment",
+     "date": "2021-04-01T12:44:18Z",
+     "sdk": true
+    },
+    {
+     "pr": 67,
+     "ticket": null,
+     "title": "Implemented logic to handle UNNotificationResponse",
+     "date": "2021-03-31T16:23:48Z",
+     "sdk": true
+    }
+   ]
+  }
+ ],
+ "next": {
+  "previous": "2.17.0",
+  "candidates": [
+   {
+    "tag": "2.18.0-rc",
+    "published": "2026-12-07T10:30:41Z",
+    "notes": "### New Features\n- Added delivery confirmation for transactional pushes: the Mindbox notification service extension reports a push as delivered before showing it, so a scenario can send an SMS only to those who did not get the push\n\n> [!IMPORTANT]\n> If your app uses its own notification service extension, call `pushDelivered(_:completion:)` and show the push in `completion`. `pushDelivered(_:)` is deprecated and does not confirm the delivery\n\n> [!IMPORTANT]\n> CocoaPods trunk no longer accepts new versions, so Mindbox pods are published only to the [Mindbox spec repo](https://github.com/mindbox-cloud/Specs). Add `source 'https://github.com/mindbox-cloud/Specs.git'` at the top of your Podfile, followed by `source 'https://cdn.cocoapods.org/'`, then run `pod update Mindbox MindboxNotifications`. Apps that use SPM need no changes",
+    "size": {
+     "files": 38,
+     "added": 1743,
+     "removed": 105
+    },
+    "changes": [
+     {
+      "pr": 848,
+      "ticket": null,
+      "title": "Publish releases only to the Mindbox spec repo (merge after trunk closes on Dec 2, 2026, before the next release)",
+      "date": "2026-12-07T09:12:41Z",
+      "sdk": false
+     },
+     {
+      "pr": 865,
+      "ticket": "MOBILE-657",
+      "title": "Confirm push delivery from a custom notification service extension",
+      "date": "2026-12-02T14:00:08Z",
+      "sdk": true
+     },
+     {
+      "pr": 867,
+      "ticket": "MOBILE-634",
+      "title": "Keep the direct visit after a push or link in an active app",
+      "date": "2026-12-02T11:56:06Z",
+      "sdk": true
+     },
+     {
+      "pr": 866,
+      "ticket": "MOBILE-260",
+      "title": "Track a push click once in the Example app",
+      "date": "2026-12-02T11:53:43Z",
+      "sdk": false
+     },
+     {
+      "pr": 864,
+      "ticket": null,
+      "title": "Lock file maintenance",
+      "date": "2026-12-01T04:57:04Z",
+      "sdk": false
+     },
+     {
+      "pr": 863,
+      "ticket": null,
+      "title": "Update all dependencies",
+      "date": "2026-11-30T23:06:41Z",
+      "sdk": false
+     },
+     {
+      "pr": 859,
+      "ticket": "MOBILE-658",
+      "title": "Retry the delivery confirmation three times in the notification extension",
+      "date": "2026-11-30T10:42:43Z",
+      "sdk": true
+     },
+     {
+      "pr": 862,
+      "ticket": "MOBILE-658",
+      "title": "Send the delivery confirmations left by the extension from the app",
+      "date": "2026-11-30T09:50:28Z",
+      "sdk": true
+     },
+     {
+      "pr": 860,
+      "ticket": "MOBILE-643",
+      "title": "Send the app framework in the track visit header",
+      "date": "2026-11-30T09:45:46Z",
+      "sdk": true
+     },
+     {
+      "pr": 858,
+      "ticket": null,
+      "title": "Parse legacy dates written with the system 12/24-hour switch",
+      "date": "2026-11-27T09:42:52Z",
+      "sdk": true
+     },
+     {
+      "pr": 847,
+      "ticket": "MOBILE-390",
+      "title": "Pass the IDFA to the SDK in the Example app",
+      "date": "2026-11-26T14:13:28Z",
+      "sdk": false
+     },
+     {
+      "pr": 857,
+      "ticket": "MOBILE-652",
+      "title": "Confirm push delivery from the notification service extension",
+      "date": "2026-11-23T12:20:51Z",
+      "sdk": true
+     },
+     {
+      "pr": 846,
+      "ticket": "MOBILE-541",
+      "title": "Keep events on 429",
+      "date": "2026-11-20T11:37:34Z",
+      "sdk": true
+     },
+     {
+      "pr": 854,
+      "ticket": "MOBILE-548",
+      "title": "Send the age of an event as dateTimeOffset on its first attempt too",
+      "date": "2026-11-18T10:21:36Z",
+      "sdk": true
+     }
+    ]
+   }
+  ],
+  "size": {
+   "files": 68,
+   "added": 3435,
+   "removed": 1226
+  },
+  "changes": [
+   {
+    "pr": 961,
+    "ticket": null,
+    "title": "Pin the push delivery, the old format and foreign pushes",
+    "date": "2027-01-02T00:50:16Z",
+    "sdk": false
+   },
+   {
+    "pr": 960,
+    "ticket": null,
+    "title": "Show pushes through the public API in integration tests",
+    "date": "2027-01-01T22:41:15Z",
+    "sdk": false
+   },
+   {
+    "pr": 959,
+    "ticket": null,
+    "title": "Compare whole bodies in the integration tests",
+    "date": "2027-01-01T22:07:55Z",
+    "sdk": false
+   },
+   {
+    "pr": 958,
+    "ticket": null,
+    "title": "Add a test target that runs the SDK with real storage",
+    "date": "2027-01-01T21:30:55Z",
+    "sdk": false
+   },
+   {
+    "pr": 957,
+    "ticket": "MOBILE-236",
+    "title": "Run the unit tests under other conditions at night and before a release",
+    "date": "2027-01-01T19:32:13Z",
+    "sdk": false
+   },
+   {
+    "pr": 956,
+    "ticket": "MOBILE-236",
+    "title": "Fix the log level race and a read of an event off its queue",
+    "date": "2027-01-01T17:07:40Z",
+    "sdk": true
+   },
+   {
+    "pr": 955,
+    "ticket": "MOBILE-236",
+    "title": "Stop three tests from depending on the order of the run",
+    "date": "2027-01-01T17:05:41Z",
+    "sdk": false
+   },
+   {
+    "pr": 953,
+    "ticket": null,
+    "title": "[4] Show which files have no tests",
+    "date": "2027-01-01T16:56:22Z",
+    "sdk": false
+   },
+   {
+    "pr": 954,
+    "ticket": null,
+    "title": "Stop a release whose tag already exists",
+    "date": "2027-01-01T16:53:28Z",
+    "sdk": false
+   },
+   {
+    "pr": 952,
+    "ticket": null,
+    "title": "[3] Give delivery its own tab on the CI page",
+    "date": "2027-01-01T16:53:02Z",
+    "sdk": false
+   },
+   {
+    "pr": 951,
+    "ticket": null,
+    "title": "[2] Show which files the size of the SDK comes from",
+    "date": "2027-01-01T16:52:36Z",
+    "sdk": false
+   },
+   {
+    "pr": 950,
+    "ticket": null,
+    "title": "[1] Draw the wait for a release as a trend",
+    "date": "2027-01-01T16:52:09Z",
+    "sdk": false
+   },
+   {
+    "pr": 949,
+    "ticket": null,
+    "title": "Stop the release tests from waiting for WebKit to start",
+    "date": "2027-01-01T15:53:36Z",
+    "sdk": false
+   },
+   {
+    "pr": 948,
+    "ticket": null,
+    "title": "Make the waits readable, show the SDK size of a version",
+    "date": "2027-01-01T15:42:51Z",
+    "sdk": false
+   },
+   {
+    "pr": 947,
+    "ticket": null,
+    "title": "Let the tests see again what they guard",
+    "date": "2027-01-01T15:01:59Z",
+    "sdk": false
+   },
+   {
+    "pr": 946,
+    "ticket": null,
+    "title": "Return to the same place of the site on Back",
+    "date": "2027-01-01T14:34:21Z",
+    "sdk": false
+   },
+   {
+    "pr": 945,
+    "ticket": null,
+    "title": "Show what an update brings to an app",
+    "date": "2027-01-01T14:11:59Z",
+    "sdk": false
+   },
+   {
+    "pr": 944,
+    "ticket": null,
+    "title": "Fix what the review of the site found",
+    "date": "2027-01-01T13:35:02Z",
+    "sdk": false
+   },
+   {
+    "pr": 939,
+    "ticket": null,
+    "title": "[19] Show how much the SDK adds to an app",
+    "date": "2027-01-01T13:12:41Z",
+    "sdk": false
+   },
+   {
+    "pr": 943,
+    "ticket": null,
+    "title": "[2] Wait in tests for a signal, not for time",
+    "date": "2027-01-01T13:12:15Z",
+    "sdk": false
+   },
+   {
+    "pr": 941,
+    "ticket": null,
+    "title": "[1] Make the slowest unit tests faster",
+    "date": "2027-01-01T13:01:42Z",
+    "sdk": false
+   },
+   {
+    "pr": 942,
+    "ticket": null,
+    "title": "Give the SPM build its own workflow",
+    "date": "2027-01-01T13:01:16Z",
+    "sdk": false
+   },
+   {
+    "pr": 940,
+    "ticket": null,
+    "title": "Name workflows that do something by the action",
+    "date": "2027-01-01T12:30:52Z",
+    "sdk": false
+   },
+   {
+    "pr": 938,
+    "ticket": null,
+    "title": "[18] Compare the releases together with their candidates",
+    "date": "2027-01-01T12:09:55Z",
+    "sdk": false
+   },
+   {
+    "pr": 937,
+    "ticket": null,
+    "title": "[17] Show what got worse and what moved the time",
+    "date": "2027-01-01T11:56:12Z",
+    "sdk": false
+   },
+   {
+    "pr": 936,
+    "ticket": null,
+    "title": "[16] Find the version that has a change",
+    "date": "2027-01-01T11:49:41Z",
+    "sdk": false
+   },
+   {
+    "pr": 934,
+    "ticket": null,
+    "title": "[15] Show which tests got faster or slower",
+    "date": "2027-01-01T11:49:31Z",
+    "sdk": false
+   },
+   {
+    "pr": 933,
+    "ticket": null,
+    "title": "[14] Release only from release branches",
+    "date": "2027-01-01T11:49:21Z",
+    "sdk": false
+   },
+   {
+    "pr": 932,
+    "ticket": null,
+    "title": "[13] Split long CI steps and fix what three reviews of the site found",
+    "date": "2027-01-01T11:47:08Z",
+    "sdk": false
+   },
+   {
+    "pr": 929,
+    "ticket": null,
+    "title": "[12] Show the public API changes of a release",
+    "date": "2027-01-01T11:46:58Z",
+    "sdk": false
+   },
+   {
+    "pr": 935,
+    "ticket": null,
+    "title": "Pin the keepalive date and the unchanged notification status",
+    "date": "2027-01-01T11:11:40Z",
+    "sdk": false
+   },
+   {
+    "pr": 931,
+    "ticket": null,
+    "title": "Start the unit tests on a saved simulator",
+    "date": "2027-01-01T04:03:44Z",
+    "sdk": false
+   },
+   {
+    "pr": 930,
+    "ticket": null,
+    "title": "Stop the unit tests from sleeping",
+    "date": "2027-01-01T03:41:32Z",
+    "sdk": false
+   },
+   {
+    "pr": 928,
+    "ticket": null,
+    "title": "[11] Name workflows, jobs and steps by one rule",
+    "date": "2027-01-01T03:08:32Z",
+    "sdk": false
+   },
+   {
+    "pr": 927,
+    "ticket": null,
+    "title": "[10] Smoke test the site before publishing",
+    "date": "2027-01-01T02:47:00Z",
+    "sdk": false
+   },
+   {
+    "pr": 925,
+    "ticket": null,
+    "title": "[9] Show how the tests move to Swift Testing",
+    "date": "2027-01-01T02:23:39Z",
+    "sdk": false
+   },
+   {
+    "pr": 924,
+    "ticket": null,
+    "title": "[8] Give releases their own page",
+    "date": "2027-01-01T02:23:38Z",
+    "sdk": false
+   },
+   {
+    "pr": 923,
+    "ticket": null,
+    "title": "[7] Mark the runs restored from other records",
+    "date": "2027-01-01T01:40:30Z",
+    "sdk": false
+   },
+   {
+    "pr": 919,
+    "ticket": null,
+    "title": "[6] Zoom the CI charts and color the changes",
+    "date": "2027-01-01T01:40:29Z",
+    "sdk": false
+   },
+   {
+    "pr": 920,
+    "ticket": null,
+    "title": "[5] Find flaky tests and watch their fixes",
+    "date": "2027-01-01T01:40:28Z",
+    "sdk": false
+   },
+   {
+    "pr": 921,
+    "ticket": null,
+    "title": "[4] Publish the site on its own",
+    "date": "2027-01-01T01:40:27Z",
+    "sdk": false
+   },
+   {
+    "pr": 918,
+    "ticket": null,
+    "title": "[3] Show where tests are missing and which versions are supported",
+    "date": "2026-12-31T23:59:20Z",
+    "sdk": false
+   },
+   {
+    "pr": 917,
+    "ticket": null,
+    "title": "[2] Give the pages of the site one style",
+    "date": "2026-12-31T23:55:27Z",
+    "sdk": false
+   },
+   {
+    "pr": 916,
+    "ticket": null,
+    "title": "[1] Keep the history of CI and releases on a page",
+    "date": "2026-12-31T23:34:30Z",
+    "sdk": false
+   },
+   {
+    "pr": 913,
+    "ticket": null,
+    "title": "Update dependency ruby to v4",
+    "date": "2026-12-31T21:48:15Z",
+    "sdk": false
+   },
+   {
+    "pr": 915,
+    "ticket": null,
+    "title": "Speed up the unit tests in CI",
+    "date": "2026-12-31T21:38:16Z",
+    "sdk": false
+   },
+   {
+    "pr": 914,
+    "ticket": null,
+    "title": "Hold new gem versions back for 7 days",
+    "date": "2026-12-31T21:35:09Z",
+    "sdk": false
+   },
+   {
+    "pr": 912,
+    "ticket": null,
+    "title": "Update all dependencies",
+    "date": "2026-12-31T21:22:06Z",
+    "sdk": false
+   },
+   {
+    "pr": 911,
+    "ticket": null,
+    "title": "Stop gitleaks from failing on test push keys",
+    "date": "2026-12-31T21:01:57Z",
+    "sdk": false
+   },
+   {
+    "pr": 910,
+    "ticket": null,
+    "title": "Skip the PushOk build when only tests change",
+    "date": "2026-12-31T20:43:16Z",
+    "sdk": false
+   },
+   {
+    "pr": 909,
+    "ticket": null,
+    "title": "Add an xcresult download button to the Artifacts tab",
+    "date": "2026-12-31T20:21:05Z",
+    "sdk": false
+   },
+   {
+    "pr": 908,
+    "ticket": null,
+    "title": "Cancel the test run of an outdated PR commit",
+    "date": "2026-12-31T19:50:14Z",
+    "sdk": false
+   },
+   {
+    "pr": 905,
+    "ticket": null,
+    "title": "Show test results and coverage of changed lines in the Artifacts tab",
+    "date": "2026-12-31T19:48:56Z",
+    "sdk": false
+   },
+   {
+    "pr": 907,
+    "ticket": null,
+    "title": "Remove comments from the CI scripts",
+    "date": "2026-12-31T19:44:56Z",
+    "sdk": false
+   },
+   {
+    "pr": 906,
+    "ticket": null,
+    "title": "Move the list of public API changes to the Artifacts tab",
+    "date": "2026-12-31T19:44:51Z",
+    "sdk": false
+   },
+   {
+    "pr": 904,
+    "ticket": null,
+    "title": "Cache gems in the unit test job",
+    "date": "2026-12-31T17:20:36Z",
+    "sdk": false
+   },
+   {
+    "pr": 903,
+    "ticket": null,
+    "title": "Retry the Pages deploy once",
+    "date": "2026-12-31T16:32:39Z",
+    "sdk": false
+   },
+   {
+    "pr": 902,
+    "ticket": null,
+    "title": "Skip the PushOk build when no app file changes",
+    "date": "2026-12-31T16:00:49Z",
+    "sdk": false
+   },
+   {
+    "pr": 901,
+    "ticket": null,
+    "title": "Give up on a GitLab connection after 15 seconds",
+    "date": "2026-12-31T15:07:16Z",
+    "sdk": false
+   },
+   {
+    "pr": 900,
+    "ticket": null,
+    "title": "Update only to versions older than 7 days",
+    "date": "2026-12-31T14:32:28Z",
+    "sdk": false
+   },
+   {
+    "pr": 895,
+    "ticket": null,
+    "title": "Check the public API of release PRs against the last release",
+    "date": "2026-12-28T14:50:27Z",
+    "sdk": false
+   },
+   {
+    "pr": 893,
+    "ticket": null,
+    "title": "Enable 11 more SwiftLint rules",
+    "date": "2026-12-24T20:12:07Z",
+    "sdk": false
+   },
+   {
+    "pr": 890,
+    "ticket": "MOBILE-757",
+    "title": "Log whether the SDK or the app made the call",
+    "date": "2026-12-23T17:09:42Z",
+    "sdk": true
+   },
+   {
+    "pr": 889,
+    "ticket": "MOBILE-727",
+    "title": "Report log storage errors to the system console",
+    "date": "2026-12-23T12:35:39Z",
+    "sdk": true
+   },
+   {
+    "pr": 887,
+    "ticket": null,
+    "title": "Build PushOk once per push instead of once per merged PR",
+    "date": "2026-12-22T16:52:48Z",
+    "sdk": false
+   },
+   {
+    "pr": 882,
+    "ticket": "MOBILE-727",
+    "title": "Treat a failed log read as an error, not an empty log",
+    "date": "2026-12-22T15:22:45Z",
+    "sdk": true
+   },
+   {
+    "pr": 880,
+    "ticket": "MOBILE-727",
+    "title": "Add level and category to LogMessage",
+    "date": "2026-12-22T15:22:44Z",
+    "sdk": true
+   },
+   {
+    "pr": 879,
+    "ticket": "MOBILE-727",
+    "title": "Log response bodies raw, skip the SDK logs request body",
+    "date": "2026-12-22T15:22:43Z",
+    "sdk": true
+   },
+   {
+    "pr": 878,
+    "ticket": "MOBILE-727",
+    "title": "Export the log window in one pass",
+    "date": "2026-12-22T15:22:40Z",
+    "sdk": true
+   },
+   {
+    "pr": 877,
+    "ticket": "MOBILE-727",
+    "title": "Write the console line on the log store queue",
+    "date": "2026-12-22T15:22:39Z",
+    "sdk": true
+   },
+   {
+    "pr": 876,
+    "ticket": "MOBILE-727",
+    "title": "Move the logger facade onto the file store",
+    "date": "2026-12-22T15:22:38Z",
+    "sdk": true
+   },
+   {
+    "pr": 875,
+    "ticket": "MOBILE-727",
+    "title": "Add the append-only log file store",
+    "date": "2026-12-22T15:22:37Z",
+    "sdk": true
+   },
+   {
+    "pr": 886,
+    "ticket": null,
+    "title": "Fix flaky tests of the transactional push mission",
+    "date": "2026-12-22T14:56:10Z",
+    "sdk": false
+   },
+   {
+    "pr": 885,
+    "ticket": null,
+    "title": "Run the release version check when a PR is reopened",
+    "date": "2026-12-22T11:30:26Z",
+    "sdk": false
+   },
+   {
+    "pr": 848,
+    "ticket": null,
+    "title": "Publish releases only to the Mindbox spec repo (merge after trunk closes on Dec 2, 2026, before the next release)",
+    "date": "2026-12-07T09:12:41Z",
+    "sdk": false
+   },
+   {
+    "pr": 865,
+    "ticket": "MOBILE-657",
+    "title": "Confirm push delivery from a custom notification service extension",
+    "date": "2026-12-02T14:00:08Z",
+    "sdk": true
+   },
+   {
+    "pr": 867,
+    "ticket": "MOBILE-634",
+    "title": "Keep the direct visit after a push or link in an active app",
+    "date": "2026-12-02T11:56:06Z",
+    "sdk": true
+   },
+   {
+    "pr": 866,
+    "ticket": "MOBILE-260",
+    "title": "Track a push click once in the Example app",
+    "date": "2026-12-02T11:53:43Z",
+    "sdk": false
+   },
+   {
+    "pr": 864,
+    "ticket": null,
+    "title": "Lock file maintenance",
+    "date": "2026-12-01T04:57:04Z",
+    "sdk": false
+   },
+   {
+    "pr": 863,
+    "ticket": null,
+    "title": "Update all dependencies",
+    "date": "2026-11-30T23:06:41Z",
+    "sdk": false
+   },
+   {
+    "pr": 859,
+    "ticket": "MOBILE-658",
+    "title": "Retry the delivery confirmation three times in the notification extension",
+    "date": "2026-11-30T10:42:43Z",
+    "sdk": true
+   },
+   {
+    "pr": 862,
+    "ticket": "MOBILE-658",
+    "title": "Send the delivery confirmations left by the extension from the app",
+    "date": "2026-11-30T09:50:28Z",
+    "sdk": true
+   },
+   {
+    "pr": 860,
+    "ticket": "MOBILE-643",
+    "title": "Send the app framework in the track visit header",
+    "date": "2026-11-30T09:45:46Z",
+    "sdk": true
+   },
+   {
+    "pr": 858,
+    "ticket": null,
+    "title": "Parse legacy dates written with the system 12/24-hour switch",
+    "date": "2026-11-27T09:42:52Z",
+    "sdk": true
+   },
+   {
+    "pr": 847,
+    "ticket": "MOBILE-390",
+    "title": "Pass the IDFA to the SDK in the Example app",
+    "date": "2026-11-26T14:13:28Z",
+    "sdk": false
+   },
+   {
+    "pr": 857,
+    "ticket": "MOBILE-652",
+    "title": "Confirm push delivery from the notification service extension",
+    "date": "2026-11-23T12:20:51Z",
+    "sdk": true
+   },
+   {
+    "pr": 846,
+    "ticket": "MOBILE-541",
+    "title": "Keep events on 429",
+    "date": "2026-11-20T11:37:34Z",
+    "sdk": true
+   },
+   {
+    "pr": 854,
+    "ticket": "MOBILE-548",
+    "title": "Send the age of an event as dateTimeOffset on its first attempt too",
+    "date": "2026-11-18T10:21:36Z",
+    "sdk": true
+   }
+  ]
+ },
+ "missions": [
+  {
+   "branch": "mission/perso-template",
+   "behind": 205,
+   "ahead": 16,
+   "updated": "2026-12-25T20:12:27+08:00",
+   "size": {
+    "files": 53,
+    "added": 1945,
+    "removed": 175
+   },
+   "changes": [
+    {
+     "pr": 894,
+     "ticket": "PERSOMSN-1011",
+     "title": "Show in-apps and embedded blocks with data from a strategy operation",
+     "date": "2026-12-25T12:12:28Z",
+     "sdk": true
+    },
+    {
+     "pr": 883,
+     "ticket": "PERSOMSN-971",
+     "title": "Show in-apps and embedded blocks with params loaded by URL",
+     "date": "2026-12-24T06:37:53Z",
+     "sdk": true
+    },
+    {
+     "pr": 888,
+     "ticket": "PERSOMSN-927",
+     "title": "Report ticket provider failures and timeouts in Inapp.Show",
+     "date": "2026-12-23T10:06:49Z",
+     "sdk": true
+    },
+    {
+     "pr": 874,
+     "ticket": "PERSOMSN-946",
+     "title": "Hand the app's cart to in-app and embedded block pages",
+     "date": "2026-12-19T05:20:02Z",
+     "sdk": true
+    },
+    {
+     "pr": 873,
+     "ticket": "PERSOMSN-860",
+     "title": "Let the ticket provider answer with an error",
+     "date": "2026-12-14T07:31:35Z",
+     "sdk": true
+    },
+    {
+     "pr": 872,
+     "ticket": "PERSOMSN-860",
+     "title": "Take a ticket provider at the SDK initialization",
+     "date": "2026-12-11T11:19:04Z",
+     "sdk": true
+    }
+   ]
+  }
+ ]
+}

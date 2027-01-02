@@ -1,0 +1,524 @@
+{
+ "2.17.0": {
+  "previous": "2.16.0",
+  "changes": [
+   "-Minimum version: .iOS(.v12)",
+   "+Minimum version: .iOS(.v15)",
+   "+Mindbox MBAps: conforms to Swift.Sendable",
+   "+Mindbox MBApsAlert: conforms to Swift.Sendable",
+   "+Mindbox MBPushNotification: conforms to Swift.Sendable",
+   "+Mindbox MBPushNotificationButton: conforms to Swift.Sendable",
+   "+Mindbox Mindbox.setAdvertisingIdentifier(_:): func setAdvertisingIdentifier(_ identifier: UUID?)",
+   "+MindboxNotifications MBAps: conforms to Swift.Sendable",
+   "+MindboxNotifications MBApsAlert: conforms to Swift.Sendable",
+   "+MindboxNotifications MBPushNotification: conforms to Swift.Sendable",
+   "+MindboxNotifications MBPushNotificationButton: conforms to Swift.Sendable"
+  ]
+ },
+ "2.16.0": {
+  "previous": "2.15.3",
+  "changes": [
+   "+Mindbox MindboxEmbeddedBlock.animatesReveal: @MainActor let animatesReveal: Bool [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock.body: @MainActor var body: some View { get } [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock.errorView(_:): @MainActor func errorView<Content>(@ViewBuilder _ build: @escaping () -> Content) -> MindboxEmbeddedBlock where Content : View [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock.init(placeSystemName:height:loadingStrategy:timeout:animatesReveal:onLoad:onEmpty:onFail:): @MainActor init(placeSystemName: String, height: CGFloat, loadingStrategy: MindboxEmbeddedBlockLoadingStrategy = .automatic, timeout: TimeInterval? = nil, animatesReveal: Bool = true, onLoad: (() -> Void)? = nil, onEmpty: (() -> Void)? = nil, onFail: ((MindboxEmbeddedBlockFailReason) -> Void)? = nil) [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock.loadingStrategy: @MainActor let loadingStrategy: MindboxEmbeddedBlockLoadingStrategy [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock.placeholder(_:): @MainActor func placeholder<Content>(@ViewBuilder _ build: @escaping () -> Content) -> MindboxEmbeddedBlock where Content : View [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock: @MainActor struct MindboxEmbeddedBlock [iOS introduced 13.0.0]",
+   "+Mindbox MindboxEmbeddedBlock: conforms to Swift.Sendable",
+   "+Mindbox MindboxEmbeddedBlock: conforms to SwiftUICore.View",
+   "+Mindbox MindboxEmbeddedBlockFailReason.description: var description: String { get }",
+   "+Mindbox MindboxEmbeddedBlockFailReason.init(rawValue:): init(rawValue: String)",
+   "+Mindbox MindboxEmbeddedBlockFailReason.internalError: static let internalError: MindboxEmbeddedBlockFailReason",
+   "+Mindbox MindboxEmbeddedBlockFailReason.networkError: static let networkError: MindboxEmbeddedBlockFailReason",
+   "+Mindbox MindboxEmbeddedBlockFailReason.rawValue: let rawValue: String",
+   "+Mindbox MindboxEmbeddedBlockFailReason: conforms to Swift.CustomStringConvertible",
+   "+Mindbox MindboxEmbeddedBlockFailReason: conforms to Swift.Equatable",
+   "+Mindbox MindboxEmbeddedBlockFailReason: conforms to Swift.Hashable",
+   "+Mindbox MindboxEmbeddedBlockFailReason: conforms to Swift.RawRepresentable",
+   "+Mindbox MindboxEmbeddedBlockFailReason: conforms to Swift.Sendable",
+   "+Mindbox MindboxEmbeddedBlockFailReason: struct MindboxEmbeddedBlockFailReason",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy.automatic: case automatic",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy.hidden: case hidden",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy.placeholder: case placeholder",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy: conforms to Swift.Equatable",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy: conforms to Swift.Hashable",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy: conforms to Swift.Sendable",
+   "+Mindbox MindboxEmbeddedBlockLoadingStrategy: enum MindboxEmbeddedBlockLoadingStrategy",
+   "+Mindbox MindboxEmbeddedBlockView.animatesReveal: @MainActor @IBInspectable var animatesReveal: Bool { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.awakeFromNib(): @MainActor override func awakeFromNib()",
+   "+Mindbox MindboxEmbeddedBlockView.blockHeight: @MainActor @IBInspectable var blockHeight: CGFloat { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.delegate: @MainActor weak var delegate: (any MindboxEmbeddedBlockViewDelegate)? { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.didMoveToWindow(): @MainActor override func didMoveToWindow()",
+   "+Mindbox MindboxEmbeddedBlockView.errorView: @MainActor var errorView: UIView? { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.init(coder:): @MainActor required init?(coder: NSCoder)",
+   "+Mindbox MindboxEmbeddedBlockView.init(placeSystemName:height:loadingStrategy:timeout:animatesReveal:): @MainActor convenience init(placeSystemName: String, height: CGFloat, loadingStrategy: MindboxEmbeddedBlockLoadingStrategy = .automatic, timeout: TimeInterval? = nil, animatesReveal: Bool = true)",
+   "+Mindbox MindboxEmbeddedBlockView.intrinsicContentSize: @MainActor override var intrinsicContentSize: CGSize { get }",
+   "+Mindbox MindboxEmbeddedBlockView.loadingStrategy: @MainActor var loadingStrategy: MindboxEmbeddedBlockLoadingStrategy { get }",
+   "+Mindbox MindboxEmbeddedBlockView.loadingStrategyName: @MainActor @IBInspectable var loadingStrategyName: String { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.placeSystemName: @MainActor @IBInspectable var placeSystemName: String { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.placeholderView: @MainActor var placeholderView: UIView? { get set }",
+   "+Mindbox MindboxEmbeddedBlockView.sizeThatFits(_:): @MainActor override func sizeThatFits(_ size: CGSize) -> CGSize",
+   "+Mindbox MindboxEmbeddedBlockView.timeoutSeconds: @MainActor @IBInspectable var timeoutSeconds: Double { get set }",
+   "+Mindbox MindboxEmbeddedBlockView: @MainActor final class MindboxEmbeddedBlockView",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to CoreLocation.CLBodyIdentifiable",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to CoreMotion.CMBodyIdentifiable",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to Foundation.NSCoding",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to ObjectiveC.NSObjectProtocol",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to QuartzCore.CALayerDelegate",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to Swift.CVarArg",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to Swift.CustomDebugStringConvertible",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to Swift.CustomStringConvertible",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to Swift.Equatable",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to Swift.Hashable",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIAccessibilityIdentification",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIActivityItemsConfigurationProviding",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIAppearance",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIAppearanceContainer",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIDynamicItem",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIFocusEnvironment",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIFocusItem",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIFocusItemContainer",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UILargeContentViewerItem",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIPasteConfigurationSupporting",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIPopoverPresentationControllerSourceItem",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIResponderStandardEditActions",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UITraitChangeObservable",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UITraitEnvironment",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIKit.UIUserActivityRestoring",
+   "+Mindbox MindboxEmbeddedBlockView: conforms to UIUtilities.UICoordinateSpace",
+   "+Mindbox MindboxEmbeddedBlockView: inherits from UIKit.UIView",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate.mindboxEmbeddedBlockViewDidBecomeEmpty(_:): func mindboxEmbeddedBlockViewDidBecomeEmpty(_ blockView: MindboxEmbeddedBlockView)",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate.mindboxEmbeddedBlockViewDidBecomeEmpty(_:): func mindboxEmbeddedBlockViewDidBecomeEmpty(_ blockView: MindboxEmbeddedBlockView)",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate.mindboxEmbeddedBlockViewDidFail(_:reason:): func mindboxEmbeddedBlockViewDidFail(_ blockView: MindboxEmbeddedBlockView, reason: MindboxEmbeddedBlockFailReason)",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate.mindboxEmbeddedBlockViewDidFail(_:reason:): func mindboxEmbeddedBlockViewDidFail(_ blockView: MindboxEmbeddedBlockView, reason: MindboxEmbeddedBlockFailReason)",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate.mindboxEmbeddedBlockViewDidLoad(_:): func mindboxEmbeddedBlockViewDidLoad(_ blockView: MindboxEmbeddedBlockView)",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate.mindboxEmbeddedBlockViewDidLoad(_:): func mindboxEmbeddedBlockViewDidLoad(_ blockView: MindboxEmbeddedBlockView)",
+   "+Mindbox MindboxEmbeddedBlockViewDelegate: protocol MindboxEmbeddedBlockViewDelegate : AnyObject",
+   "+MindboxLogger Locked.exchange(_:): func exchange(_ newValue: Value) -> Value",
+   "+MindboxLogger Locked.init(wrappedValue:): init(wrappedValue: Value)",
+   "+MindboxLogger Locked.mutate(_:): @discardableResult func mutate<Result>(_ body: (inout Value) throws -> Result) rethrows -> Result",
+   "+MindboxLogger Locked.projectedValue: var projectedValue: Locked<Value> { get }",
+   "+MindboxLogger Locked.wrappedValue: var wrappedValue: Value { get set }",
+   "+MindboxLogger Locked: @propertyWrapper final class Locked<Value>",
+   "+MindboxLogger LogCategory.embeddedBlocks: case embeddedBlocks",
+   "-MindboxLogger MBPersistentContainer.applicationGroupIdentifier: static var applicationGroupIdentifier: String?",
+   "+MindboxLogger MBPersistentContainer.applicationGroupIdentifier: @Locked static var applicationGroupIdentifier: String? { get set }"
+  ]
+ },
+ "2.15.3": {
+  "previous": "2.15.2",
+  "changes": [
+   "+Mindbox OperationResponse.encode(to:): func encode(to encoder: any Encoder) throws"
+  ]
+ },
+ "2.15.2": {
+  "previous": "2.15.1",
+  "changes": [
+   "-MindboxLogger Date.dateFormatter: static var dateFormatter: DateFormatter { get }",
+   "+MindboxLogger Date.dateFormatter: static let dateFormatter: DateFormatter",
+   "+MindboxLogger DateFormat.utcWithMillis: case utcWithMillis",
+   "+MindboxLogger DateFormat: conforms to Swift.CaseIterable"
+  ]
+ },
+ "2.15.1": {
+  "previous": "2.15.0",
+  "changes": [
+   "-Mindbox MBConfiguration.init(endpoint:domain:previousInstallationId:previousDeviceUUID:subscribeCustomerIfCreated:shouldCreateCustomer:imageLoadingMaxTimeInSeconds:uuidDebugEnabled:): init(endpoint: String, domain: String, previousInstallationId: String? = nil, previousDeviceUUID: String? = nil, subscribeCustomerIfCreated: Bool = false, shouldCreateCustomer: Bool = true, imageLoadingMaxTimeInSeconds: Double? = nil, uuidDebugEnabled: Bool = true) throws",
+   "+Mindbox MBConfiguration.init(endpoint:domain:operationsDomain:previousInstallationId:previousDeviceUUID:subscribeCustomerIfCreated:shouldCreateCustomer:imageLoadingMaxTimeInSeconds:uuidDebugEnabled:): init(endpoint: String, domain: String, operationsDomain: String? = nil, previousInstallationId: String? = nil, previousDeviceUUID: String? = nil, subscribeCustomerIfCreated: Bool = false, shouldCreateCustomer: Bool = true, imageLoadingMaxTimeInSeconds: Double? = nil, uuidDebugEnabled: Bool = true) throws",
+   "+Mindbox MBConfiguration.operationsDomain: var operationsDomain: String?"
+  ]
+ },
+ "2.15.0": {
+  "previous": "2.14.5",
+  "changes": []
+ },
+ "2.14.5": {
+  "previous": "2.14.4",
+  "changes": []
+ },
+ "2.14.4": {
+  "previous": "2.14.3",
+  "changes": [
+   "-Mindbox Mindbox.notificationsRequestAuthorization(granted:): func notificationsRequestAuthorization(granted: Bool)",
+   "+Mindbox Mindbox.notificationsRequestAuthorization(granted:): func notificationsRequestAuthorization(granted: Bool) [* isUnconditionallyDeprecated]",
+   "+Mindbox Mindbox.refreshNotificationPermissionStatus(): func refreshNotificationPermissionStatus()",
+   "-Mindbox MindboxSceneDelegate.window: @MainActor var window: UIWindow? [iOS introduced 13.0.0]"
+  ]
+ },
+ "2.14.3": {
+  "previous": "2.14.2",
+  "changes": [
+   "+Mindbox MindboxApp.configure(launchOptions:BGTasksNeeded:): @discardableResult static func configure(launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil, BGTasksNeeded: Bool = true) -> Bool [iOS introduced 11.0.0]",
+   "+Mindbox MindboxApp: final class MindboxApp [iOS introduced 11.0.0]",
+   "+MindboxLogger LogCategory.appDelegate: case appDelegate"
+  ]
+ },
+ "2.14.2": {
+  "previous": "2.14.1",
+  "changes": [
+   "+MindboxLogger LoggerDBConfig.batchSize: let batchSize: Int",
+   "+MindboxLogger LoggerDBConfig.dbSizeLimitKB: let dbSizeLimitKB: Int",
+   "+MindboxLogger LoggerDBConfig.default: static let `default`: LoggerDBConfig",
+   "+MindboxLogger LoggerDBConfig.lowWaterRatio: let lowWaterRatio: Double",
+   "+MindboxLogger LoggerDBConfig.maxDeleteFraction: let maxDeleteFraction: Double",
+   "+MindboxLogger LoggerDBConfig.minDeleteFraction: let minDeleteFraction: Double",
+   "+MindboxLogger LoggerDBConfig.trimCooldownSec: let trimCooldownSec: TimeInterval",
+   "+MindboxLogger LoggerDBConfig.writesPerTrimCheck: let writesPerTrimCheck: Int",
+   "+MindboxLogger LoggerDBConfig: struct LoggerDBConfig",
+   "-MindboxLogger MBLoggerCoreDataManager.deleteTenPercentOfAllOldRecords(): func deleteTenPercentOfAllOldRecords() throws",
+   "+MindboxLogger MBLoggerCoreDataManager.deleteOldestLogs(fraction:): func deleteOldestLogs(fraction: Double) throws",
+   "-MindboxLogger MBLoggerCoreDataManager.setUpAppLifeCycleObservers(): func setUpAppLifeCycleObservers() [iOSAppExtension isUnconditionallyUnavailable]"
+  ]
+ },
+ "2.14.1": {
+  "previous": "2.14.0",
+  "changes": [
+   "+MindboxLogger LogCategory.webViewInAppMessages: case webViewInAppMessages"
+  ]
+ },
+ "2.14.0": {
+  "previous": "2.13.4",
+  "changes": [
+   "+MindboxLogger Double.asReadableDateTime: var asReadableDateTime: String { get }",
+   "+MindboxLogger MBLoggerCoreDataManager.setImmediateWrite(_:): func setImmediateWrite(_ enabled: Bool = true)",
+   "+MindboxLogger MBLoggerCoreDataManager.setUpAppLifeCycleObservers(): func setUpAppLifeCycleObservers() [iOSAppExtension isUnconditionallyUnavailable]"
+  ]
+ },
+ "2.13.4": {
+  "previous": "2.13.3",
+  "changes": [
+   "+Mindbox MindboxAppDelegate.application(_:didFailToRegisterForRemoteNotificationsWithError:): @MainActor func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error)",
+   "+MindboxLogger LogCategory.pushTokenKeepalive: case pushTokenKeepalive"
+  ]
+ },
+ "2.13.3": {
+  "previous": "2.13.1",
+  "changes": [
+   "+MindboxLogger LogCategory.loggerDatabase: case loggerDatabase"
+  ]
+ },
+ "2.13.1": {
+  "previous": "2.13.0",
+  "changes": []
+ },
+ "2.13.0": {
+  "previous": "2.12.0",
+  "changes": []
+ },
+ "2.12.0": {
+  "previous": "2.11.2",
+  "changes": []
+ },
+ "2.11.2": {
+  "previous": "2.11.1",
+  "changes": [
+   "-Mindbox TimerManager.configurate(trackEvery:block:): func configurate(trackEvery seconds: TimeInterval?, block: (() -> ())?)",
+   "+Mindbox TimerManager.configurate(trackEvery:block:): func configurate(trackEvery seconds: TimeInterval?, block: (() -> Void)?)",
+   "-MindboxLogger MBLoggerCoreDataManager.delete(): func delete() throws",
+   "-MindboxLogger MBLoggerCoreDataManager.fetchPeriod(_:_:): func fetchPeriod(_ from: Date, _ to: Date) throws -> [LogMessage]",
+   "+MindboxLogger MBLoggerCoreDataManager.deleteTenPercentOfAllOldRecords(): func deleteTenPercentOfAllOldRecords() throws",
+   "+MindboxLogger MBLoggerCoreDataManager.fetchPeriod(_:_:ascending:): func fetchPeriod(_ from: Date, _ to: Date, ascending: Bool = true) throws -> [LogMessage]",
+   "-MindboxLogger NSManagedObjectContext.executePerformAndWait(_:): func executePerformAndWait(_ block: () throws -> Void) rethrows",
+   "+MindboxLogger NSManagedObjectContext.executePerformAndWait(_:): func executePerformAndWait<T>(_ block: () throws -> T) rethrows -> T"
+  ]
+ },
+ "2.11.1": {
+  "previous": "2.11.0",
+  "changes": [
+   "-Mindbox KeyedDecodingContainer.decodeIfPresentSafely(_:forKey:): func decodeIfPresentSafely<T>(_ type: T.Type, forKey key: KeyedDecodingContainer<K>.Key) throws -> T? where T : Decodable",
+   "-MindboxLogger MBLoggerCoreDataManager.create(message:timestamp:): func create(message: String, timestamp: Date) throws",
+   "+MindboxLogger MBLoggerCoreDataManager.create(message:timestamp:completion:): func create(message: String, timestamp: Date, completion: (() -> Void)? = nil)",
+   "+MindboxLogger NSManagedObjectContext.executePerformAndWait(_:): func executePerformAndWait(_ block: () throws -> Void) rethrows"
+  ]
+ },
+ "2.11.0": {
+  "previous": "2.10.2",
+  "changes": [
+   "-Minimum version: .iOS(.v10)",
+   "+Minimum version: .iOS(.v12)",
+   "-Mindbox TimerManager.shared: static let shared: TimerManager",
+   "-MindboxNotifications DeliveryService: class DeliveryService",
+   "-MindboxNotifications MBConfiguration.domain: let domain: String",
+   "-MindboxNotifications MBConfiguration.endpoint: let endpoint: String",
+   "-MindboxNotifications MBConfiguration.init(from:): init(from decoder: any Decoder) throws",
+   "-MindboxNotifications MBConfiguration.init(plistName:): init?(plistName: String)",
+   "-MindboxNotifications MBConfiguration.previousDeviceUUID: var previousDeviceUUID: String?",
+   "-MindboxNotifications MBConfiguration.previousInstallationId: var previousInstallationId: String?",
+   "-MindboxNotifications MBConfiguration.subscribeCustomerIfCreated: var subscribeCustomerIfCreated: Bool",
+   "-MindboxNotifications MBConfiguration: conforms to Swift.Decodable",
+   "-MindboxNotifications MBConfiguration: conforms to Swift.Encodable",
+   "-MindboxNotifications MBConfiguration: struct MBConfiguration",
+   "+MindboxNotifications MBAps.alert: let alert: MBApsAlert?",
+   "+MindboxNotifications MBAps.contentAvailable: let contentAvailable: Int?",
+   "+MindboxNotifications MBAps.init(from:): init(from decoder: any Decoder) throws",
+   "+MindboxNotifications MBAps.mutableContent: let mutableContent: Int?",
+   "+MindboxNotifications MBAps.sound: let sound: String?",
+   "+MindboxNotifications MBAps: conforms to Swift.Decodable",
+   "+MindboxNotifications MBAps: conforms to Swift.Encodable",
+   "+MindboxNotifications MBAps: struct MBAps",
+   "+MindboxNotifications MBApsAlert.body: let body: String?",
+   "+MindboxNotifications MBApsAlert.init(from:): init(from decoder: any Decoder) throws",
+   "+MindboxNotifications MBApsAlert.title: let title: String?",
+   "+MindboxNotifications MBApsAlert: conforms to Swift.Decodable",
+   "+MindboxNotifications MBApsAlert: conforms to Swift.Encodable",
+   "+MindboxNotifications MBApsAlert: struct MBApsAlert",
+   "+MindboxNotifications MBPushNotification.aps: let aps: MBAps?",
+   "+MindboxNotifications MBPushNotification.buttons: let buttons: [MBPushNotificationButton]?",
+   "+MindboxNotifications MBPushNotification.clickUrl: let clickUrl: String?",
+   "+MindboxNotifications MBPushNotification.imageUrl: let imageUrl: String?",
+   "+MindboxNotifications MBPushNotification.init(from:): init(from decoder: any Decoder) throws",
+   "+MindboxNotifications MBPushNotification.payload: let payload: String?",
+   "+MindboxNotifications MBPushNotification.uniqueKey: let uniqueKey: String?",
+   "+MindboxNotifications MBPushNotification: conforms to Swift.Decodable",
+   "+MindboxNotifications MBPushNotification: conforms to Swift.Encodable",
+   "+MindboxNotifications MBPushNotification: struct MBPushNotification",
+   "+MindboxNotifications MBPushNotificationButton.init(from:): init(from decoder: any Decoder) throws",
+   "+MindboxNotifications MBPushNotificationButton.text: let text: String?",
+   "+MindboxNotifications MBPushNotificationButton.uniqueKey: let uniqueKey: String?",
+   "+MindboxNotifications MBPushNotificationButton.url: let url: String?",
+   "+MindboxNotifications MBPushNotificationButton: conforms to Swift.Decodable",
+   "+MindboxNotifications MBPushNotificationButton: conforms to Swift.Encodable",
+   "+MindboxNotifications MBPushNotificationButton: struct MBPushNotificationButton",
+   "+MindboxNotifications MindboxNotificationContentProtocol.didReceive(notification:viewController:extensionContext:): func didReceive(notification: UNNotification, viewController: UIViewController, extensionContext: NSExtensionContext?)",
+   "+MindboxNotifications MindboxNotificationContentProtocol: conforms to MindboxPushNotificationProtocol",
+   "+MindboxNotifications MindboxNotificationContentProtocol: protocol MindboxNotificationContentProtocol : MindboxPushNotificationProtocol",
+   "+MindboxNotifications MindboxNotificationService.getMindboxPushData(userInfo:): func getMindboxPushData(userInfo: [AnyHashable : Any]) -> MBPushNotification?",
+   "+MindboxNotifications MindboxNotificationService.isMindboxPush(userInfo:): func isMindboxPush(userInfo: [AnyHashable : Any]) -> Bool",
+   "+MindboxNotifications MindboxNotificationService: conforms to MindboxNotificationContentProtocol",
+   "+MindboxNotifications MindboxNotificationService: conforms to MindboxNotificationServiceProtocol",
+   "+MindboxNotifications MindboxNotificationService: conforms to MindboxPushNotificationProtocol",
+   "+MindboxNotifications MindboxNotificationServiceProtocol.bestAttemptContent: var bestAttemptContent: UNMutableNotificationContent? { get set }",
+   "+MindboxNotifications MindboxNotificationServiceProtocol.contentHandler: var contentHandler: ((UNNotificationContent) -> Void)? { get set }",
+   "+MindboxNotifications MindboxNotificationServiceProtocol.didReceive(_:withContentHandler:): func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void)",
+   "+MindboxNotifications MindboxNotificationServiceProtocol.pushDelivered(_:): func pushDelivered(_ request: UNNotificationRequest)",
+   "+MindboxNotifications MindboxNotificationServiceProtocol.serviceExtensionTimeWillExpire(): func serviceExtensionTimeWillExpire()",
+   "+MindboxNotifications MindboxNotificationServiceProtocol: conforms to MindboxPushNotificationProtocol",
+   "+MindboxNotifications MindboxNotificationServiceProtocol: protocol MindboxNotificationServiceProtocol : MindboxPushNotificationProtocol",
+   "+MindboxNotifications MindboxPushNotificationProtocol.getMindboxPushData(userInfo:): func getMindboxPushData(userInfo: [AnyHashable : Any]) -> MBPushNotification?",
+   "+MindboxNotifications MindboxPushNotificationProtocol.isMindboxPush(userInfo:): func isMindboxPush(userInfo: [AnyHashable : Any]) -> Bool",
+   "+MindboxNotifications MindboxPushNotificationProtocol: protocol MindboxPushNotificationProtocol",
+   "+MindboxLogger LogCategory.migration: case migration"
+  ]
+ },
+ "2.10.2": {
+  "previous": "2.10.1",
+  "changes": []
+ },
+ "2.10.1": {
+  "previous": "2.10.0",
+  "changes": []
+ },
+ "2.10.0": {
+  "previous": "2.9.0",
+  "changes": [
+   "+Mindbox Date.asDateTimeWithSeconds: var asDateTimeWithSeconds: String { get }",
+   "+Mindbox DateTimeWithSeconds: conforms to Swift.Decodable",
+   "+Mindbox DateTimeWithSeconds: conforms to Swift.Encodable",
+   "+Mindbox DateTimeWithSeconds: final class DateTimeWithSeconds",
+   "+Mindbox DateTimeWithSeconds: inherits from MBDate"
+  ]
+ },
+ "2.9.0": {
+  "previous": "2.8.6",
+  "changes": []
+ },
+ "2.8.6": {
+  "previous": "2.8.5",
+  "changes": []
+ },
+ "2.8.5": {
+  "previous": "2.8.4",
+  "changes": []
+ },
+ "2.8.4": {
+  "previous": "2.8.3",
+  "changes": []
+ },
+ "2.8.3": {
+  "previous": "2.8.2",
+  "changes": [
+   "+Mindbox MBAps.alert: let alert: MBApsAlert?",
+   "+Mindbox MBAps.contentAvailable: let contentAvailable: Int?",
+   "+Mindbox MBAps.init(from:): init(from decoder: any Decoder) throws",
+   "+Mindbox MBAps.mutableContent: let mutableContent: Int?",
+   "+Mindbox MBAps.sound: let sound: String?",
+   "+Mindbox MBAps: conforms to Swift.Decodable",
+   "+Mindbox MBAps: conforms to Swift.Encodable",
+   "+Mindbox MBAps: struct MBAps",
+   "+Mindbox MBApsAlert.body: let body: String?",
+   "+Mindbox MBApsAlert.init(from:): init(from decoder: any Decoder) throws",
+   "+Mindbox MBApsAlert.title: let title: String?",
+   "+Mindbox MBApsAlert: conforms to Swift.Decodable",
+   "+Mindbox MBApsAlert: conforms to Swift.Encodable",
+   "+Mindbox MBApsAlert: struct MBApsAlert",
+   "+Mindbox MBPushNotification.aps: let aps: MBAps?",
+   "+Mindbox MBPushNotification.buttons: let buttons: [MBPushNotificationButton]?",
+   "+Mindbox MBPushNotification.clickUrl: let clickUrl: String?",
+   "+Mindbox MBPushNotification.imageUrl: let imageUrl: String?",
+   "+Mindbox MBPushNotification.init(from:): init(from decoder: any Decoder) throws",
+   "+Mindbox MBPushNotification.payload: let payload: String?",
+   "+Mindbox MBPushNotification.uniqueKey: let uniqueKey: String?",
+   "+Mindbox MBPushNotification: conforms to Swift.Decodable",
+   "+Mindbox MBPushNotification: conforms to Swift.Encodable",
+   "+Mindbox MBPushNotification: struct MBPushNotification",
+   "+Mindbox MBPushNotificationButton.init(from:): init(from decoder: any Decoder) throws",
+   "+Mindbox MBPushNotificationButton.text: let text: String?",
+   "+Mindbox MBPushNotificationButton.uniqueKey: let uniqueKey: String?",
+   "+Mindbox MBPushNotificationButton.url: let url: String?",
+   "+Mindbox MBPushNotificationButton: conforms to Swift.Decodable",
+   "+Mindbox MBPushNotificationButton: conforms to Swift.Encodable",
+   "+Mindbox MBPushNotificationButton: struct MBPushNotificationButton",
+   "+Mindbox Mindbox.getMindboxPushData(userInfo:): func getMindboxPushData(userInfo: [AnyHashable : Any]) -> MBPushNotification?",
+   "+Mindbox Mindbox.isMindboxPush(userInfo:): func isMindboxPush(userInfo: [AnyHashable : Any]) -> Bool"
+  ]
+ },
+ "2.8.2": {
+  "previous": "2.8.1",
+  "changes": []
+ },
+ "2.8.1": {
+  "previous": "2.8.0",
+  "changes": null
+ },
+ "2.8.0": {
+  "previous": "2.7.0",
+  "changes": null
+ },
+ "2.7.0": {
+  "previous": "2.6.4",
+  "changes": null
+ },
+ "2.6.4": {
+  "previous": "2.6.3",
+  "changes": null
+ },
+ "2.6.3": {
+  "previous": "2.6.1",
+  "changes": null
+ },
+ "2.6.1": {
+  "previous": "2.6.0",
+  "changes": null
+ },
+ "2.6.0": {
+  "previous": "2.5.0",
+  "changes": null
+ },
+ "2.5.0": {
+  "previous": "2.4.2",
+  "changes": null
+ },
+ "2.4.2": {
+  "previous": "2.4.1",
+  "changes": null
+ },
+ "2.4.1": {
+  "previous": "2.4.0",
+  "changes": null
+ },
+ "2.4.0": {
+  "previous": "2.3.0",
+  "changes": null
+ },
+ "2.3.0": {
+  "previous": "2.2.0",
+  "changes": null
+ },
+ "2.2.0": {
+  "previous": "2.1.5",
+  "changes": null
+ },
+ "2.1.5": {
+  "previous": "2.1.4",
+  "changes": null
+ },
+ "2.1.4": {
+  "previous": "2.1.3",
+  "changes": null
+ },
+ "2.1.3": {
+  "previous": "2.1.2",
+  "changes": null
+ },
+ "2.1.2": {
+  "previous": "2.1.1",
+  "changes": null
+ },
+ "2.1.1": {
+  "previous": "2.1.0",
+  "changes": null
+ },
+ "2.1.0": {
+  "previous": "2.0.1",
+  "changes": null
+ },
+ "2.0.1": {
+  "previous": "2.0.0",
+  "changes": null
+ },
+ "2.0.0": {
+  "previous": "1.3.3",
+  "changes": null
+ },
+ "1.3.3": {
+  "previous": "1.3.2",
+  "changes": null
+ },
+ "1.3.2": {
+  "previous": "1.3.1",
+  "changes": null
+ },
+ "1.3.1": {
+  "previous": "1.3.0",
+  "changes": null
+ },
+ "1.3.0": {
+  "previous": "1.2.0",
+  "changes": null
+ },
+ "1.2.0": {
+  "previous": "1.1.1",
+  "changes": null
+ },
+ "1.1.1": {
+  "previous": "1.1.0",
+  "changes": null
+ },
+ "1.1.0": {
+  "previous": "1.0.7",
+  "changes": null
+ },
+ "1.0.7": {
+  "previous": "1.0.6",
+  "changes": null
+ },
+ "1.0.6": {
+  "previous": "1.0.5",
+  "changes": null
+ },
+ "1.0.5": {
+  "previous": "1.0.4",
+  "changes": null
+ },
+ "1.0.4": {
+  "previous": "1.0.3",
+  "changes": null
+ },
+ "1.0.3": {
+  "previous": "1.0.2",
+  "changes": null
+ },
+ "1.0.2": {
+  "previous": "1.0.1",
+  "changes": null
+ },
+ "1.0.1": {
+  "previous": "1.0.0",
+  "changes": null
+ },
+ "1.0.0": {
+  "previous": "0.4.0",
+  "changes": null
+ }
+}
