@@ -17,7 +17,7 @@ struct Push {
     let userInfo: [AnyHashable: Any]
     let request: UNNotificationRequest
 
-    init(_ json: String) throws {
+    init(_ json: String, id: String = UUID().uuidString) throws {
         userInfo = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [AnyHashable: Any])
         let aps = try #require(userInfo["aps"] as? [String: Any])
         let alert = try #require(aps["alert"] as? [String: String])
@@ -25,31 +25,32 @@ struct Push {
         content.title = try #require(alert["title"])
         content.body = alert["body"] ?? ""
         content.userInfo = userInfo
-        request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
     }
 
-    static func withPicture(from server: PushServer) throws -> Push {
+    static func withPicture(from server: PushServer, callbacks: String = "null") throws -> Push {
         try Push("""
         {
           "aps": {"alert": {"title": "Sale", "body": "Up to 50%"}, "sound": "default", "mutable-content": 1, "content-available": 0},
           "clickUrl": "https://example.com/sale",
           "imageUrl": "https://\(server.host)\(picturePath)",
           "buttons": [],
-          "uniqueKey": "dc546afd-3e95-467d-bb1d-fcc56754b74b"
+          "uniqueKey": "dc546afd-3e95-467d-bb1d-fcc56754b74b",
+          "callbacks": \(callbacks)
         }
         """)
     }
 
-    static func withDeliveredUrl(to server: PushServer) throws -> Push {
+    static func withDeliveredUrl(to server: PushServer, path: String = deliveredPath, id: String = UUID().uuidString) throws -> Push {
         try Push("""
         {
           "aps": {"alert": {"title": "Your code", "body": "1234"}, "sound": "default", "mutable-content": 1, "content-available": 0},
           "clickUrl": "https://example.com",
           "buttons": [],
           "uniqueKey": "3f2a9c1e-7b4d-4e8a-9c21-5d6e7f809a1b",
-          "callbacks": {"deliveredUrl": "https://\(server.host)\(deliveredPath)"}
+          "callbacks": {"deliveredUrl": "https://\(server.host)\(path)"}
         }
-        """)
+        """, id: id)
     }
 }
 

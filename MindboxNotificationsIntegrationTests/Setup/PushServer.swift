@@ -113,7 +113,9 @@ private final class Network: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let server = request.url?.host.flatMap { host in Self.servers.withLock { $0[host] } }
-        guard let url = request.url, server?.receive(request, reply: { self.reply(to: url, with: $0) }) == true else {
+        var received = request
+        received.httpBody = request.sentBody
+        guard let url = request.url, server?.receive(received, reply: { self.reply(to: url, with: $0) }) == true else {
             fatalError("A request no server answers: \(request)")
         }
     }
