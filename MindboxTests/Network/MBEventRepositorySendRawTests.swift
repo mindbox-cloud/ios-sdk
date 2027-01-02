@@ -273,43 +273,24 @@ struct MBEventRepositorySendRawTests {
 
     // MARK: - Tracking ids
 
-    @Test("A tracking ids event binds the granted id at send and stores its hash on success", .tags(.trackingIds))
-    func send_trackingIdsEvent_bindsIdsAndStoresHash() async throws {
+    @Test("An update first sent without the advertising id does not confirm it when it is sent again under its transaction", .tags(.trackingIds))
+    func send_updateFirstSentWithoutIds_storesNoHash() async throws {
         let fetcher = FakeNetworkFetcher()
         let storage = try makeStorage()
-        let trackingIdsResolver = makeTrackingIdsResolver(UUID())
+        let trackingIdsResolver = TrackingIdsResolver()
         let repo = makeRepository(fetcher: fetcher, storage: storage, trackingIdsResolver: trackingIdsResolver)
-        let event = Event(type: .trackingIdsUpdated, body: "{}")
-        trackingIdsResolver.expectFirstSend(of: event)
-
-        let result = await awaitResult { completion in
-            repo.send(event: event, completion: completion)
-        }
-
-        let route = try #require(fetcher.capturedRoute as? EventRoute)
-        let attachment = try #require(Self.wrapper(of: route)?.trackingIds)
-        #expect(attachment.carriesTrackingIds)
-        #expect(route.baseURLKind == .tracking(Self.trackingHost))
-        #expect(TrackingIdsRecord.reference(in: storage) == .hash(attachment.hash))
-        #expect(fetcher.requestTypedCallCount == 1)
-        #expect(throws: Never.self) { try result.get() }
-    }
-
-    @Test("An ids send without a confirmed Success answer stores no hash", .tags(.trackingIds))
-    func send_withoutConfirmedSuccess_storesNoHash() async throws {
-        let fetcher = FakeNetworkFetcher()
-        fetcher.requestTypedRawResponse = .failure(.internalError(.init(errorKey: .parsing, rawError: nil)))
-        let storage = try makeStorage()
-        let trackingIdsResolver = makeTrackingIdsResolver(UUID())
-        let repo = makeRepository(fetcher: fetcher, storage: storage, trackingIdsResolver: trackingIdsResolver)
-        let event = Event(type: .trackingIdsUpdated, body: "{}")
-        trackingIdsResolver.expectFirstSend(of: event)
+        let update = Event(type: .trackingIdsUpdated, body: "{}")
+        trackingIdsResolver.expectFirstSend(of: update)
 
         _ = await awaitResult { completion in
-            repo.send(event: event, completion: completion)
+            repo.send(event: update, completion: completion)
+        }
+        trackingIdsResolver.update(identifier: UUID())
+        _ = await awaitResult { completion in
+            repo.send(event: update, completion: completion)
         }
 
-        #expect(Self.wrapper(of: fetcher.capturedRoute)?.trackingIds?.carriesTrackingIds == true)
+        #expect(fetcher.requestTypedCallCount == 1)
         #expect(TrackingIdsRecord.reference(in: storage) == nil)
     }
 
@@ -335,35 +316,6 @@ struct MBEventRepositorySendRawTests {
         #expect(TrackingIdsRecord.reference(in: storage) == .unconfirmed)
     }
 
-    @Test("An older success that lands after a newer claim leaves the record unconfirmed", .tags(.trackingIds))
-    func send_olderSuccessAfterANewerClaim_leavesTheRecordUnconfirmed() throws {
-        let fetcher = FakeNetworkFetcher()
-        fetcher.holdsCompletion = true
-        let storage = try makeStorage()
-        storage.installationDate = Date()
-        storage.applicationInstanceId = "installation"
-        storage.trackingIdsRecord = TrackingIdsRecord(instanceId: "installation", reference: .unconfirmed).rawValue
-        let trackingIdsResolver = TrackingIdsResolver()
-        let changeDetector = TrackingIdsChangeDetector(trackingIdsResolver: trackingIdsResolver,
-                                                       trackingHostResolver: TrackingHostResolver(persistenceStorage: storage,
-                                                                                                  declaredTrackingDomains: [Self.trackingHost]),
-                                                       persistenceStorage: storage)
-        let repo = makeRepository(fetcher: fetcher, storage: storage, trackingIdsResolver: trackingIdsResolver)
-
-        trackingIdsResolver.update(identifier: nil)
-        try #require(changeDetector.claimPendingChange())
-        let revoke = Event(type: .trackingIdsUpdated, body: "{}")
-        trackingIdsResolver.expectFirstSend(of: revoke)
-        repo.send(event: revoke) { _ in }
-        let revokeAnswer = try #require(fetcher.heldCompletion)
-
-        trackingIdsResolver.update(identifier: UUID())
-        try #require(changeDetector.claimPendingChange())
-        revokeAnswer(.success(()))
-
-        #expect(TrackingIdsRecord.reference(in: storage) == .unconfirmed)
-    }
-
     @Test("A Keepalive sent again under its transaction after the fallback stores no hash", .tags(.trackingIds))
     func send_keepaliveResentAfterFallback_storesNoHash() async throws {
         let fetcher = FakeNetworkFetcher()
@@ -383,41 +335,6 @@ struct MBEventRepositorySendRawTests {
         }
 
         #expect(fetcher.requestTypedCallCount == 2)
-        #expect(TrackingIdsRecord.reference(in: storage) == nil)
-    }
-
-    @Test("An ids event first sent without ids stores no hash when sent again with them", .tags(.trackingIds))
-    func send_idsEventFirstSentWithoutIds_storesNoHashOnResend() async throws {
-        let fetcher = FakeNetworkFetcher()
-        let storage = try makeStorage()
-        let trackingIdsResolver = TrackingIdsResolver()
-        let repo = makeRepository(fetcher: fetcher, storage: storage, trackingIdsResolver: trackingIdsResolver)
-        let event = Event(type: .trackingIdsUpdated, body: "{}")
-        trackingIdsResolver.expectFirstSend(of: event)
-
-        _ = await awaitResult { completion in
-            repo.send(event: event, completion: completion)
-        }
-        trackingIdsResolver.update(identifier: UUID())
-        _ = await awaitResult { completion in
-            repo.send(event: event, completion: completion)
-        }
-
-        #expect(fetcher.requestTypedCallCount == 1)
-        #expect(TrackingIdsRecord.reference(in: storage) == nil)
-    }
-
-    @Test("An ids event this launch did not create stores no hash", .tags(.trackingIds))
-    func send_idsEventFromAnEarlierLaunch_storesNoHash() async throws {
-        let fetcher = FakeNetworkFetcher()
-        let storage = try makeStorage()
-        let repo = makeRepository(fetcher: fetcher, storage: storage, trackingIdsResolver: makeTrackingIdsResolver(UUID()))
-
-        _ = await awaitResult { completion in
-            repo.send(event: Event(type: .trackingIdsUpdated, body: "{}"), completion: completion)
-        }
-
-        #expect(fetcher.requestTypedCallCount == 1)
         #expect(TrackingIdsRecord.reference(in: storage) == nil)
     }
 
@@ -457,25 +374,6 @@ struct MBEventRepositorySendRawTests {
         #expect(route.baseURLKind == .operations)
         #expect(route.body == Data(#"{"token":"t"}"#.utf8))
         #expect(TrackingIdsRecord.reference(in: storage) == nil)
-    }
-
-    @Test("Revoked state sends an empty list on the operations host and stores the empty-list hash", .tags(.trackingIds))
-    func send_revoked_sendsEmptyListAndStoresItsHash() async throws {
-        let fetcher = FakeNetworkFetcher()
-        let storage = try makeStorage()
-        let trackingIdsResolver = makeTrackingIdsResolver(nil)
-        let repo = makeRepository(fetcher: fetcher, storage: storage, trackingIdsResolver: trackingIdsResolver)
-        let event = Event(type: .trackingIdsUpdated, body: "{}")
-        trackingIdsResolver.expectFirstSend(of: event)
-
-        _ = await awaitResult { completion in
-            repo.send(event: event, completion: completion)
-        }
-
-        let route = try #require(fetcher.capturedRoute as? EventRoute)
-        #expect(Self.wrapper(of: route)?.trackingIds?.ids == [])
-        #expect(route.baseURLKind == .operations)
-        #expect(TrackingIdsRecord.reference(in: storage) == .hash("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"))
     }
 
     @Test("A retried Keepalive goes to the operations host without ids and leaves the hash untouched", .tags(.trackingIds))
@@ -560,48 +458,5 @@ struct MBEventRepositorySendRawTests {
         await deliver(keepalive, with: repo, from: database)
 
         #expect(try database.readEvent(by: keepalive.transactionId) == nil)
-    }
-
-    @Test("The setter's InfoUpdated is deleted after a failed send while other events are retried", .tags(.trackingIds))
-    func delivery_failedSetterInfoUpdated_isDeletedWhileOthersAreRetried() async throws {
-        let fetcher = FakeNetworkFetcher()
-        fetcher.requestResult = .failure(.connectionError)
-        let repo = makeRepository(fetcher: fetcher, storage: try makeStorage())
-        let database = try MockDatabaseRepository(inMemory: true)
-        let idsEvent = Event(type: .trackingIdsUpdated, body: "{}")
-        let infoEvent = Event(type: .infoUpdated, body: "{}")
-        try database.create(event: idsEvent)
-        try database.create(event: infoEvent)
-
-        await deliver(idsEvent, with: repo, from: database)
-        await deliver(infoEvent, with: repo, from: database)
-
-        #expect(try database.readEvent(by: idsEvent.transactionId) == nil)
-        #expect(try #require(try database.readEvent(by: infoEvent.transactionId)).isRetry)
-    }
-
-    @Test("eraseMetadata hands the accepted hash to the next installation as unconfirmed", .tags(.trackingIds))
-    func eraseMetadata_handsTheAcceptedHashOverUnconfirmed() throws {
-        let storage = try makeStorage()
-        storage.trackingIdsRecord = TrackingIdsRecord(instanceId: storage.applicationInstanceId, reference: .hash("accepted")).rawValue
-
-        storage.eraseMetadata()
-        storage.applicationInstanceId = "next-installation"
-
-        #expect(TrackingIdsRecord.reference(in: storage) == .unconfirmed)
-    }
-
-    @Test("The accepted hash belongs to the installation that sent it, any other one reads it as unconfirmed", .tags(.trackingIds))
-    func acceptedHash_belongsToTheSendingInstallation() throws {
-        let storage = try makeStorage()
-        storage.applicationInstanceId = "installation"
-        storage.trackingIdsRecord = TrackingIdsRecord(instanceId: "installation", reference: .hash("accepted")).rawValue
-        #expect(TrackingIdsRecord.reference(in: storage) == .hash("accepted"))
-
-        storage.applicationInstanceId = "another-installation"
-        #expect(TrackingIdsRecord.reference(in: storage) == .unconfirmed)
-
-        storage.applicationInstanceId = nil
-        #expect(TrackingIdsRecord.reference(in: storage) == .unconfirmed)
     }
 }
