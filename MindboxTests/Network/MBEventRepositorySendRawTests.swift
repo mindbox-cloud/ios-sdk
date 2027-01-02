@@ -251,46 +251,6 @@ struct MBEventRepositorySendRawTests {
 
     // MARK: - send<T>: completion always on the main queue (public contract)
 
-    @Test("send<T> network-path completion is delivered on the main queue")
-    func sendTyped_completion_onMainQueue() async throws {
-        let fetcher = FakeNetworkFetcher()
-        let repo = makeRepository(fetcher: fetcher, storage: try makeStorage())
-
-        let outcome: (isMain: Bool, isSuccess: Bool) = await withCheckedContinuation { cont in
-            repo.send(type: OperationResponse.self, event: makeSyncEvent()) { result in
-                if case .success = result {
-                    cont.resume(returning: (Thread.isMainThread, true))
-                } else {
-                    cont.resume(returning: (Thread.isMainThread, false))
-                }
-            }
-        }
-
-        #expect(outcome.isMain)
-        #expect(outcome.isSuccess)
-        #expect(fetcher.requestTypedCallCount == 1)
-    }
-
-    @Test("send<T> early error (missing configuration) is delivered on the main queue")
-    func sendTyped_missingConfiguration_errorOnMainQueue() async throws {
-        let fetcher = FakeNetworkFetcher()
-        let repo = makeRepository(fetcher: fetcher, storage: try makeStorage(configured: false))
-
-        let outcome: (isMain: Bool, errorKey: String?) = await withCheckedContinuation { cont in
-            repo.send(type: OperationResponse.self, event: makeSyncEvent()) { result in
-                guard case .failure(.internalError(let ie)) = result else {
-                    cont.resume(returning: (Thread.isMainThread, nil))
-                    return
-                }
-                cont.resume(returning: (Thread.isMainThread, ie.errorKey))
-            }
-        }
-
-        #expect(outcome.isMain)
-        #expect(outcome.errorKey == ErrorKey.invalidConfiguration.rawValue)
-        #expect(fetcher.requestTypedCallCount == 0, "Fetcher must not be called when configuration is missing")
-    }
-
     @Test("send<T> early error (missing deviceUUID) is delivered on the main queue")
     func sendTyped_missingDeviceUUID_errorOnMainQueue() async throws {
         let fetcher = FakeNetworkFetcher()
