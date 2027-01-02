@@ -129,13 +129,15 @@ final class App {
         let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         var observation: NSKeyValueObservation?
         let _: Void = try await callback(what) { done in
-            observation = delivery.observe(\.stateObserver, options: .initial) { @Sendable _, _ in
+            let check = { @Sendable in
                 DispatchQueue.global().async {
                     if isDone(delivery.state) {
                         done(())
                     }
                 }
             }
+            observation = delivery.observe(\.stateObserver) { @Sendable _, _ in check() }
+            check()
         }
         observation?.invalidate()
     }
