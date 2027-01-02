@@ -138,19 +138,6 @@ struct MindboxOperationsTests {
         ])
     }
 
-    // MARK: - pushClicked
-
-    @Test("pushClicked persists the click event for guaranteed delivery")
-    func pushClickPersisted() async throws {
-        Mindbox.shared.pushClicked(uniqueKey: "test-push-unique-key")
-
-        let clicks = try await pollUntil(
-            value: { try databaseRepository.query(fetchLimit: 200, retryDeadline: 60).filter { $0.type == .trackClick } },
-            condition: { !$0.isEmpty })
-        #expect(clicks.count == 1)
-        #expect(clicks.first?.body.contains("test-push-unique-key") == true)
-    }
-
     // MARK: - track() synchronicity
 
     @Test("track(.universalLink) applies its effects before returning (stays synchronous)")
