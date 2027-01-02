@@ -127,7 +127,7 @@ final class Network: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let url = request.url else { return }
-        let received = ServerRequest(url: url, headers: request.allHTTPHeaderFields ?? [:], data: Self.body(of: request))
+        let received = ServerRequest(url: url, headers: request.allHTTPHeaderFields ?? [:], data: request.sentBody)
         let endpoint = received.isConfig ? received.name : received.endpoint ?? ""
         guard received.isConfig || received.isOperation,
               let server = Self.servers.withLock({ $0[endpoint] }) else {
@@ -142,17 +142,4 @@ final class Network: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
-
-    private static func body(of request: URLRequest) -> Data {
-        var data = request.httpBody ?? Data()
-        if let stream = request.httpBodyStream {
-            stream.open()
-            defer { stream.close() }
-            var buffer = [UInt8](repeating: 0, count: 65_536)
-            while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
-                data.append(buffer, count: count)
-            }
-        }
-        return data
-    }
 }

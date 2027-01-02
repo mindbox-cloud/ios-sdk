@@ -14,7 +14,5 @@ extension Tag {
 
     // MARK: Subject areas
 
-    @Tag static var notificationService: Self
-
     @Tag static var pushDeliveryConfirmation: Self
 }

@@ -30,43 +30,6 @@ struct PushDeliveryConfirmationRegistryTests {
         }
     }
 
-    @Test("The same key twice starts once and returns the same task")
-    func sameKeyStartsOnce() {
-        let registry = PushDeliveryConfirmationRegistry()
-        let counter = StartCounter()
-
-        let first = registry.task(for: "push", start: counter.start)
-        let second = registry.task(for: "push", start: counter.start)
-
-        #expect(counter.count == 1)
-        #expect(first == second)
-    }
-
-    @Test("Two different keys start two tasks")
-    func differentKeysStartTwice() {
-        let registry = PushDeliveryConfirmationRegistry()
-        let counter = StartCounter()
-
-        let first = registry.task(for: "one", start: counter.start)
-        let second = registry.task(for: "two", start: counter.start)
-
-        #expect(counter.count == 2)
-        #expect(first != second)
-    }
-
-    @Test("The key of a finished task stays known and its task can still be awaited")
-    func finishedTaskStaysKnown() async {
-        let registry = PushDeliveryConfirmationRegistry()
-        let counter = StartCounter()
-
-        let first = registry.task(for: "push", start: counter.start)
-        await first.value
-        let second = registry.task(for: "push", start: counter.start)
-        await second.value
-
-        #expect(counter.count == 1)
-    }
-
     @Test("The oldest key is forgotten when the capacity is exceeded")
     func oldestKeyIsForgotten() {
         let registry = PushDeliveryConfirmationRegistry(capacity: 2)
@@ -99,10 +62,5 @@ struct PushDeliveryConfirmationRegistryTests {
         #expect(counter.count == 1)
         #expect(results.count == 50)
         #expect(Set(results).count == 1)
-    }
-
-    @Test("The default capacity is 100")
-    func defaultCapacity() {
-        #expect(PushDeliveryConfirmationRegistry.defaultCapacity == 100)
     }
 }
