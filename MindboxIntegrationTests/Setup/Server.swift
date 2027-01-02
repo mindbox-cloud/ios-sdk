@@ -34,9 +34,20 @@ struct ServerRequest: Sendable {
 }
 
 final class Server: Sendable {
+    enum Failure: Sendable {
+        case status(Int)
+        case noConnection
+    }
+
+    fileprivate enum Reply {
+        case json(String)
+        case failure(Failure)
+    }
+
     private struct State {
         var received: [ServerRequest] = []
         var answers: [String: String] = [:]
+        var failures: [String: [Failure]] = [:]
         var waiting: [@Sendable ([ServerRequest]) -> Bool] = []
         var held: [String: [@Sendable () -> Void]] = [:]
         var isDown = false
@@ -59,6 +70,10 @@ final class Server: Sendable {
 
     func answer(_ operation: String, with json: String) {
         state.withLock { $0.answers[operation] = json }
+    }
+
+    func fail(_ operation: String, with failures: [Failure]) {
+        state.withLock { $0.failures[operation] = failures }
     }
 
     func holdAnswers(to operation: String) {
@@ -92,22 +107,26 @@ final class Server: Sendable {
         }
     }
 
-    fileprivate func receive(_ request: ServerRequest, answer: @escaping @Sendable (_ status: Int, _ json: String) -> Void) {
+    fileprivate func receive(_ request: ServerRequest, answer: @escaping @Sendable (Reply) -> Void) {
         let reply: (@Sendable () -> Void)? = state.withLock { state in
             state.received.append(request)
             let received = state.received
             state.waiting.removeAll { $0(received) }
             guard !state.isDown else {
-                return { answer(503, "") }
+                return { answer(.failure(.status(503))) }
+            }
+            if let failure = state.failures[request.name]?.first {
+                state.failures[request.name]?.removeFirst()
+                return { answer(.failure(failure)) }
             }
             guard let json = state.answers[request.name] ?? (request.isOperation ? #"{"status":"Success"}"# : nil) else {
-                return { answer(404, "") }
+                return { answer(.failure(.status(404))) }
             }
             guard state.held[request.name] == nil else {
-                state.held[request.name]?.append { answer(200, json) }
+                state.held[request.name]?.append { answer(.json(json)) }
                 return nil
             }
-            return { answer(200, json) }
+            return { answer(.json(json)) }
         }
         reply?()
     }
@@ -135,12 +154,20 @@ final class Network: URLProtocol, @unchecked Sendable {
               let server = Self.servers.withLock({ $0[endpoint] }) else {
             fatalError("A request no server answers: \(url)")
         }
-        server.receive(received) { status, json in
-            guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else { return }
-            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            self.client?.urlProtocol(self, didLoad: Data(json.utf8))
-            self.client?.urlProtocolDidFinishLoading(self)
+        server.receive(received) { reply in
+            switch reply {
+            case let .json(json): self.answer(url, status: 200, text: json)
+            case let .failure(.status(status)): self.answer(url, status: status, text: "")
+            case .failure(.noConnection): self.client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            }
         }
+    }
+
+    private func answer(_ url: URL, status: Int, text: String) {
+        guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(text.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}

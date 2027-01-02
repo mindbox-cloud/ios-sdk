@@ -21,6 +21,7 @@ final class App {
     let server = Server()
     private let permission = NotificationPermission()
     private let appGroup: String
+    private let pauseBeforeResending: TimeInterval?
     private var hasAskedForConfig = false
     private var readConfigs = CurrentValueSubject<Int, Never>(0)
     private var countOfReadConfigs: AnyCancellable?
@@ -30,13 +31,14 @@ final class App {
         case sharedWithPushExtension
     }
 
-    init(folder: Folder = .ofItsOwn) async throws {
+    init(folder: Folder = .ofItsOwn, pauseBeforeResending: TimeInterval? = nil) async throws {
         LogFolder.letItBeRead()
         _ = Self.sessionBeforeAnySDK
         let previous = Self.running
         Self.running = nil
         try await previous?.stop()
 
+        self.pauseBeforeResending = pauseBeforeResending
         Self.installedCount += 1
         endpoint = "integration-\(Self.installedCount)"
         appGroup = switch folder {
@@ -57,9 +59,12 @@ final class App {
         set { permission.isGranted = newValue }
     }
 
-    func launch(operationsDomain: String? = nil) throws {
+    func launch(endpoint: String? = nil, operationsDomain: String? = nil) throws {
+        if let endpoint {
+            Network.connect(server, endpoint: endpoint)
+        }
         Mindbox.shared.initialization(configuration: try MBConfiguration(
-            endpoint: endpoint,
+            endpoint: endpoint ?? self.endpoint,
             domain: "api.example.com",
             operationsDomain: operationsDomain
         ))
@@ -84,6 +89,12 @@ final class App {
         assemble()
     }
 
+    func storeCalledOperations() async throws {
+        let _: Void = try await callback("the end of the operations already called") { done in
+            Mindbox.shared.executeSyncOperation(operationSystemName: "Integration.Stop", json: "") { @Sendable _ in done(()) }
+        }
+    }
+
     func becomeActive() {
         hasAskedForConfig = true
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -101,6 +112,16 @@ final class App {
         MBInject.mode = .standard
         MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
         MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable [permission] in permission }
+        if let pauseBeforeResending {
+            MBInject.container.register(GuaranteedDeliveryManager.self) { @Sendable in
+                GuaranteedDeliveryManager(
+                    persistenceStorage: DI.injectOrFail(PersistenceStorage.self),
+                    databaseRepository: DI.injectOrFail(DatabaseRepositoryProtocol.self),
+                    eventRepository: DI.injectOrFail(EventRepository.self),
+                    retryDeadline: pauseBeforeResending
+                )
+            }
+        }
         forgetSession()
         hasAskedForConfig = false
         countConfigs()
@@ -110,9 +131,7 @@ final class App {
     private func stop() async throws {
         try await finishStart()
         try await finishReadingConfig()
-        let _: Void = try await callback("the end of the operations already called") { done in
-            Mindbox.shared.executeSyncOperation(operationSystemName: "Integration.Stop", json: "") { @Sendable _ in done(()) }
-        }
+        try await storeCalledOperations()
         let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         delivery.canScheduleOperations = false
         delivery.cancelAllOperations(restartsRequestedPass: false)

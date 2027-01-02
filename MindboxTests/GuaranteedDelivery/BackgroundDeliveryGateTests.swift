@@ -25,89 +25,38 @@ struct BackgroundDeliveryGateTests {
         }
     }
 
-    private let finishes = Finishes()
-
-    private func makeGate() -> BackgroundDeliveryGate {
-        let finishes = finishes
-        return BackgroundDeliveryGate { finishes.append($0) }
+    enum Signal: Sendable {
+        case events(Bool)
+        case confirmations
+        case now(Bool)
     }
 
-    @Test("Only the event queue finished: the task is not completed")
-    func eventsOnlyDoNotFinish() {
-        let gate = makeGate()
+    @Test("The system hears once that the background work is over: when both queues are done, with the result of the events, or at once when the time is up", arguments: [
+        ([.events(true)], []),
+        ([.confirmations], []),
+        ([.events(true), .confirmations], [true]),
+        ([.events(false), .confirmations], [false]),
+        ([.confirmations, .events(true)], [true]),
+        ([.confirmations, .events(false)], [false]),
+        ([.events(true), .events(false), .confirmations, .events(false), .confirmations], [true]),
+        ([.now(false)], [false]),
+        ([.events(true), .now(false)], [false]),
+        ([.events(true), .now(false), .confirmations, .now(true), .events(true)], [false]),
+        ([.now(false), .events(true), .confirmations], [false])
+    ] as [([Signal], [Bool])])
+    func systemHearsOnce(signals: [Signal], expected: [Bool]) {
+        let finishes = Finishes()
+        let gate = BackgroundDeliveryGate { finishes.append($0) }
 
-        gate.eventsFinished(success: true)
+        for signal in signals {
+            switch signal {
+            case let .events(success): gate.eventsFinished(success: success)
+            case .confirmations: gate.confirmationsFinished()
+            case let .now(success): gate.finishNow(success: success)
+            }
+        }
 
-        #expect(finishes.values.isEmpty)
-    }
-
-    @Test("Only the confirmation queue finished: the task is not completed")
-    func confirmationsOnlyDoNotFinish() {
-        let gate = makeGate()
-
-        gate.confirmationsFinished()
-
-        #expect(finishes.values.isEmpty)
-    }
-
-    @Test("Events then confirmations: finished once with the success of the event queue", arguments: [true, false])
-    func eventsThenConfirmations(success: Bool) {
-        let gate = makeGate()
-
-        gate.eventsFinished(success: success)
-        gate.confirmationsFinished()
-
-        #expect(finishes.values == [success])
-    }
-
-    @Test("Confirmations then events: finished once with the success of the event queue", arguments: [true, false])
-    func confirmationsThenEvents(success: Bool) {
-        let gate = makeGate()
-
-        gate.confirmationsFinished()
-        gate.eventsFinished(success: success)
-
-        #expect(finishes.values == [success])
-    }
-
-    @Test("A second signal of the event queue with another value changes nothing")
-    func secondEventsSignalIgnored() {
-        let gate = makeGate()
-
-        gate.eventsFinished(success: true)
-        gate.eventsFinished(success: false)
-        gate.confirmationsFinished()
-        gate.eventsFinished(success: false)
-        gate.confirmationsFinished()
-
-        #expect(finishes.values == [true])
-    }
-
-    @Test("finishNow(false) finishes at once and later signals do nothing")
-    func finishNowFinishesAtOnce() {
-        let gate = makeGate()
-
-        gate.eventsFinished(success: true)
-        gate.finishNow(success: false)
-        gate.confirmationsFinished()
-        gate.finishNow(success: true)
-        gate.eventsFinished(success: true)
-
-        #expect(finishes.values == [false])
-    }
-
-    @Test("finishNow before any signal finishes at once")
-    func finishNowBeforeSignals() {
-        let gate = makeGate()
-
-        gate.finishNow(success: false)
-
-        #expect(finishes.values == [false])
-
-        gate.eventsFinished(success: true)
-        gate.confirmationsFinished()
-
-        #expect(finishes.values == [false])
+        #expect(finishes.values == expected)
     }
 
     @Test("K22: signals from many threads at once finish the task exactly once")
