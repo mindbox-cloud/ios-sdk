@@ -23,7 +23,7 @@ struct Push {
         let alert = try #require(aps["alert"] as? [String: String])
         let content = UNMutableNotificationContent()
         content.title = try #require(alert["title"])
-        content.body = try #require(alert["body"])
+        content.body = alert["body"] ?? ""
         content.userInfo = userInfo
         request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
     }
@@ -92,16 +92,6 @@ extension Push {
         case .current: return try Push("{\"aps\": {\(alert)}, \(fields)}")
         case .old: return try Push("{\"aps\": {\(alert), \(fields)}}")
         }
-    }
-
-    static func ofAnotherService() throws -> Push {
-        try Push("""
-        {
-          "aps": {"alert": {"title": "New message", "body": "Hello"}, "mutable-content": 1},
-          "gcm.message_id": "1798842027275",
-          "google.c.a.e": "1"
-        }
-        """)
     }
 }
 
