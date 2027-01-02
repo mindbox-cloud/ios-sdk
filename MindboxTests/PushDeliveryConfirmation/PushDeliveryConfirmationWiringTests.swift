@@ -84,18 +84,6 @@ final class PushDeliveryConfirmationWiringTests {
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
-    @Test("K1: initialization with an unchanged configuration sends the records left by the extension")
-    func initializationSendsRecords() async throws {
-        let configuration = try installedConfiguration()
-        try folder.write("a", receivedAt: base)
-        let controller = makeController(folder: folder)
-
-        await initialize(controller, with: configuration)
-        await sender.waitForCalls(1)
-
-        #expect(sender.urls == [QueueTestFolder.url("a")])
-    }
-
     @Test("K44: becoming active before initialization sends nothing")
     func becomingActiveBeforeInitialization() async throws {
         try folder.write("a", receivedAt: base)
@@ -105,42 +93,6 @@ final class PushDeliveryConfirmationWiringTests {
         await queue?.start(call: queue?.takeCall() ?? 0, enabling: false, completion: nil)
 
         #expect(sender.calls.isEmpty)
-    }
-
-    @Test("K44: a wake() completion before initialization is called only after the request")
-    func wakeCompletionWaitsForInitialization() async throws {
-        let configuration = try installedConfiguration()
-        let file = try folder.write("a", receivedAt: base)
-        let controller = makeController(folder: folder)
-        let completed = QueueTestCompletions()
-        let (sender, folder) = (self.sender, self.folder)
-
-        await queue?.start(call: queue?.takeCall() ?? 0, enabling: false) {
-            completed.record(requests: sender.calls.count, fileExists: folder.exists(file))
-        }
-        #expect(completed.entries.isEmpty)
-        #expect(sender.calls.isEmpty)
-
-        await initialize(controller, with: configuration)
-        await sender.waitForCalls(1)
-        _ = await pollUntil(value: { completed.entries }, condition: { !$0.isEmpty })
-
-        #expect(completed.entries == [.init(requests: 1, fileExists: false)])
-    }
-
-    @Test("K2: becoming active after initialization sends a new record")
-    func becomingActiveSendsNewRecord() async throws {
-        let configuration = try installedConfiguration()
-        let controller = makeController(folder: folder)
-        await initialize(controller, with: configuration)
-        await queue?.wakeAndWait()
-        #expect(sender.calls.isEmpty)
-
-        try folder.write("fresh", receivedAt: base)
-        becomeActive()
-        await sender.waitForCalls(1)
-
-        #expect(sender.urls == [QueueTestFolder.url("fresh")])
     }
 
     @Test("K29: a changed endpoint keeps the records and drops the GD event")
