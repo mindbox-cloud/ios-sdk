@@ -201,4 +201,16 @@ struct PushDeliveryConfirmationQueueExtensionTests {
         #expect(sender.calls.count == 1)
         #expect(clock.sleeps.isEmpty)
     }
+
+    @Test("A pause the server asked the extension for is over by the time the app is opened: the app sends at once")
+    func extensionThrottleOfLongAgoIsOver() async throws {
+        let queue = makeQueue()
+        try folder.write("a", receivedAt: base - 1000, lastStatusCode: 429, lastAttemptAt: base + 1000)
+        clock.advance(by: 300)
+
+        await queue.enableAndWait()
+
+        #expect(sender.calls.count == 1)
+        #expect(clock.sleeps.isEmpty)
+    }
 }

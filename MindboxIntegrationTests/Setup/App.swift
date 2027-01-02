@@ -5,6 +5,7 @@
 //  Copyright © 2027 Mindbox. All rights reserved.
 //
 
+import Combine
 import Synchronization
 import Testing
 import UIKit
@@ -20,6 +21,9 @@ final class App {
     let server = Server()
     private let permission = NotificationPermission()
     private let appGroup: String
+    private var hasAskedForConfig = false
+    private var readConfigs = CurrentValueSubject<Int, Never>(0)
+    private var countOfReadConfigs: AnyCancellable?
 
     enum Folder {
         case ofItsOwn
@@ -27,6 +31,7 @@ final class App {
     }
 
     init(folder: Folder = .ofItsOwn) async throws {
+        LogFolder.letItBeRead()
         _ = Self.sessionBeforeAnySDK
         let previous = Self.running
         Self.running = nil
@@ -80,6 +85,7 @@ final class App {
     }
 
     func becomeActive() {
+        hasAskedForConfig = true
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
@@ -96,17 +102,40 @@ final class App {
         MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
         MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable [permission] in permission }
         forgetSession()
+        hasAskedForConfig = false
+        countConfigs()
         Mindbox.shared.assembly()
     }
 
     private func stop() async throws {
         try await finishStart()
+        try await finishReadingConfig()
         let _: Void = try await callback("the end of the operations already called") { done in
             Mindbox.shared.executeSyncOperation(operationSystemName: "Integration.Stop", json: "") { @Sendable _ in done(()) }
         }
         let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         delivery.canScheduleOperations = false
         delivery.cancelAllOperations(restartsRequestedPass: false)
+    }
+
+    private func finishReadingConfig() async throws {
+        guard hasAskedForConfig else { return }
+        try await waitForConfig(1)
+    }
+
+    private func countConfigs() {
+        readConfigs = CurrentValueSubject(0)
+        countOfReadConfigs = NotificationCenter.default.publisher(for: .mobileConfigDownloadConcluded)
+            .scan(0) { @Sendable count, _ in count + 1 }
+            .subscribe(readConfigs)
+    }
+
+    private func waitForConfig(_ number: Int) async throws {
+        var reading: AnyCancellable?
+        let _: Void = try await callback("the end of the reading of config \(number)") { done in
+            reading = readConfigs.first { @Sendable in $0 >= number }.sink { @Sendable _ in done(()) }
+        }
+        reading?.cancel()
     }
 
     private func finishStart() async throws {
@@ -129,13 +158,15 @@ final class App {
         let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         var observation: NSKeyValueObservation?
         let _: Void = try await callback(what) { done in
-            observation = delivery.observe(\.stateObserver, options: .initial) { @Sendable _, _ in
+            let check = { @Sendable in
                 DispatchQueue.global().async {
                     if isDone(delivery.state) {
                         done(())
                     }
                 }
             }
+            observation = delivery.observe(\.stateObserver) { @Sendable _, _ in check() }
+            check()
         }
         observation?.invalidate()
     }
