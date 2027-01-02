@@ -61,6 +61,7 @@
 		3333C1A12681D3CF00B60D84 /* MindboxNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3333C1982681D3CF00B60D84 /* MindboxNotifications.framework */; };
 		7001C72706A0BF3A4D5D4AD5 /* Mindbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 313B233025ADEA0F00A1CB72 /* Mindbox.framework */; };
 		AE782018714C854364EB0C5A /* MindboxNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3333C1982681D3CF00B60D84 /* MindboxNotifications.framework */; };
+		5C2E8A1F0B7D4C3696E1F7A2 /* MindboxNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3333C1982681D3CF00B60D84 /* MindboxNotifications.framework */; };
 		3333C1A82681D3CF00B60D84 /* MindboxNotifications.h in Headers */ = {isa = PBXBuildFile; fileRef = 3333C19A2681D3CF00B60D84 /* MindboxNotifications.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		3333C1AF2681D3DB00B60D84 /* MindboxNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337EDF332636DA3F0089559F /* MindboxNotificationService.swift */; };
 		3333C1B22681D42000B60D84 /* Payload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3333C1B12681D42000B60D84 /* Payload.swift */; };
@@ -808,6 +809,13 @@
 			remoteInfo = Mindbox;
 		};
 		DF368B50D93D66116A0EF4B4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 313B232725ADEA0F00A1CB72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3333C1972681D3CF00B60D84;
+			remoteInfo = MindboxNotifications;
+		};
+		7D41B9C35E0F4A2893C6D8E1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 313B232725ADEA0F00A1CB72 /* Project object */;
 			proxyType = 1;
@@ -1666,6 +1674,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7001C72706A0BF3A4D5D4AD5 /* Mindbox.framework in Frameworks */,
+				5C2E8A1F0B7D4C3696E1F7A2 /* MindboxNotifications.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4248,6 +4257,7 @@
 			);
 			dependencies = (
 				0399A10EA04507FB33628C19 /* PBXTargetDependency */,
+				A93F6E20C7B84D15B2E4F0D7 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				C5E0A7D1926B4F38A1D2E6F4 /* IntegrationTestsSetup */,
@@ -5328,6 +5338,11 @@
 			isa = PBXTargetDependency;
 			target = 3333C1972681D3CF00B60D84 /* MindboxNotifications */;
 			targetProxy = DF368B50D93D66116A0EF4B4 /* PBXContainerItemProxy */;
+		};
+		A93F6E20C7B84D15B2E4F0D7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3333C1972681D3CF00B60D84 /* MindboxNotifications */;
+			targetProxy = 7D41B9C35E0F4A2893C6D8E1 /* PBXContainerItemProxy */;
 		};
 		A170EDDF29B0883800CE547F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

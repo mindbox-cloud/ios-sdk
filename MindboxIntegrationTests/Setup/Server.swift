@@ -16,14 +16,15 @@ struct ServerRequest: Sendable {
     var body: [String: Any] { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
     var bodyText: String { JSONText.of(data, uuidsHidden: true) }
 
-    var name: String { parameter("operation") ?? url.deletingPathExtension().lastPathComponent }
-    var endpoint: String? { parameter("endpointId") ?? body["endpointId"] as? String }
+    var name: String { isDelivery ? "Push.Delivered" : parameter("operation") ?? url.deletingPathExtension().lastPathComponent }
+    var endpoint: String? { isDelivery ? url.host : parameter("endpointId") ?? body["endpointId"] as? String }
     var deviceUUID: String? { parameter("deviceUUID") }
 
     fileprivate var isConfig: Bool { url.path.hasPrefix("/mobile/byendpoint/") }
-    fileprivate var isOperation: Bool { parameter("operation") != nil || url.path == "/v1.1/customer/mobile-track-visit" }
+    fileprivate var isDelivery: Bool { url.path.hasPrefix("/mp/t/delivered/") }
+    fileprivate var isOperation: Bool { parameter("operation") != nil || url.path == "/v1.1/customer/mobile-track-visit" || isDelivery }
 
-    private func parameter(_ name: String) -> String? {
+    func parameter(_ name: String) -> String? {
         URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
     }
 }
@@ -34,6 +35,7 @@ final class Server: Sendable {
         var answers: [String: String] = [:]
         var waiting: [@Sendable ([ServerRequest]) -> Bool] = []
         var held: [String: [@Sendable () -> Void]] = [:]
+        var isDown = false
     }
 
     private let state = Mutex(State())
@@ -44,6 +46,11 @@ final class Server: Sendable {
 
     func operations(_ name: String) -> [ServerRequest] {
         operations.filter { $0.name == name }
+    }
+
+    var isDown: Bool {
+        get { state.withLock { $0.isDown } }
+        set { state.withLock { $0.isDown = newValue } }
     }
 
     func answer(_ operation: String, with json: String) {
@@ -86,6 +93,9 @@ final class Server: Sendable {
             state.received.append(request)
             let received = state.received
             state.waiting.removeAll { $0(received) }
+            guard !state.isDown else {
+                return { answer(503, "") }
+            }
             guard request.isOperation else {
                 return { answer(404, "") }
             }

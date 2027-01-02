@@ -19,7 +19,12 @@ final class App {
     let server = Server()
     private let appGroup: String
 
-    init() async throws {
+    enum Folder {
+        case ofItsOwn
+        case sharedWithPushExtension
+    }
+
+    init(folder: Folder = .ofItsOwn) async throws {
         _ = Self.sessionBeforeAnySDK
         let previous = Self.running
         Self.running = nil
@@ -27,7 +32,13 @@ final class App {
 
         Self.installedCount += 1
         endpoint = "integration-\(Self.installedCount)"
-        appGroup = "group.cloud.Mindbox.integration.\(Self.installedCount)"
+        appGroup = switch folder {
+        case .ofItsOwn: "group.cloud.Mindbox.integration.\(Self.installedCount)"
+        case .sharedWithPushExtension: MBUtilitiesFetcher().applicationGroupIdentifier
+        }
+        if previous?.appGroup == appGroup {
+            try previous?.closeDatabase()
+        }
         try eraseDisk()
         Network.connect(server, endpoint: endpoint)
         assemble()
@@ -39,13 +50,17 @@ final class App {
     }
 
     func relaunch() async throws {
+        try await quit()
+        try launch()
+        try await finishStart()
+    }
+
+    func quit() async throws {
         try await finishStart()
         try await deliverEverything()
         try await stop()
         try closeDatabase()
         assemble()
-        try launch()
-        try await finishStart()
     }
 
     func becomeActive() {
