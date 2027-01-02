@@ -12,6 +12,7 @@ final class PushServer: Sendable {
     enum Answer {
         case data(Data)
         case status(Int)
+        case noConnection
         case nothing
     }
 
@@ -123,6 +124,7 @@ private final class Network: URLProtocol, @unchecked Sendable {
         switch answer {
         case .data(let data): reply(to: url, status: 200, data: data)
         case .status(let status): reply(to: url, status: status, data: Data())
+        case .noConnection: client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         case .nothing: break
         }
     }
