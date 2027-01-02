@@ -52,8 +52,12 @@ final class App {
         set { permission.isGranted = newValue }
     }
 
-    func launch() throws {
-        Mindbox.shared.initialization(configuration: try MBConfiguration(endpoint: endpoint, domain: "api.example.com"))
+    func launch(operationsDomain: String? = nil) throws {
+        Mindbox.shared.initialization(configuration: try MBConfiguration(
+            endpoint: endpoint,
+            domain: "api.example.com",
+            operationsDomain: operationsDomain
+        ))
     }
 
     func relaunch() async throws {
@@ -65,7 +69,12 @@ final class App {
     func quit() async throws {
         try await finishStart()
         try await deliverEverything()
+        try await die()
+    }
+
+    func die() async throws {
         try await stop()
+        try await waitForDelivery("the end of the cancelled delivery") { !$0.isDelivering }
         try closeDatabase()
         assemble()
     }
@@ -112,13 +121,17 @@ final class App {
     }
 
     private func deliverEverything() async throws {
-        let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         let database = DI.injectOrFail(DatabaseRepositoryProtocol.self)
+        try await waitForDelivery("the delivery of all events") { !$0.isDelivering && (try? database.countEvents()) == 0 }
+    }
+
+    private func waitForDelivery(_ what: String, until isDone: @escaping @Sendable (GuaranteedDeliveryManager.State) -> Bool) async throws {
+        let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
         var observation: NSKeyValueObservation?
-        let _: Void = try await callback("the delivery of all events") { done in
+        let _: Void = try await callback(what) { done in
             observation = delivery.observe(\.stateObserver, options: .initial) { @Sendable _, _ in
                 DispatchQueue.global().async {
-                    if !delivery.state.isDelivering, (try? database.countEvents()) == 0 {
+                    if isDone(delivery.state) {
                         done(())
                     }
                 }

@@ -10,12 +10,14 @@ import Synchronization
 import Testing
 
 struct ServerRequest: Sendable {
+    let method: String?
     let url: URL
     let headers: [String: String]
     fileprivate let data: Data
 
     var body: [String: Any] { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
     var bodyText: String { JSONText.of(data, uuidsHidden: true) }
+    var parameterNames: Set<String> { Set((URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map(\.name)) }
 
     var name: String { isDelivery ? "Push.Delivered" : parameter("operation") ?? url.deletingPathExtension().lastPathComponent }
     var endpoint: String? { isDelivery ? url.host : parameter("endpointId") ?? body["endpointId"] as? String }
@@ -127,7 +129,7 @@ final class Network: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let url = request.url else { return }
-        let received = ServerRequest(url: url, headers: request.allHTTPHeaderFields ?? [:], data: request.sentBody)
+        let received = ServerRequest(method: request.httpMethod, url: url, headers: request.allHTTPHeaderFields ?? [:], data: request.sentBody)
         let endpoint = received.isConfig ? received.name : received.endpoint ?? ""
         guard received.isConfig || received.isOperation,
               let server = Self.servers.withLock({ $0[endpoint] }) else {
