@@ -50,6 +50,28 @@ struct MindboxNotificationServiceTests {
         #expect(service.bestAttemptContent?.attachments.count == 1)
     }
 
+    @Test("didReceive attaches a downloaded GIF")
+    func didReceiveAttachesGIF() async throws {
+        StubURLProtocol.reset()
+        let gif = try NotificationTestFixtures.gifData(colors: [.red, .blue])
+        StubURLProtocol.stubResponseData = gif
+        URLProtocol.registerClass(StubURLProtocol.self)
+        defer {
+            URLProtocol.unregisterClass(StubURLProtocol.self)
+            StubURLProtocol.reset()
+        }
+
+        let request = NotificationTestFixtures.makeRequest(userInfo: NotificationTestFixtures.currentFormatUserInfo())
+
+        let received: UNNotificationContent = await withCheckedContinuation { continuation in
+            service.didReceive(request) { continuation.resume(returning: $0) }
+        }
+
+        #expect(StubURLProtocol.handledRequestCount > 0)
+        let attachment = try #require(received.attachments.first)
+        #expect(try Data(contentsOf: attachment.url) == gif)
+    }
+
     @Test("didReceive still delivers (no attachment) when the image download fails")
     func didReceiveDeliversWhenDownloadFails() async {
         StubURLProtocol.reset()

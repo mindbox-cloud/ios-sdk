@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import ImageIO
 import UIKit
 import UserNotifications
 import UserNotificationsUI
@@ -27,6 +28,12 @@ extension MindboxNotificationService: MindboxNotificationContentProtocol {
 
     /// Call this method in `didReceive(_ notification: UNNotification)` of `NotificationViewController`
     public func didReceive(notification: UNNotification, viewController: UIViewController, extensionContext: NSExtensionContext?) {
+        let requestIdentifier = notification.request.identifier
+        let isAnotherPushOfThread = self.viewController === viewController && openRequestIdentifier != requestIdentifier
+        if isAnotherPushOfThread {
+            return
+        }
+        openRequestIdentifier = requestIdentifier
         context = extensionContext
         self.viewController = viewController
 
@@ -38,7 +45,11 @@ extension MindboxNotificationService: MindboxNotificationContentProtocol {
 
 private extension MindboxNotificationService {
 
+    static let maxAnimatedGIFPixelCount: CGFloat = 1920 * 1080
+    static let maxShownGIFPixelCount: CGFloat = 3600 * 3600
+
     func createContent(for notification: UNNotification, extensionContext: NSExtensionContext?) {
+        pushImageView?.removeFromSuperview()
         let request = notification.request
         guard let payload = parse(request: request) else {
             return
@@ -77,18 +88,25 @@ private extension MindboxNotificationService {
 
     func createImageView(with imagePath: String, view: UIView?) {
         guard let view = view,
-              let data = FileManager.default.contents(atPath: imagePath) else {
+              let data = try? Data(contentsOf: URL(fileURLWithPath: imagePath), options: .mappedIfSafe) else {
             return
         }
 
         let image = UIImage(data: data)
+        let imageHeight = image?.size.height ?? 0
+        let imageWidth = image?.size.width ?? 0
+        let pixelCount = imageWidth * imageHeight
+        let isGIF = ImageFormat(data) == .gif
+
+        if isGIF, pixelCount > Self.maxShownGIFPixelCount {
+            return
+        }
+
         let imageView = UIImageView(image: image)
         imageView.contentMode = .scaleAspectFit
         imageView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(imageView)
-
-        let imageHeight = image?.size.height ?? 0
-        let imageWidth = image?.size.width ?? 0
+        pushImageView = imageView
 
         let imageRatio = (imageWidth > 0) ? imageHeight / imageWidth : 0
         let imageViewHeight = view.bounds.width * imageRatio
@@ -100,5 +118,38 @@ private extension MindboxNotificationService {
             imageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             imageView.heightAnchor.constraint(lessThanOrEqualToConstant: imageViewHeight)
         ])
+
+        if isGIF, pixelCount <= Self.maxAnimatedGIFPixelCount, isAnimatedImagesEnabled() {
+            animateFrames(of: data, in: imageView)
+        }
+    }
+
+    func animateFrames(of gifData: Data, in imageView: UIImageView) {
+        CGAnimateImageDataWithBlock(gifData as CFData, finiteLoopOptions(for: gifData)) { [weak imageView] _, frame, stop in
+            guard let imageView else {
+                stop.pointee = true
+                return
+            }
+            imageView.image = UIImage(cgImage: frame).redrawnIntoOwnBitmap()
+        }
+    }
+
+    func finiteLoopOptions(for gifData: Data) -> CFDictionary? {
+        guard let source = CGImageSourceCreateWithData(gifData as CFData, nil),
+              let properties = CGImageSourceCopyProperties(source, nil) as? [CFString: Any],
+              let gifProperties = properties[kCGImagePropertyGIFDictionary] as? [CFString: Any],
+              let loopCount = gifProperties[kCGImagePropertyGIFLoopCount] as? Int,
+              loopCount > 0 else {
+            return nil
+        }
+        return [kCGImageAnimationLoopCount: loopCount] as CFDictionary
+    }
+}
+
+private extension UIImage {
+    func redrawnIntoOwnBitmap() -> UIImage {
+        UIGraphicsImageRenderer(size: size, format: imageRendererFormat).image { _ in
+            draw(at: .zero)
+        }
     }
 }

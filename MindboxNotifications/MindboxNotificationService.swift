@@ -6,6 +6,7 @@
 //  Copyright © 2021 Mindbox. All rights reserved.
 //
 
+import Accessibility
 import UIKit
 import UserNotifications
 import UserNotificationsUI
@@ -21,7 +22,15 @@ public class MindboxNotificationService: NSObject {
     // MARK: Internal properties
 
     var context: NSExtensionContext?
-    var viewController: UIViewController?
+    weak var viewController: UIViewController?
+    weak var pushImageView: UIImageView?
+    var openRequestIdentifier: String?
+    var isAnimatedImagesEnabled: () -> Bool = {
+        guard #available(iOS 17.0, *) else {
+            return true
+        }
+        return AXAnimatedImagesEnabled()
+    }
 
     var pushValidator: PushValidator?
     lazy var deliveryConfirmer = PushDeliveryConfirmer()

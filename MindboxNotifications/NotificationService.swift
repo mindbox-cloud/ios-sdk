@@ -150,31 +150,32 @@ private extension MindboxNotificationService {
     }
 
     func downloadImage(with url: URL, completion: @escaping () -> Void) {
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        URLSession.shared.downloadTask(with: url) { [weak self] downloadedFile, _, _ in
             defer { completion() }
             guard let self = self,
-                  let data = data else {
+                  let downloadedFile = downloadedFile else {
                 return
             }
 
-            if let attachment = self.saveImage(data) {
+            if let attachment = self.makeAttachment(movingImageAt: downloadedFile) {
                 self.bestAttemptContent?.attachments = [attachment]
             }
         }.resume()
     }
 
-    func saveImage(_ data: Data) -> UNNotificationAttachment? {
+    func makeAttachment(movingImageAt downloadedFile: URL) -> UNNotificationAttachment? {
         let name = UUID().uuidString
-        guard let format = ImageFormat(data) else {
-            return nil
-        }
         let url = URL(fileURLWithPath: NSTemporaryDirectory())
         let directory = url.appendingPathComponent(ProcessInfo.processInfo.globallyUniqueString, isDirectory: true)
         do {
+            guard let signature = try FileHandle(forReadingFrom: downloadedFile).read(upToCount: 1),
+                  let format = ImageFormat(signature) else {
+                return nil
+            }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
             let fileURL = directory.appendingPathComponent(name, isDirectory: true).appendingPathExtension(format.extension)
-            try data.write(to: fileURL, options: .atomic)
-            return try UNNotificationAttachment(identifier: name, url: fileURL, options: nil)
+            try FileManager.default.moveItem(at: downloadedFile, to: fileURL)
+            return try UNNotificationAttachment(identifier: name, url: fileURL, options: format.attachmentOptions)
         } catch {
             return nil
         }
