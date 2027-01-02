@@ -21,7 +21,7 @@ final class App {
     let server = Server()
     private let permission = NotificationPermission()
     private let appGroup: String
-    private let pauseBeforeResending: TimeInterval
+    private let pauseBeforeResending: TimeInterval?
     private var hasAskedForConfig = false
     private var readConfigs = CurrentValueSubject<Int, Never>(0)
     private var countOfReadConfigs: AnyCancellable?
@@ -31,7 +31,7 @@ final class App {
         case sharedWithPushExtension
     }
 
-    init(folder: Folder = .ofItsOwn, pauseBeforeResending: TimeInterval = 60) async throws {
+    init(folder: Folder = .ofItsOwn, pauseBeforeResending: TimeInterval? = nil) async throws {
         LogFolder.letItBeRead()
         _ = Self.sessionBeforeAnySDK
         let previous = Self.running
@@ -112,13 +112,15 @@ final class App {
         MBInject.mode = .standard
         MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
         MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable [permission] in permission }
-        MBInject.container.register(GuaranteedDeliveryManager.self) { @Sendable [pauseBeforeResending] in
-            GuaranteedDeliveryManager(
-                persistenceStorage: DI.injectOrFail(PersistenceStorage.self),
-                databaseRepository: DI.injectOrFail(DatabaseRepositoryProtocol.self),
-                eventRepository: DI.injectOrFail(EventRepository.self),
-                retryDeadline: pauseBeforeResending
-            )
+        if let pauseBeforeResending {
+            MBInject.container.register(GuaranteedDeliveryManager.self) { @Sendable in
+                GuaranteedDeliveryManager(
+                    persistenceStorage: DI.injectOrFail(PersistenceStorage.self),
+                    databaseRepository: DI.injectOrFail(DatabaseRepositoryProtocol.self),
+                    eventRepository: DI.injectOrFail(EventRepository.self),
+                    retryDeadline: pauseBeforeResending
+                )
+            }
         }
         forgetSession()
         hasAskedForConfig = false
