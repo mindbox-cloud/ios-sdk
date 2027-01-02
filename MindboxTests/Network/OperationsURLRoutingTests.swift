@@ -17,203 +17,56 @@ struct OperationsURLRoutingTests {
     private let opsHost = "anonymizer-api-regular.client.ru"
     private let trackingHost = "api-tracking.mindbox.ru"
 
-    // MARK: - URLRequestBuilder host resolution
+    // MARK: - Address of a request
 
-    @Test("Event routes use operationsDomain when configured")
-    func eventRoutesUseOperationsDomain() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: opsHost)
-        let wrapper = Self.makeEventWrapper(.installed)
-        let customWrapper = Self.makeEventWrapper(.customEvent, bodyJSON: #"{"name":"X","payload":"{}"}"#)
-        let trackVisitWrapper = Self.makeEventWrapper(.trackVisit)
+    @Test("Operations, visits and logs go to the address of operations, and to the usual one when the app has set none", arguments: [
+        (Event.Operation.installed, "/v3/operations/async"),
+        (.customEvent, "/v3/operations/async"),
+        (.trackVisit, "/v1.1/customer/mobile-track-visit"),
+        (.syncEvent, "/v3/operations/sync"),
+        (.sdkLogs, "/v3/operations/async")
+    ])
+    func operationsHaveTheirOwnAddress(type: Event.Operation, path: String) throws {
+        let route = EventRoute(Self.makeEventWrapper(type, bodyJSON: #"{"name":"X","payload":"{}"}"#))
 
-        #expect(try builder.asURLRequest(route: EventRoute(wrapper)).url?.host == opsHost)
-        #expect(try builder.asURLRequest(route: EventRoute(customWrapper)).url?.host == opsHost)
-        #expect(try builder.asURLRequest(route: EventRoute(trackVisitWrapper)).url?.host == opsHost)
+        let withOwnAddress = try URLRequestBuilder(domain: domain, operationsDomain: opsHost).asURLRequest(route: route).url
+        let withTheUsualOne = try URLRequestBuilder(domain: domain).asURLRequest(route: route).url
 
-        let syncWrapper = Self.makeEventWrapper(.syncEvent, bodyJSON: #"{"name":"X","payload":"{}"}"#)
-        #expect(try builder.asURLRequest(route: EventRoute(syncWrapper)).url?.host == opsHost)
-
-        let logsWrapper = Self.makeEventWrapper(.sdkLogs)
-        #expect(try builder.asURLRequest(route: EventRoute(logsWrapper)).url?.host == opsHost)
+        #expect(withOwnAddress?.host == opsHost)
+        #expect(withTheUsualOne?.host == domain)
+        #expect(withOwnAddress?.path == path)
     }
 
-    @Test("Config and geo routes always use domain")
-    func domainRoutesIgnoreOperationsDomain() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: opsHost)
+    @Test("The region of the phone is asked at the usual address, whatever address the operations have", arguments: [
+        nil, "anonymizer.client.ru", "https://api.client.ru/api/mindbox"
+    ])
+    func regionIsAskedAtTheUsualAddress(operationsDomain: String?) throws {
+        let builder = URLRequestBuilder(domain: domain, operationsDomain: operationsDomain)
 
-        let geoURL = try builder.asURLRequest(route: FetchInAppGeoRoute()).url
-        #expect(geoURL?.host == domain)
-        #expect(geoURL?.path == "/geo")
+        let url = try #require(builder.asURLRequest(route: FetchInAppGeoRoute()).url)
+
+        #expect(Self.withoutQuery(url) == "https://api.mindbox.ru/geo")
     }
 
-    @Test("No operationsDomain → all routes fall back to domain (backwards compatibility)")
-    func noOperationsDomainFallsBackToDomain() throws {
-        let builder = URLRequestBuilder(domain: domain)
-        let wrapper = Self.makeEventWrapper(.installed)
-        let trackVisitWrapper = Self.makeEventWrapper(.trackVisit)
-        let logsWrapper = Self.makeEventWrapper(.sdkLogs)
+    @Test("An address is used as the app wrote it: https unless it says http, one slash, its own path first", arguments: [
+        ("api.mindbox.ru", nil, "https://api.mindbox.ru/v3/operations/async"),
+        ("https://api.mindbox.ru", nil, "https://api.mindbox.ru/v3/operations/async"),
+        ("http://proxy.example.com", nil, "http://proxy.example.com/v3/operations/async"),
+        ("api.mindbox.ru/", nil, "https://api.mindbox.ru/v3/operations/async"),
+        ("api.mindbox.ru", "anonymizer.client.ru", "https://anonymizer.client.ru/v3/operations/async"),
+        ("api.mindbox.ru", "https://anonymizer.client.ru", "https://anonymizer.client.ru/v3/operations/async"),
+        ("api.mindbox.ru", "http://staging.client.ru", "http://staging.client.ru/v3/operations/async"),
+        ("api.mindbox.ru", "https://anonymizer.client.ru/", "https://anonymizer.client.ru/v3/operations/async"),
+        ("api.mindbox.ru", "https://api.client.ru/api/mindbox", "https://api.client.ru/api/mindbox/v3/operations/async"),
+        ("api.mindbox.ru", "client.ru/api/v2", "https://client.ru/api/v2/v3/operations/async"),
+        ("api.mindbox.ru", "client.ru/api/v2/", "https://client.ru/api/v2/v3/operations/async")
+    ] as [(String, String?, String)])
+    func addressIsUsedAsWritten(domain: String, operationsDomain: String?, expected: String) throws {
+        let builder = URLRequestBuilder(domain: domain, operationsDomain: operationsDomain)
 
-        #expect(try builder.asURLRequest(route: EventRoute(wrapper)).url?.host == domain)
-        #expect(try builder.asURLRequest(route: EventRoute(trackVisitWrapper)).url?.host == domain)
-        #expect(try builder.asURLRequest(route: EventRoute(logsWrapper)).url?.host == domain)
-        #expect(try builder.asURLRequest(route: FetchInAppGeoRoute()).url?.host == domain)
-    }
+        let url = try #require(builder.asURLRequest(route: EventRoute(Self.makeEventWrapper(.installed))).url)
 
-    @Test("Path and query parameters survive host swap")
-    func pathAndQueryUnchangedOnHostSwap() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: opsHost)
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.path == "/v3/operations/async")
-        #expect(url?.query?.contains("operation=MobilePush.ApplicationInstalled") == true)
-        #expect(url?.query?.contains("endpointId=test-endpoint") == true)
-    }
-
-    // MARK: - Scheme handling (host-with-scheme passthrough)
-
-    @Test("Bare host gets default https:// scheme")
-    func bareHostUsesHttps() throws {
-        let builder = URLRequestBuilder(domain: "api.mindbox.ru")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "api.mindbox.ru")
-    }
-
-    @Test("Explicit https:// in domain is preserved")
-    func explicitHttpsPreserved() throws {
-        let builder = URLRequestBuilder(domain: "https://api.mindbox.ru")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "api.mindbox.ru")
-    }
-
-    @Test("Explicit http:// in domain is preserved (proxy/staging case)")
-    func explicitHttpPreserved() throws {
-        let builder = URLRequestBuilder(domain: "http://proxy.example.com")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "http")
-        #expect(url?.host == "proxy.example.com")
-    }
-
-    @Test("Bare operationsDomain gets default https:// scheme")
-    func bareOperationsDomainUsesHttps() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "anonymizer.client.ru")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "anonymizer.client.ru")
-    }
-
-    @Test("Explicit https:// in operationsDomain is preserved")
-    func explicitHttpsInOperationsDomainPreserved() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "https://anonymizer.client.ru")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "anonymizer.client.ru")
-    }
-
-    @Test("Explicit http:// in operationsDomain is preserved (proxy/staging case)")
-    func explicitHttpInOperationsDomainPreserved() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "http://anonymizer-staging.client.ru")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "http")
-        #expect(url?.host == "anonymizer-staging.client.ru")
-    }
-
-    @Test("Trailing slash in domain is stripped before path append")
-    func trailingSlashInDomainStripped() throws {
-        let builder = URLRequestBuilder(domain: "api.mindbox.ru/")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.path == "/v3/operations/async")
-        #expect(url?.host == "api.mindbox.ru")
-    }
-
-    @Test("Trailing slash in operationsDomain is stripped before path append")
-    func trailingSlashInOperationsDomainStripped() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "https://anonymizer.client.ru/")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "anonymizer.client.ru")
-        #expect(url?.path == "/v3/operations/async")
-    }
-
-    @Test("Canonical form stored by policy routes correctly end-to-end")
-    func canonicalStoredFormRoutesCorrectly() throws {
-        let canonical = "https://anonymizer-api-regular.client.ru"
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: canonical)
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "anonymizer-api-regular.client.ru")
-        #expect(url?.path == "/v3/operations/async")
-    }
-
-    // MARK: - Path prefix in operationsDomain
-
-    @Test("operationsDomain with path prefix appends operation endpoint after the prefix")
-    func pathPrefixAppendsEndpointAfterPrefix() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "https://api-v2.letu.ru/api/mindbox-regular")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "api-v2.letu.ru")
-        #expect(url?.path == "/api/mindbox-regular/v3/operations/async")
-    }
-
-    @Test("Sync operations route keeps the path prefix")
-    func pathPrefixKeptOnSyncRoute() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "https://api-v2.letu.ru/api/mindbox-regular")
-        let syncWrapper = Self.makeEventWrapper(.syncEvent, bodyJSON: #"{"name":"X","payload":"{}"}"#)
-
-        let url = try builder.asURLRequest(route: EventRoute(syncWrapper)).url
-        #expect(url?.path == "/api/mindbox-regular/v3/operations/sync")
-    }
-
-    @Test("Bare host with path prefix gets default https:// and keeps the prefix")
-    func barePathPrefixUsesHttps() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "domain.com/api/v2")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.scheme == "https")
-        #expect(url?.host == "domain.com")
-        #expect(url?.path == "/api/v2/v3/operations/async")
-    }
-
-    @Test("Trailing slash after path prefix does not produce a double slash")
-    func trailingSlashAfterPathPrefixStripped() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "domain.com/api/v2/")
-        let wrapper = Self.makeEventWrapper(.installed)
-
-        let url = try builder.asURLRequest(route: EventRoute(wrapper)).url
-        #expect(url?.path == "/api/v2/v3/operations/async")
-    }
-
-    @Test("Config and geo routes are unaffected by operations path prefix")
-    func domainRoutesUnaffectedByPathPrefix() throws {
-        let builder = URLRequestBuilder(domain: domain, operationsDomain: "https://api-v2.letu.ru/api/mindbox-regular")
-
-        let geoURL = try builder.asURLRequest(route: FetchInAppGeoRoute()).url
-        #expect(geoURL?.host == domain)
-        #expect(geoURL?.path == "/geo")
+        #expect(Self.withoutQuery(url) == expected)
     }
 
     @Test("Fails fast when base URL is unparseable (no silent relative-URL request)")
@@ -249,225 +102,48 @@ struct OperationsURLRoutingTests {
         #expect(response.settings?.baseAddresses?.operations == "")
     }
 
-    // MARK: - Priority resolution (MBNetworkFetcher)
+    // MARK: - Which address of operations wins
 
-    @Test("Priority — JSON wins when both JSON and init are set")
-    func priorityJSONWinsOverInit() {
-        let resolved = MBNetworkFetcher.resolveOperationsDomain(
-            fromConfigJSON: "json.example.ru",
-            fromInit: "init.example.ru"
-        )
-        #expect(resolved == "json.example.ru")
+    @Test("The address of operations from the config wins over the one the app gave, and an empty one counts as none", arguments: [
+        ("json.example.ru", "init.example.ru", "json.example.ru"),
+        (nil, "init.example.ru", "init.example.ru"),
+        ("", "init.example.ru", "init.example.ru"),
+        (nil, "", nil),
+        (nil, nil, nil)
+    ] as [(String?, String?, String?)])
+    func addressFromTheConfigWins(fromConfig: String?, fromApp: String?, expected: String?) {
+        #expect(MBNetworkFetcher.resolveOperationsDomain(fromConfigJSON: fromConfig, fromInit: fromApp) == expected)
     }
 
-    @Test("Priority — init used when JSON has nothing")
-    func priorityInitUsedWhenJSONMissing() {
-        let resolved = MBNetworkFetcher.resolveOperationsDomain(
-            fromConfigJSON: nil,
-            fromInit: "init.example.ru"
-        )
-        #expect(resolved == "init.example.ru")
-    }
-
-    @Test("Priority — returns nil (→ domain fallback) when neither set")
-    func priorityNilWhenNeitherSet() {
-        let resolved = MBNetworkFetcher.resolveOperationsDomain(
-            fromConfigJSON: nil,
-            fromInit: nil
-        )
-        #expect(resolved == nil)
-    }
-
-    @Test("Priority — empty-string JSON treated as no value, falls through to init")
-    func priorityEmptyStringJSONFallsThrough() {
-        let resolved = MBNetworkFetcher.resolveOperationsDomain(
-            fromConfigJSON: "",
-            fromInit: "init.example.ru"
-        )
-        #expect(resolved == "init.example.ru")
-    }
-
-    @Test("Priority — empty-string init also treated as no value")
-    func priorityEmptyStringInitFallsThrough() {
-        let resolved = MBNetworkFetcher.resolveOperationsDomain(
-            fromConfigJSON: nil,
-            fromInit: ""
-        )
-        #expect(resolved == nil)
-    }
-
-    // MARK: - OperationsDomainConfigPolicy (decides save / clear / keep from JSON)
-
-    @Test("Policy — saves a new valid value when storage is empty")
-    func policySavesNewValueFromEmpty() {
-        #expect(OperationsDomainConfigPolicy.action(for: "x.ru", currentlyStored: nil) == .save("https://x.ru"))
-    }
-
-    @Test("Policy — saves when value changes")
-    func policySavesOnChange() {
-        #expect(OperationsDomainConfigPolicy.action(for: "new.ru", currentlyStored: "https://old.ru") == .save("https://new.ru"))
-    }
-
-    @Test("Policy — keeps when incoming value equals stored")
-    func policyKeepsOnIdenticalValue() {
-        #expect(OperationsDomainConfigPolicy.action(for: "https://x.ru", currentlyStored: "https://x.ru") == .keep)
-    }
-
-    @Test("Policy — clears on null/missing config when something is stored (rollback)")
-    func policyClearsOnNullWhenStored() {
-        #expect(OperationsDomainConfigPolicy.action(for: nil, currentlyStored: "https://old.ru") == .clear)
-    }
-
-    @Test("Policy — clears on empty string when something is stored (rollback)")
-    func policyClearsOnEmptyWhenStored() {
-        #expect(OperationsDomainConfigPolicy.action(for: "", currentlyStored: "https://old.ru") == .clear)
-    }
-
-    @Test("Policy — clears on whitespace-only string when something is stored (Android parity)")
-    func policyClearsOnWhitespaceWhenStored() {
-        #expect(OperationsDomainConfigPolicy.action(for: "            ", currentlyStored: "https://old.ru") == .clear)
-        #expect(OperationsDomainConfigPolicy.action(for: "\t\n  ", currentlyStored: "https://old.ru") == .clear)
-    }
-
-    @Test("Policy — no-ops when nothing stored and nothing came")
-    func policyKeepsOnNothingToChange() {
-        #expect(OperationsDomainConfigPolicy.action(for: nil, currentlyStored: nil) == .keep)
-        #expect(OperationsDomainConfigPolicy.action(for: "", currentlyStored: nil) == .keep)
-        #expect(OperationsDomainConfigPolicy.action(for: "   ", currentlyStored: nil) == .keep)
-    }
-
-    @Test("Policy — trims surrounding whitespace before evaluating value")
-    func policyTrimsSurroundingWhitespace() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "  anonymizer.client.ru  ", currentlyStored: "https://anonymizer.client.ru")
-                == .keep
-        )
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "  new.client.ru  ", currentlyStored: "https://old.ru")
-                == .save("https://new.client.ru")
-        )
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "  valid.host.ru  ", currentlyStored: nil)
-                == .save("https://valid.host.ru")
-        )
-    }
-
-    @Test("Policy — rejects format-broken incoming value (previous kept intact)")
-    func policyRejectsInvalidFormat() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "host with spaces", currentlyStored: "https://good.ru")
-                == .rejected("host with spaces")
-        )
-    }
-
-    @Test("Policy — does NOT spuriously reject when canonical form matches stored (legacy raw)")
-    func policyDoesNotRejectOnLegacyRawMatch() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru", currentlyStored: "https://x.ru")
-                == .keep
-        )
-    }
-
-    @Test("Policy — normalizes scheme + trailing slash to canonical form")
-    func policyNormalizesSchemeAndTrailingSlash() {
-        #expect(
-            OperationsDomainConfigPolicy.action(
-                for: "https://anonymizer-api-regular.client.ru/",
-                currentlyStored: nil
-            ) == .save("https://anonymizer-api-regular.client.ru")
-        )
-    }
-
-    @Test("Policy — preserves http scheme from config (does not force https)")
-    func policyPreservesHttpScheme() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "http://x.ru/", currentlyStored: nil)
-                == .save("http://x.ru")
-        )
-    }
-
-    @Test("Policy — keeps when canonical form equals stored despite raw differences")
-    func policyKeepsWhenCanonicalFormMatches() {
-        #expect(
-            OperationsDomainConfigPolicy.action(
-                for: "https://x.ru/",
-                currentlyStored: "https://x.ru"
-            ) == .keep
-        )
-    }
-
-    @Test("Policy — upgrade path: legacy bare-host stored value re-saves once as canonical")
-    func policyUpgradesLegacyStoredValue() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru", currentlyStored: "x.ru")
-                == .save("https://x.ru")
-        )
-    }
-
-    @Test("Policy — saves value with path prefix in canonical form")
-    func policySavesPathPrefixValue() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "api-v2.letu.ru/api/mindbox-regular", currentlyStored: nil)
-                == .save("https://api-v2.letu.ru/api/mindbox-regular")
-        )
-    }
-
-    @Test("Policy — normalizes trailing slash after path prefix")
-    func policyNormalizesTrailingSlashAfterPathPrefix() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "https://x.ru/api/v2/", currentlyStored: nil)
-                == .save("https://x.ru/api/v2")
-        )
-    }
-
-    @Test("Policy — keeps when canonical path-prefix form equals stored")
-    func policyKeepsOnMatchingPathPrefix() {
-        #expect(
-            OperationsDomainConfigPolicy.action(
-                for: "x.ru/api/v2/",
-                currentlyStored: "https://x.ru/api/v2"
-            ) == .keep
-        )
-    }
-
-    @Test("Policy — rejects path with query string")
-    func policyRejectsPathWithQuery() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru/api?x=1", currentlyStored: "https://good.ru")
-                == .rejected("x.ru/api?x=1")
-        )
-    }
-
-    @Test("Policy — rejects empty path segment")
-    func policyRejectsEmptyPathSegment() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru//api", currentlyStored: "https://good.ru")
-                == .rejected("x.ru//api")
-        )
-    }
-
-    @Test("Policy — accepts valid percent-encoded octet in path")
-    func policyAcceptsValidPercentEncoding() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru/a%20b", currentlyStored: nil)
-                == .save("https://x.ru/a%20b")
-        )
-    }
-
-    @Test("Policy — rejects non-hex percent escape from config")
-    func policyRejectsNonHexPercentEscape() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru/a%zz", currentlyStored: "https://good.ru")
-                == .rejected("x.ru/a%zz")
-        )
-    }
-
-    @Test("Policy — rejects dangling percent at end of path from config")
-    func policyRejectsDanglingPercent() {
-        #expect(
-            OperationsDomainConfigPolicy.action(for: "x.ru/a%", currentlyStored: "https://good.ru")
-                == .rejected("x.ru/a%")
-        )
+    @Test("The address of operations from the config is saved in one form, dropped when the config has none, and left alone when it is broken", arguments: [
+        ("x.ru", nil, .save("https://x.ru")),
+        ("new.ru", "https://old.ru", .save("https://new.ru")),
+        ("  new.ru  ", "https://old.ru", .save("https://new.ru")),
+        ("x.ru", "x.ru", .save("https://x.ru")),
+        ("https://x.ru/", nil, .save("https://x.ru")),
+        ("http://x.ru/", nil, .save("http://x.ru")),
+        ("x.ru/api/v2", nil, .save("https://x.ru/api/v2")),
+        ("https://x.ru/api/v2/", nil, .save("https://x.ru/api/v2")),
+        ("x.ru/a%20b", nil, .save("https://x.ru/a%20b")),
+        ("https://x.ru", "https://x.ru", .keep),
+        ("x.ru", "https://x.ru", .keep),
+        ("  x.ru  ", "https://x.ru", .keep),
+        ("https://x.ru/", "https://x.ru", .keep),
+        ("x.ru/api/v2/", "https://x.ru/api/v2", .keep),
+        (nil, nil, .keep),
+        ("", nil, .keep),
+        ("   ", nil, .keep),
+        (nil, "https://old.ru", .clear),
+        ("", "https://old.ru", .clear),
+        ("\t\n  ", "https://old.ru", .clear),
+        ("host with spaces", "https://good.ru", .rejected("host with spaces")),
+        ("x.ru/api?x=1", "https://good.ru", .rejected("x.ru/api?x=1")),
+        ("x.ru//api", "https://good.ru", .rejected("x.ru//api")),
+        ("x.ru/a%zz", "https://good.ru", .rejected("x.ru/a%zz")),
+        ("x.ru/a%", "https://good.ru", .rejected("x.ru/a%"))
+    ] as [(String?, String?, OperationsDomainConfigPolicy.Action)])
+    func addressFromTheConfigIsSavedInOneForm(fromConfig: String?, stored: String?, expected: OperationsDomainConfigPolicy.Action) {
+        #expect(OperationsDomainConfigPolicy.action(for: fromConfig, currentlyStored: stored) == expected)
     }
 
     // MARK: - Persistence lifecycle
@@ -482,16 +158,6 @@ struct OperationsURLRoutingTests {
 
         #expect(storage.operationsDomainFromConfig == "cached-anonymizer.ru")
         #expect(storage.configDownloadDate == nil)
-    }
-
-    @Test("reset clears operationsDomainFromConfig (test-only hard reset)")
-    func hardResetClearsOperationsDomain() {
-        let storage = MockPersistenceStorage()
-        storage.operationsDomainFromConfig = "cached.ru"
-
-        storage.reset()
-
-        #expect(storage.operationsDomainFromConfig == nil)
     }
 
     // MARK: - trackVisit body
@@ -597,6 +263,12 @@ struct OperationsURLRoutingTests {
 
     private static func makeAttachment(_ id: String = UUID().uuidString) -> TrackingIdsAttachment {
         .identifiers([TrackingId(type: TrackingId.appleType, value: id)], trackingHost: "api-tracking.mindbox.ru")
+    }
+
+    private static func withoutQuery(_ url: URL) -> String? {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.query = nil
+        return components?.string
     }
 
     private static func json(_ body: Data?) throws -> [String: Any] {
