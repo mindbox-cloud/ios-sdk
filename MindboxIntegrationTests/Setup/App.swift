@@ -74,6 +74,14 @@ final class App {
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
+    func leaveDelivery(_ record: String) throws {
+        let files = FileManager.default
+        let group = try #require(files.containerURL(forSecurityApplicationGroupIdentifier: appGroup))
+        let folder = group.appendingPathComponent("MindboxPushDeliveryConfirmations", isDirectory: true)
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(record.utf8).write(to: folder.appendingPathComponent("\(UUID().uuidString).json"), options: .atomic)
+    }
+
     private func assemble() {
         MBInject.mode = .standard
         MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
