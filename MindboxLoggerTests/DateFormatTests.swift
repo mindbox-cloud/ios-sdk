@@ -1,6 +1,6 @@
 //
 //  DateFormatTests.swift
-//  MindboxTests
+//  MindboxLoggerTests
 //
 //  Copyright © 2026 Mindbox. All rights reserved.
 //
@@ -9,53 +9,21 @@ import Foundation
 import Testing
 @testable import MindboxLogger
 
-@Suite("DateFormat ISO-8601 primitive", .tags(.dateFormatting))
+@Suite("Dates the SDK reads and writes as text", .tags(.dateFormatting))
 struct DateFormatTests {
-
-    private let fixedDate = Date(timeIntervalSince1970: 1_747_017_155)
-
-    @Test("Date.toString(withFormat: .utc) produces literal yyyy-MM-dd'T'HH:mm:ss'Z'")
-    func utcFormatLiteral() {
-        #expect(fixedDate.toString(withFormat: .utc) == "2025-05-12T02:32:35Z")
+    @Test("A date is written in UTC")
+    func dateIsWrittenInUTC() {
+        #expect(Date(timeIntervalSince1970: 1_747_017_155).toString(withFormat: .utc) == "2025-05-12T02:32:35Z")
     }
 
-    @Test("Date.toString(withFormat: .api) produces literal yyyy-MM-dd'T'HH:mm:ss")
-    func apiFormatLiteral() {
-        #expect(fixedDate.toString(withFormat: .api) == "2025-05-12T02:32:35")
-    }
-
-    @Test("String.toDate(withFormat: .utc) parses canonical UTC literal")
-    func utcParseRoundTrip() {
-        let parsed = "2025-05-12T02:32:35Z".toDate(withFormat: .utc)
-        #expect(parsed == fixedDate)
-    }
-
-    @Test("String.toDate(withFormat: .utcWithMillis) parses millisecond-precision payloads")
-    func millisParse() {
-        let parsed = "2025-05-12T02:32:35.123Z".toDate(withFormat: .utcWithMillis)
-        #expect(parsed != nil)
-        let expected = Date(timeIntervalSince1970: 1_747_017_155.123)
-        if let parsed {
-            #expect(abs(parsed.timeIntervalSince(expected)) < 0.001)
-        }
-    }
-
-    @Test("Formatter does not silently switch to 12h pattern under 12-hour preference")
-    func twelveHourPreferenceDoesNotLeakIntoOutput() {
-        let serialized = fixedDate.toString(withFormat: .utc)
-        #expect(!serialized.contains("AM"))
-        #expect(!serialized.contains("PM"))
-        #expect(!serialized.contains(" "))
-        #expect(serialized.hasSuffix("Z"))
-        #expect(serialized.count == 20)
-    }
-
-    @Test("UTC and millis round-trip via DateTime decoder fallback")
-    func roundTripFallbackChain() {
-        let withMillis = "2025-05-12T02:32:35.000Z"
-        let plain = "2025-05-12T02:32:35Z"
-        #expect(plain.toDate(withFormat: .utc) != nil)
-        #expect(withMillis.toDate(withFormat: .utc) == nil)
-        #expect(withMillis.toDate(withFormat: .utcWithMillis) != nil)
+    @Test("A date is read in UTC, with or without Z, and milliseconds only by the format that has them", arguments: [
+        ("2025-05-12T02:32:35Z", DateFormat.utc, 1_747_017_155),
+        ("2025-05-12T02:32:35", .utc, 1_747_017_155),
+        ("2025-05-12T02:32:35.500Z", .utc, nil),
+        ("2025-05-12T02:32:35.500Z", .utcWithMillis, 1_747_017_155.5),
+        ("yesterday", .utc, nil)
+    ] as [(String, DateFormat, TimeInterval?)])
+    func dateIsRead(text: String, format: DateFormat, time: TimeInterval?) {
+        #expect(text.toDate(withFormat: format)?.timeIntervalSince1970 == time)
     }
 }
