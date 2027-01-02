@@ -6,85 +6,37 @@
 //  Copyright © 2024 Mindbox. All rights reserved.
 //
 
-import XCTest
+import Testing
 @testable import Mindbox
 
-final class UserVisitManagerTests: XCTestCase {
+@Suite("Count of visits an in-app can ask for", .tags(.trackVisit))
+struct UserVisitManagerTests {
+    private let storage = MockPersistenceStorage()
 
-    private var persistenceStorageMock: PersistenceStorage!
-    private var userVisitManager: UserVisitManagerProtocol!
-    private var sessionManagerMock: MockSessionManager!
-
-    override func setUp() {
-        super.setUp()
-        persistenceStorageMock = DI.injectOrFail(PersistenceStorage.self)
-        userVisitManager = DI.injectOrFail(UserVisitManagerProtocol.self)
-        persistenceStorageMock.deviceUUID = "00000000-0000-0000-0000-000000000000"
-        persistenceStorageMock.userVisitCount = nil
-        SessionTemporaryStorage.shared.isUserVisitSaved = false
-        SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = false
-    }
-
-    override func tearDown() {
+    init() {
         SessionTemporaryStorage.shared.erase()
-        persistenceStorageMock.reset()
-        persistenceStorageMock = nil
-        userVisitManager = nil
-        sessionManagerMock = nil
-        super.tearDown()
     }
 
-    func test_save_first_user_visit_for_first_initialization() throws {
-        userVisitManager.saveUserVisit()
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 1)
-    }
+    @Test("A session adds one visit however often the app is opened, and the first one after an update from a version without the count is the second", arguments: [
+        (stored: 0, isInstalled: false, count: 1),
+        (stored: 0, isInstalled: true, count: 2),
+        (stored: 1, isInstalled: false, count: 2),
+        (stored: 10, isInstalled: false, count: 11),
+        (stored: 10, isInstalled: true, count: 11)
+    ])
+    func sessionAddsOneVisit(stored: Int, isInstalled: Bool, count: Int) {
+        storage.userVisitCount = stored
+        SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = isInstalled
+        defer { SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = false }
+        let visits = UserVisitManager(persistenceStorage: storage)
 
-    func test_save_user_visit_for_difference_session() throws {
-        persistenceStorageMock.userVisitCount = 1
+        visits.saveUserVisit()
+        visits.saveUserVisit()
 
-        userVisitManager.saveUserVisit()
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 2)
+        #expect(storage.userVisitCount == count)
 
-        SessionTemporaryStorage.shared.isUserVisitSaved = false
-        userVisitManager = DI.injectOrFail(UserVisitManagerProtocol.self)
-        userVisitManager.saveUserVisit()
-
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 3)
-    }
-
-    func test_save_not_first_user_visit_for_first_initialization() throws {
-        persistenceStorageMock.userVisitCount = 10
-        persistenceStorageMock.installationDate = Date()
-        SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = persistenceStorageMock.isInstalled
-
-        userVisitManager.saveUserVisit()
-
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 11)
-    }
-
-    func test_save_first_user_visit_for_not_first_initialization() throws {
-        persistenceStorageMock.installationDate = Date()
-        SessionTemporaryStorage.shared.isInstalledFromPersistenceStorageBeforeInitSDK = persistenceStorageMock.isInstalled
-
-        userVisitManager.saveUserVisit()
-
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 2)
-    }
-
-    func test_save_not_first_user_visit_for_not_first_initialization() throws {
-        persistenceStorageMock.userVisitCount = 10
-
-        userVisitManager.saveUserVisit()
-
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 11)
-    }
-
-    func test_save_user_visit_twice() throws {
-        persistenceStorageMock.userVisitCount = 10
-
-        userVisitManager.saveUserVisit()
-        userVisitManager.saveUserVisit()
-
-        XCTAssertEqual(persistenceStorageMock.userVisitCount, 11)
+        SessionTemporaryStorage.shared.erase()
+        visits.saveUserVisit()
+        #expect(storage.userVisitCount == count + 1)
     }
 }

@@ -12,4 +12,5 @@ extension Tag {
     @Tag static var customOperation: Self
     @Tag static var logRequests: Self
     @Tag static var notifications: Self
+    @Tag static var trackVisit: Self
 }
