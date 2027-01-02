@@ -84,13 +84,24 @@ final class PushDeliveryConfirmationWiringTests {
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
+    private func sendSomethingThroughAnotherQueue() async throws {
+        let anotherFolder = try QueueTestFolder()
+        let anotherSender = QueueTestSender()
+        try anotherFolder.write("marker", receivedAt: base)
+        let anotherQueue = makeTestQueue(folder: anotherFolder, sender: anotherSender, clock: clock)
+        anotherQueue.enable()
+        await anotherSender.waitForCalls(1)
+    }
+
+    // FIXME: The other queue shows only that there was time enough to send. Let CoreController take the confirmation queue
+    // by a protocol, then record here that becoming active calls wake() and not enable().
     @Test("K44: becoming active before initialization sends nothing")
     func becomingActiveBeforeInitialization() async throws {
         try folder.write("a", receivedAt: base)
         _ = makeController(folder: folder)
 
         becomeActive()
-        await queue?.start(call: queue?.takeCall() ?? 0, enabling: false, completion: nil)
+        try await sendSomethingThroughAnotherQueue()
 
         #expect(sender.calls.isEmpty)
     }
