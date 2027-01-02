@@ -42,6 +42,7 @@ final class App {
         try await finishStart()
         try await deliverEverything()
         try await stop()
+        try closeDatabase()
         assemble()
         try launch()
         try await finishStart()
@@ -94,6 +95,14 @@ final class App {
             }
         }
         observation?.invalidate()
+    }
+
+    private func closeDatabase() throws {
+        let database = try #require(DI.injectOrFail(DatabaseRepositoryProtocol.self) as? MBDatabaseRepository)
+        let coordinator = database.persistentContainer.persistentStoreCoordinator
+        try coordinator.performAndWait {
+            try coordinator.persistentStores.forEach(coordinator.remove)
+        }
     }
 
     private func eraseDisk() throws {

@@ -18,6 +18,8 @@ final class PushServer: Sendable {
     private struct State {
         var answers: [String: Answer] = [:]
         var received: [URLRequest] = []
+        var answered: [String] = []
+        var held: [String: [@Sendable () -> Void]] = [:]
         var waiting: [@Sendable ([URLRequest]) -> Bool] = []
     }
 
@@ -33,6 +35,19 @@ final class PushServer: Sendable {
 
     func answer(_ path: String, with answer: Answer) {
         state.withLock { $0.answers[path] = answer }
+    }
+
+    func holdAnswers(to path: String) {
+        state.withLock { $0.held[path] = [] }
+    }
+
+    func releaseAnswers(to path: String) {
+        let answers = state.withLock { $0.held.removeValue(forKey: path) }
+        answers?.forEach { $0() }
+    }
+
+    func hasAnswered(_ path: String) -> Bool {
+        state.withLock { $0.answered.contains(path) }
     }
 
     func requests(to path: String) -> [URLRequest] {
@@ -59,13 +74,25 @@ final class PushServer: Sendable {
         state.withLock { $0.received.compactMap { $0.url?.path } }
     }
 
-    fileprivate func receive(_ request: URLRequest) -> Answer? {
-        state.withLock { state in
+    fileprivate func receive(_ request: URLRequest, reply: @escaping @Sendable (Answer) -> Void) -> Bool {
+        let path = request.url?.path ?? ""
+        let (isKnown, send): (Bool, (@Sendable () -> Void)?) = state.withLock { state in
             state.received.append(request)
             let received = state.received
             state.waiting.removeAll { $0(received) }
-            return state.answers[request.url?.path ?? ""]
+            guard let answer = state.answers[path] else { return (false, nil) }
+            let send: @Sendable () -> Void = { [self] in
+                self.state.withLock { $0.answered.append(path) }
+                reply(answer)
+            }
+            guard state.held[path] == nil else {
+                state.held[path]?.append(send)
+                return (true, nil)
+            }
+            return (true, send)
         }
+        send?()
+        return isKnown
     }
 }
 
@@ -84,18 +111,21 @@ private final class Network: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        guard let url = request.url,
-              let answer = Self.servers.withLock({ $0[url.host ?? ""] })?.receive(request) else {
+        let server = request.url?.host.flatMap { host in Self.servers.withLock { $0[host] } }
+        guard let url = request.url, server?.receive(request, reply: { self.reply(to: url, with: $0) }) == true else {
             fatalError("A request no server answers: \(request)")
         }
+    }
+
+    override func stopLoading() {}
+
+    private func reply(to url: URL, with answer: PushServer.Answer) {
         switch answer {
         case .data(let data): reply(to: url, status: 200, data: data)
         case .status(let status): reply(to: url, status: status, data: Data())
         case .nothing: break
         }
     }
-
-    override func stopLoading() {}
 
     private func reply(to url: URL, status: Int, data: Data) {
         guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else { return }
