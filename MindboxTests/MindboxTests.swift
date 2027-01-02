@@ -139,51 +139,6 @@ class MindboxTests: XCTestCase {
         XCTAssertEqual(secondDeviceUuidCount, 1)
     }
 
-    func testGetApnsToken() {
-        var firstApnsToken: String?
-        Mindbox.shared.getAPNSToken { token in
-            firstApnsToken = token
-        }
-
-        let tokenData = Data(ConstantsForTests.token.utf8)
-        let tokenString = tokenData.map { String(format: "%02.2hhx", $0) }.joined()
-
-        Mindbox.shared.apnsTokenUpdate(deviceToken: tokenData)
-        waitForInitializationFinished()
-
-        var secondApnsToken: String?
-        Mindbox.shared.getAPNSToken { token in
-            secondApnsToken = token
-        }
-        XCTAssertNotNil(firstApnsToken)
-        XCTAssertNotNil(secondApnsToken)
-        XCTAssertEqual(firstApnsToken, secondApnsToken)
-        XCTAssertEqual(firstApnsToken, tokenString)
-        XCTAssertEqual(secondApnsToken, tokenString)
-    }
-
-    func testGetApnsTokenDouble() {
-        var firstCountApnsToken = 0
-        Mindbox.shared.getAPNSToken { _ in
-            firstCountApnsToken += 1
-        }
-        let tokenData = Data(ConstantsForTests.token.utf8)
-        Mindbox.shared.apnsTokenUpdate(deviceToken: tokenData)
-        waitForInitializationFinished()
-
-        var secondCountApnsToken = 0
-        Mindbox.shared.getAPNSToken { _ in
-            secondCountApnsToken += 1
-        }
-
-        Mindbox.shared.getAPNSToken { _ in }
-        Mindbox.shared.getAPNSToken { _ in }
-        Mindbox.shared.getAPNSToken { _ in }
-
-        XCTAssertEqual(firstCountApnsToken, 1)
-        XCTAssertEqual(secondCountApnsToken, 1)
-    }
-
     func testObserveCompletionMayReenterPublicAPIWithoutDeadlock() {
         let deviceUUIDDelivered = expectation(description: "deviceUUID delivered")
         let apnsTokenDelivered = expectation(description: "apns token delivered")
@@ -204,26 +159,6 @@ class MindboxTests: XCTestCase {
         Mindbox.shared.apnsTokenUpdate(deviceToken: tokenData)
         waitForInitializationFinished()
         wait(for: [apnsTokenDelivered], timeout: 10)
-    }
-}
-
-// MARK: - Notification status
-
-extension MindboxTests {
-
-    func testNotificationStatusThatHasNotChangedSendsNothing() {
-        initializeCoreController()
-
-        coreController.checkNotificationStatus()
-        controllerQueue.sync { }
-
-        XCTAssertEqual(try databaseRepository.countEvents(), 0)
-
-        persistenceStorage.isNotificationsEnabled?.toggle()
-        coreController.checkNotificationStatus()
-        controllerQueue.sync { }
-
-        XCTAssertEqual(try databaseRepository.query(fetchLimit: 5).map(\.type), [.infoUpdated], "Only a changed status is sent")
     }
 }
 

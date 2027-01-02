@@ -5,6 +5,7 @@
 //  Copyright © 2027 Mindbox. All rights reserved.
 //
 
+import Synchronization
 import Testing
 import UIKit
 @preconcurrency @testable import Mindbox
@@ -17,6 +18,7 @@ final class App {
 
     let endpoint: String
     let server = Server()
+    private let permission = NotificationPermission()
     private let appGroup: String
 
     enum Folder {
@@ -45,6 +47,11 @@ final class App {
         Self.running = self
     }
 
+    var allowsNotifications: Bool {
+        get { permission.isGranted }
+        set { permission.isGranted = newValue }
+    }
+
     func launch() throws {
         Mindbox.shared.initialization(configuration: try MBConfiguration(endpoint: endpoint, domain: "api.example.com"))
     }
@@ -70,7 +77,7 @@ final class App {
     private func assemble() {
         MBInject.mode = .standard
         MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
-        MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable in AllowedNotifications() }
+        MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable [permission] in permission }
         forgetSession()
         Mindbox.shared.assembly()
     }
@@ -166,6 +173,13 @@ private final class UtilitiesWithAppGroup: MBUtilitiesFetcher {
     }
 }
 
-private final class AllowedNotifications: UNAuthorizationStatusProviding {
-    func getStatus(result: @escaping (Bool) -> Void) { result(true) }
+private final class NotificationPermission: UNAuthorizationStatusProviding, Sendable {
+    private let granted = Mutex(true)
+
+    var isGranted: Bool {
+        get { granted.withLock { $0 } }
+        set { granted.withLock { $0 = newValue } }
+    }
+
+    func getStatus(result: @escaping (Bool) -> Void) { result(isGranted) }
 }
