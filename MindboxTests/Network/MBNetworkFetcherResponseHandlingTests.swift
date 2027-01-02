@@ -2,844 +2,168 @@
 //  MBNetworkFetcherResponseHandlingTests.swift
 //  MindboxTests
 //
-//  Created on 2026-04-02.
+//  Copyright © 2026 Mindbox. All rights reserved.
 //
 
-import XCTest
+import Foundation
+import Testing
 @testable import Mindbox
 
-final class MBNetworkFetcherResponseHandlingTests: XCTestCase {
+@Suite("What an answer of the server means", .serialized, .tags(.customOperation))
+struct MBNetworkFetcherResponseHandlingTests {
 
-    // MARK: - Setup
+    private static let validationError = """
+    {"status":"ValidationError","validationMessages":[{"message":"Invalid email","location":"/customer/email"}]}
+    """
 
-    private func makeFetcher() throws -> MBNetworkFetcher {
+    @Test("An answer of the server is a success or an error of its own kind, with the code and the words of the server", arguments: [
+        (200, #"{"status":"Success"}"#, "success"),
+        (200, #"{"status":"TransactionAlreadyProcessed"}"#, "success"),
+        (200, "not json", "success"),
+        (200, nil, "success"),
+        (200, validationError, "validation error: /customer/email Invalid email"),
+        (200, #"{"status":"ProtocolError"}"#, "invalid response"),
+        (200, #"{"status":"InternalServerError"}"#, "invalid response"),
+        (200, #"{"status":"SomethingUnexpected"}"#, "invalid response"),
+        (299, #"{"status":"Success"}"#, "success"),
+        (300, "", "invalid response"),
+        (399, "", "invalid response"),
+        (400, validationError, "validation error: /customer/email Invalid email"),
+        (400, #"{"status":"ProtocolError","errorMessage":"Bad request","httpStatusCode":400}"#, "protocol error 400: Bad request"),
+        (400, #"{"status":"Success"}"#, "protocol error 400: Client error"),
+        (400, "not json", "protocol error 400: Client error"),
+        (403, "Forbidden", "protocol error 403: Client error"),
+        (404, "not json", "protocol error 404: Invalid request url"),
+        (429, #"{"status":"ProtocolError","errorMessage":"Rate limit exceeded","httpStatusCode":429}"#, "protocol error 429: Rate limit exceeded"),
+        (500, #"{"status":"InternalServerError","errorMessage":"Temporary unavailability","httpStatusCode":500}"#, "server error 500: Temporary unavailability"),
+        (503, #"{"status":"InternalServerError","errorMessage":"Service Unavailable","httpStatusCode":503}"#, "server error 503: Service Unavailable"),
+        (502, "Bad Gateway", "server error 502"),
+        (499, "", "protocol error 499: Client error"),
+        (500, nil, "server error 500"),
+        (599, "", "server error 599")
+    ] as [(Int, String?, String)])
+    func answerIsASuccessOrAnErrorOfItsOwnKind(code: Int, body: String?, expected: String) async throws {
+        let fetcher = try Self.fetcher(answering: code, body)
+
+        let answer = await withCheckedContinuation { continuation in
+            fetcher.request(route: FetchInAppGeoRoute()) { continuation.resume(returning: $0) }
+        }
+
+        #expect(Self.describe(answer.map { "success" }) == expected)
+    }
+
+    @Test("An answer the app waits for as its own type is read, and one that does not fit the type is an error", arguments: [
+        (200, #"{"status":"Success","city_id":10,"region_id":20,"country_id":30}"#, true, "10 20 30"),
+        (200, #"{"city_id":10,"region_id":20,"country_id":30}"#, false, "10 20 30"),
+        (200, #"{"status":"Success"}"#, true, "internal error Error_parsing"),
+        (200, nil, true, "internal error Error_parsing"),
+        (403, "Forbidden", false, "protocol error 403: Client error")
+    ] as [(Int, String?, Bool, String)])
+    func answerIsReadAsTheTypeOfTheApp(code: Int, body: String?, needBaseResponse: Bool, expected: String) async throws {
+        let fetcher = try Self.fetcher(answering: code, body)
+
+        let answer = await withCheckedContinuation { continuation in
+            fetcher.request(type: InAppGeoResponse.self, route: FetchInAppGeoRoute(), needBaseResponse: needBaseResponse) {
+                continuation.resume(returning: $0)
+            }
+        }
+
+        #expect(Self.describe(answer.map { "\($0.city) \($0.region) \($0.country)" }) == expected)
+    }
+
+    @Test("A page gets the answer of the server byte for byte, whatever is in it, and an error when the server refused", arguments: [
+        (200, validationError, validationError),
+        (200, #"{"status":"Success"}"#, #"{"status":"Success"}"#),
+        (200, #"{"customer":{"email":"a@b.c"},"link":"https:\/\/b.c"}"#, #"{"customer":{"email":"a@b.c"},"link":"https:\/\/b.c"}"#),
+        (200, "hello world", "hello world"),
+        (403, "Forbidden", "protocol error 403: Client error"),
+        (500, #"{"status":"InternalServerError","errorMessage":"Boom","httpStatusCode":500}"#, "server error 500: Boom")
+    ])
+    func rawAnswerComesByteForByte(code: Int, body: String, expected: String) async throws {
+        let fetcher = try Self.fetcher(answering: code, body)
+
+        let answer = await withCheckedContinuation { continuation in
+            fetcher.requestRaw(route: FetchInAppGeoRoute()) { continuation.resume(returning: $0) }
+        }
+
+        #expect(Self.describe(answer.map { String(decoding: $0, as: UTF8.self) }) == expected)
+    }
+
+    @Test("Without a connection the app is told that it was the connection")
+    func noConnectionIsSaidToBeTheConnection() async throws {
+        let fetcher = try Self.fetcher { _ in throw URLError(.notConnectedToInternet) }
+
+        let answer = await withCheckedContinuation { continuation in
+            fetcher.request(route: FetchInAppGeoRoute()) { continuation.resume(returning: $0) }
+        }
+
+        #expect(Self.describe(answer.map { "success" }) == "connection error")
+    }
+
+    @Test("A page that asks before the SDK has its settings gets an error that says so")
+    func rawRequestWithoutSettingsIsRefused() async {
+        let fetcher = MBNetworkFetcher(persistenceStorage: MockPersistenceStorage(), session: .shared)
+
+        let answer = await withCheckedContinuation { continuation in
+            fetcher.requestRaw(route: FetchInAppGeoRoute()) { continuation.resume(returning: $0) }
+        }
+
+        #expect(Self.describe(answer.map { _ in "success" }) == "internal error Invalid_Configuration")
+    }
+
+    private static func fetcher(answering code: Int, _ body: String?) throws -> MBNetworkFetcher {
+        try fetcher { request in
+            let response = try #require(request.url.flatMap { HTTPURLResponse(url: $0, statusCode: code, httpVersion: nil, headerFields: nil) })
+            return (response, body.map { Data($0.utf8) })
+        }
+    }
+
+    private static func fetcher(answering answer: @escaping (URLRequest) throws -> (HTTPURLResponse, Data?)) throws -> MBNetworkFetcher {
+        StubURLProtocol.answer = answer
         let persistenceStorage = MockPersistenceStorage()
-        persistenceStorage.configuration = try MBConfiguration(
-            endpoint: "test-endpoint",
-            domain: "api.mindbox.ru"
-        )
+        persistenceStorage.configuration = try MBConfiguration(endpoint: "test-endpoint", domain: "api.mindbox.ru")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        return MBNetworkFetcher(persistenceStorage: persistenceStorage, session: session)
+        return MBNetworkFetcher(persistenceStorage: persistenceStorage, session: URLSession(configuration: configuration))
     }
 
-    private func stubResponse(statusCode: Int, body: Data? = nil) {
-        StubURLProtocol.requestHandler = { request in
-            let response = try XCTUnwrap(
-                HTTPURLResponse(
-                    url: try XCTUnwrap(request.url),
-                    statusCode: statusCode,
-                    httpVersion: nil,
-                    headerFields: nil
-                )
-            )
-            return (response, body)
+    private static func describe(_ answer: Result<String, MindboxError>) -> String {
+        switch answer {
+        case let .success(text):
+            return text
+        case let .failure(.validationError(error)):
+            return "validation error: " + error.validationMessages.map { "\($0.location ?? "") \($0.message ?? "")" }.joined(separator: ", ")
+        case let .failure(.protocolError(error)):
+            return "protocol error \(error.httpStatusCode): \(error.errorMessage)"
+        case let .failure(.serverError(error)):
+            let madeByTheSDK = error.errorMessage.hasPrefix("MindboxError.serverError.")
+            return "server error \(error.httpStatusCode)" + (madeByTheSDK ? "" : ": \(error.errorMessage)")
+        case let .failure(.internalError(error)):
+            return "internal error \(error.errorKey)"
+        case .failure(.invalidResponse):
+            return "invalid response"
+        case .failure(.connectionError):
+            return "connection error"
+        case let .failure(.unknown(error)):
+            return "unknown error \(error)"
         }
-    }
-
-    private func baseResponseData(status: String) -> Data {
-        // swiftlint:disable:next force_try
-        try! JSONSerialization.data(withJSONObject: ["status": status])
-    }
-
-    private func protocolErrorData(status: String, message: String, httpCode: Int) -> Data {
-        // swiftlint:disable:next force_try
-        try! JSONSerialization.data(withJSONObject: [
-            "status": status,
-            "errorMessage": message,
-            "httpStatusCode": httpCode
-        ])
-    }
-
-    private func validationErrorData() -> Data {
-        // swiftlint:disable:next force_try
-        try! JSONSerialization.data(withJSONObject: [
-            "status": "ValidationError",
-            "validationMessages": [
-                ["message": "Invalid email", "location": "/customer/email"]
-            ]
-        ])
-    }
-
-    // MARK: - 2xx + Success status → success
-
-    func test_http200_statusSuccess_returnsSuccess() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "Success")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                break
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + TransactionAlreadyProcessed → success
-
-    func test_http200_statusTransactionAlreadyProcessed_returnsSuccess() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "TransactionAlreadyProcessed")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                break
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + ValidationError → .validationError
-
-    func test_http200_statusValidationError_returnsValidationError() throws {
-        let fetcher = try makeFetcher()
-        let body = validationErrorData()
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected validationError")
-            case .failure(let error):
-                guard case .validationError = error else {
-                    XCTFail("Expected validationError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 4xx + status "Success" in body → protocolError (NOT success)
-
-    func test_http400_statusSuccess_returnsProtocolError() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "Success")
-        stubResponse(statusCode: 400, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("HTTP 400 with Success status should NOT be treated as success")
-            case .failure(let error):
-                guard case .protocolError = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 400 + ProtocolError → .protocolError
-
-    func test_http400_statusProtocolError_returnsProtocolError() throws {
-        let fetcher = try makeFetcher()
-        let body = protocolErrorData(status: "ProtocolError", message: "Bad request", httpCode: 400)
-        stubResponse(statusCode: 400, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected protocolError")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 400)
-                XCTAssertEqual(pe.errorMessage, "Bad request")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 404 with unparseable body → protocolError "Invalid request url"
-
-    func test_http404_unparseableBody_returnsProtocolErrorInvalidUrl() throws {
-        let fetcher = try makeFetcher()
-        let body = "not json".data(using: .utf8)
-        stubResponse(statusCode: 404, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected protocolError for 404")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 404)
-                XCTAssertEqual(pe.errorMessage, "Invalid request url")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 429 + ProtocolError → .protocolError
-
-    func test_http429_statusProtocolError_returnsProtocolError() throws {
-        let fetcher = try makeFetcher()
-        let body = protocolErrorData(status: "ProtocolError", message: "Rate limit exceeded", httpCode: 429)
-        stubResponse(statusCode: 429, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected protocolError")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 429)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 5xx + InternalServerError body → .serverError with decoded body
-
-    func test_http500_statusInternalServerError_returnsServerError() throws {
-        let fetcher = try makeFetcher()
-        let body = protocolErrorData(status: "InternalServerError", message: "Temporary unavailability", httpCode: 500)
-        stubResponse(statusCode: 500, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected serverError")
-            case .failure(let error):
-                guard case .serverError(let pe) = error else {
-                    XCTFail("Expected serverError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 500)
-                XCTAssertEqual(pe.errorMessage, "Temporary unavailability")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 502 with no status body → .serverError (generic)
-
-    func test_http502_noStatusBody_returnsServerError() throws {
-        let fetcher = try makeFetcher()
-        let body = "Bad Gateway".data(using: .utf8)
-        stubResponse(statusCode: 502, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected serverError")
-            case .failure(let error):
-                guard case .serverError(let pe) = error else {
-                    XCTFail("Expected serverError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 502)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + decode failure + emptyData → success
-
-    func test_http200_decodeFail_emptyDataTrue_returnsSuccess() throws {
-        let fetcher = try makeFetcher()
-        let body = "not json".data(using: .utf8)
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                break
-            case .failure(let error):
-                XCTFail("Expected success with emptyData=true at 2xx, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - needBaseResponse=false + HTTP 4xx → protocolError (NOT success)
-
-    func test_needBaseResponseFalse_http403_returnsProtocolError() throws {
-        let fetcher = try makeFetcher()
-        let body = "Forbidden".data(using: .utf8)
-        stubResponse(statusCode: 403, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(type: InAppGeoResponse.self, route: FetchInAppGeoRoute(), needBaseResponse: false) { result in
-            switch result {
-            case .success:
-                XCTFail("needBaseResponse=false + HTTP 403 should NOT be success")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 403)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - needBaseResponse=false + HTTP 2xx → success
-
-    func test_needBaseResponseFalse_http200_returnsSuccess() throws {
-        let fetcher = try makeFetcher()
-        let model = InAppGeoResponse(city: 1, region: 2, country: 3)
-        let body = try JSONEncoder().encode(model)
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(type: InAppGeoResponse.self, route: FetchInAppGeoRoute(), needBaseResponse: false) { result in
-            switch result {
-            case .success(let response):
-                XCTAssertEqual(response.city, 1)
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 3xx → invalidResponse
-
-    func test_http301_returnsInvalidResponse() throws {
-        let fetcher = try makeFetcher()
-        let body = Data()
-        stubResponse(statusCode: 301, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected invalidResponse for 3xx")
-            case .failure(let error):
-                guard case .invalidResponse = error else {
-                    XCTFail("Expected invalidResponse, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + ProtocolError status in body → invalidResponse
-
-    func test_http200_statusProtocolError_returnsInvalidResponse() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "ProtocolError")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected invalidResponse for 2xx + ProtocolError status")
-            case .failure(let error):
-                guard case .invalidResponse = error else {
-                    XCTFail("Expected invalidResponse, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + InternalServerError status in body → invalidResponse
-
-    func test_http200_statusInternalServerError_returnsInvalidResponse() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "InternalServerError")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected invalidResponse for 2xx + InternalServerError status")
-            case .failure(let error):
-                guard case .invalidResponse = error else {
-                    XCTFail("Expected invalidResponse, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + unknown status in body → invalidResponse
-
-    func test_http200_statusUnknown_returnsInvalidResponse() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "SomethingUnexpected")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected invalidResponse for 2xx + unknown status")
-            case .failure(let error):
-                guard case .invalidResponse = error else {
-                    XCTFail("Expected invalidResponse, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 4xx + ValidationError status → .validationError
-
-    func test_http400_statusValidationError_returnsValidationError() throws {
-        let fetcher = try makeFetcher()
-        let body = validationErrorData()
-        stubResponse(statusCode: 400, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected validationError")
-            case .failure(let error):
-                guard case .validationError = error else {
-                    XCTFail("Expected validationError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 4xx (non-404) + unparseable body → protocolError "Client error"
-
-    func test_http400_unparseableBody_returnsProtocolErrorClientError() throws {
-        let fetcher = try makeFetcher()
-        let body = "not json".data(using: .utf8)
-        stubResponse(statusCode: 400, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected protocolError for 400 + unparseable body")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 400)
-                XCTAssertEqual(pe.errorMessage, "Client error")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 403 + unparseable body → protocolError "Client error"
-
-    func test_http403_unparseableBody_returnsProtocolErrorClientError() throws {
-        let fetcher = try makeFetcher()
-        let body = "Forbidden".data(using: .utf8)
-        stubResponse(statusCode: 403, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected protocolError for 403 + unparseable body")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 403)
-                XCTAssertEqual(pe.errorMessage, "Client error")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 5xx + empty body → .serverError
-
-    func test_http500_emptyBody_returnsServerError() throws {
-        let fetcher = try makeFetcher()
-        stubResponse(statusCode: 500, body: nil)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected serverError for 500 + nil data")
-            case .failure(let error):
-                guard case .serverError(let pe) = error else {
-                    XCTFail("Expected serverError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 500)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + empty body + Void request (emptyData=true) → success
-
-    func test_http200_emptyBody_voidRequest_returnsSuccess() throws {
-        let fetcher = try makeFetcher()
-        stubResponse(statusCode: 200, body: nil)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                break
-            case .failure(let error):
-                XCTFail("Expected success for 200 + empty body + Void request, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 2xx + empty body + typed request (emptyData=false) → parsing error
-
-    func test_http200_emptyBody_typedRequest_returnsParsingError() throws {
-        let fetcher = try makeFetcher()
-        stubResponse(statusCode: 200, body: nil)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(type: InAppGeoResponse.self, route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected parsing error for 200 + empty body + typed request")
-            case .failure(let error):
-                guard case .internalError(let ie) = error else {
-                    XCTFail("Expected internalError(.parsing), got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(ie.errorKey, ErrorKey.parsing.rawValue)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - 503 + parseable body → .serverError with decoded message
-
-    func test_http503_parseableBody_returnsServerErrorWithMessage() throws {
-        let fetcher = try makeFetcher()
-        let body = protocolErrorData(status: "InternalServerError", message: "Service Unavailable", httpCode: 503)
-        stubResponse(statusCode: 503, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected serverError")
-            case .failure(let error):
-                guard case .serverError(let pe) = error else {
-                    XCTFail("Expected serverError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 503)
-                XCTAssertEqual(pe.errorMessage, "Service Unavailable")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - Typed request + 200 + needBaseResponse=true + success body → decoded object
-
-    func test_typedRequest_http200_statusSuccess_returnsDecodedObject() throws {
-        let fetcher = try makeFetcher()
-        let responseBody: [String: Any] = [
-            "status": "Success",
-            "city_id": 10,
-            "region_id": 20,
-            "country_id": 30
-        ]
-        // swiftlint:disable:next force_try
-        let body = try! JSONSerialization.data(withJSONObject: responseBody)
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(type: InAppGeoResponse.self, route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success(let response):
-                XCTAssertEqual(response.city, 10)
-                XCTAssertEqual(response.region, 20)
-                XCTAssertEqual(response.country, 30)
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: HTTP 200 + ValidationError body → raw Data success (regression)
-
-    func test_requestRaw_http200_statusValidationError_returnsRawData() throws {
-        let fetcher = try makeFetcher()
-        let body = validationErrorData()
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success(let data):
-                XCTAssertEqual(data, body, "Raw body must reach caller byte-for-byte")
-            case .failure(let error):
-                XCTFail("HTTP 200 + ValidationError must NOT fail in requestRaw; got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: HTTP 200 + Success body → raw Data success
-
-    func test_requestRaw_http200_statusSuccess_returnsRawData() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "Success")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success(let data):
-                XCTAssertEqual(data, body, "Raw body must NOT be re-serialized")
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: HTTP 200 + arbitrary JSON without status → raw Data success
-
-    func test_requestRaw_http200_arbitraryJSON_returnsRawData() throws {
-        let fetcher = try makeFetcher()
-        let body = try XCTUnwrap(#"{"customer":{"email":"a@b.c"},"foo":42}"#.data(using: .utf8))
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success(let data):
-                XCTAssertEqual(data, body)
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: HTTP 200 + non-JSON body → still raw Data success
-
-    func test_requestRaw_http200_nonJSONBody_returnsRawData() throws {
-        let fetcher = try makeFetcher()
-        let body = try XCTUnwrap("hello world".data(using: .utf8))
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success(let data):
-                XCTAssertEqual(data, body)
-            case .failure(let error):
-                XCTFail("Expected success, got \(error)")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: HTTP 403 → protocolError (unchanged from existing pipeline)
-
-    func test_requestRaw_http403_returnsProtocolError() throws {
-        let fetcher = try makeFetcher()
-        let body = "Forbidden".data(using: .utf8)
-        stubResponse(statusCode: 403, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("HTTP 403 must NOT be success")
-            case .failure(let error):
-                guard case .protocolError(let pe) = error else {
-                    XCTFail("Expected protocolError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 403)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: HTTP 500 → serverError (unchanged from existing pipeline)
-
-    func test_requestRaw_http500_returnsServerError() throws {
-        let fetcher = try makeFetcher()
-        let body = protocolErrorData(status: "InternalServerError", message: "Boom", httpCode: 500)
-        stubResponse(statusCode: 500, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("HTTP 500 must NOT be success")
-            case .failure(let error):
-                guard case .serverError(let pe) = error else {
-                    XCTFail("Expected serverError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(pe.httpStatusCode, 500)
-                XCTAssertEqual(pe.errorMessage, "Boom")
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - requestRaw: missing configuration → invalidConfiguration
-
-    func test_requestRaw_noConfiguration_returnsInvalidConfiguration() throws {
-        let persistenceStorage = MockPersistenceStorage()
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [StubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        let fetcher = MBNetworkFetcher(persistenceStorage: persistenceStorage, session: session)
-
-        let expectation = expectation(description: "completion")
-        fetcher.requestRaw(route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected failure when configuration is nil")
-            case .failure(let error):
-                guard case .internalError(let ie) = error else {
-                    XCTFail("Expected internalError, got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(ie.errorKey, ErrorKey.invalidConfiguration.rawValue)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
-    }
-
-    // MARK: - Typed request + 200 + valid base response but invalid target type → parsing error
-
-    func test_typedRequest_http200_invalidTargetType_returnsParsingError() throws {
-        let fetcher = try makeFetcher()
-        let body = baseResponseData(status: "Success")
-        stubResponse(statusCode: 200, body: body)
-
-        let expectation = expectation(description: "completion")
-        fetcher.request(type: InAppGeoResponse.self, route: FetchInAppGeoRoute()) { result in
-            switch result {
-            case .success:
-                XCTFail("Expected parsing error for invalid target type")
-            case .failure(let error):
-                guard case .internalError(let ie) = error else {
-                    XCTFail("Expected internalError(.parsing), got \(error)")
-                    expectation.fulfill()
-                    return
-                }
-                XCTAssertEqual(ie.errorKey, ErrorKey.parsing.rawValue)
-            }
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1)
     }
 }
 
-// MARK: - Stub URL Protocol
-
 private final class StubURLProtocol: URLProtocol {
-    static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data?))?
+
+    static var answer: ((URLRequest) throws -> (HTTPURLResponse, Data?))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        guard let handler = Self.requestHandler else {
-            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
-            return
-        }
         do {
-            let (response, data) = try handler(request)
+            guard let answer = Self.answer else { throw URLError(.badServerResponse) }
+            let (response, data) = try answer(request)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            if let data = data {
+            if let data {
                 client?.urlProtocol(self, didLoad: data)
             }
             client?.urlProtocolDidFinishLoading(self)
