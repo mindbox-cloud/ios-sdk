@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import class MindboxLogger.MBLogStore
 import Testing
 @_spi(Internal) @testable import Mindbox
 
@@ -16,6 +17,18 @@ struct MBConfigurationTests {
     private let domain = "api.mindbox.ru"
     private let endpoint = "test-endpoint"
     private let validUUID = "F47AC10B-58CC-4372-A567-0E02B2C3D479"
+
+    @Test("The log tells why the SDK refused its settings")
+    func logTellsWhyTheSettingsAreRefused() throws {
+        let domain = "wrong domain \(UUID().uuidString)"
+        let start = Date()
+
+        #expect(throws: MindboxError.self) { try MBConfiguration(endpoint: endpoint, domain: domain) }
+
+        let line = try #require(MBLogStore.shared.fetchPeriod(start, .distantFuture).first { $0.message.contains(domain) })
+        #expect(line.message.contains("[internal error: Invalid domain. Domain is unreachable. [Domain]: \(domain)]"))
+        #expect(line.message.contains("[errorKey: Invalid_Configuration]"))
+    }
 
     // MARK: - Init: domain validation
 
