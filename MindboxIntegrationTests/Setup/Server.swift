@@ -16,6 +16,7 @@ struct ServerRequest: Sendable {
     fileprivate let data: Data
 
     var body: [String: Any] { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
+    var size: Int { data.count }
     var bodyText: String { JSONText.of(data, uuidsHidden: true) }
     var parameterNames: Set<String> { Set((URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map(\.name)) }
 
@@ -99,10 +100,9 @@ final class Server: Sendable {
             guard !state.isDown else {
                 return { answer(503, "") }
             }
-            guard request.isOperation else {
+            guard let json = state.answers[request.name] ?? (request.isOperation ? #"{"status":"Success"}"# : nil) else {
                 return { answer(404, "") }
             }
-            let json = state.answers[request.name] ?? #"{"status":"Success"}"#
             guard state.held[request.name] == nil else {
                 state.held[request.name]?.append { answer(200, json) }
                 return nil

@@ -11,6 +11,9 @@ extension OneAtATime {
     @Suite("Start of the app", .tags(.start))
     enum Start {}
 
+    @Suite("Log requests", .tags(.logRequests))
+    enum LogRequests {}
+
     @Suite("Operations", .tags(.customOperation))
     enum Operations {}
 

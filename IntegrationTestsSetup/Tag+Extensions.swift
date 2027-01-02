@@ -10,5 +10,6 @@ import Testing
 extension Tag {
     @Tag static var start: Self
     @Tag static var customOperation: Self
+    @Tag static var logRequests: Self
     @Tag static var notifications: Self
 }

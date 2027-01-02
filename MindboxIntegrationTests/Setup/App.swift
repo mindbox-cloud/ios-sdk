@@ -31,6 +31,7 @@ final class App {
     }
 
     init(folder: Folder = .ofItsOwn) async throws {
+        LogFolder.letItBeRead()
         _ = Self.sessionBeforeAnySDK
         let previous = Self.running
         Self.running = nil
