@@ -298,7 +298,7 @@ extension MindboxError {
                                     description: serverError.description)
         case .internalError(let internalError):
             return LoggerErrorModel(errorType: .internal,
-                                    description: internalError.rawError?.localizedDescription,
+                                    description: internalError.reason ?? internalError.rawError?.localizedDescription,
                                     errorKey: internalError.errorKey)
         case .invalidResponse(let invalidResponse):
             return LoggerErrorModel(errorType: .invalid,
