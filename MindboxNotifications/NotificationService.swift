@@ -168,7 +168,7 @@ private extension MindboxNotificationService {
         let url = URL(fileURLWithPath: NSTemporaryDirectory())
         let directory = url.appendingPathComponent(ProcessInfo.processInfo.globallyUniqueString, isDirectory: true)
         do {
-            guard let signature = try FileHandle(forReadingFrom: downloadedFile).read(upToCount: 1),
+            guard let signature = try FileHandle(forReadingFrom: downloadedFile).read(upToCount: ImageFormat.signatureLength),
                   let format = ImageFormat(signature) else {
                 return nil
             }

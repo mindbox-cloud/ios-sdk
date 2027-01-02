@@ -45,8 +45,18 @@ extension MindboxNotificationService: MindboxNotificationContentProtocol {
 
 private extension MindboxNotificationService {
 
-    static let maxAnimatedGIFPixelCount: CGFloat = 1920 * 1080
-    static let maxShownGIFPixelCount: CGFloat = 3600 * 3600
+    static let maxAnimatedPixelCount: CGFloat = 1920 * 1080
+
+    static func maxShownPixelCount(of format: ImageFormat?) -> CGFloat {
+        switch format {
+        case .gif, .stillWebP:
+            return 3600 * 3600
+        case .animatedWebP:
+            return 2400 * 2400
+        case .png, .jpg, nil:
+            return .infinity
+        }
+    }
 
     func createContent(for notification: UNNotification, extensionContext: NSExtensionContext?) {
         pushImageView?.removeFromSuperview()
@@ -96,9 +106,9 @@ private extension MindboxNotificationService {
         let imageHeight = image?.size.height ?? 0
         let imageWidth = image?.size.width ?? 0
         let pixelCount = imageWidth * imageHeight
-        let isGIF = ImageFormat(data) == .gif
+        let format = ImageFormat(data)
 
-        if isGIF, pixelCount > Self.maxShownGIFPixelCount {
+        guard pixelCount <= Self.maxShownPixelCount(of: format) else {
             return
         }
 
@@ -119,13 +129,13 @@ private extension MindboxNotificationService {
             imageView.heightAnchor.constraint(lessThanOrEqualToConstant: imageViewHeight)
         ])
 
-        if isGIF, pixelCount <= Self.maxAnimatedGIFPixelCount, isAnimatedImagesEnabled() {
+        if format?.isAnimation == true, pixelCount <= Self.maxAnimatedPixelCount, isAnimatedImagesEnabled() {
             animateFrames(of: data, in: imageView)
         }
     }
 
-    func animateFrames(of gifData: Data, in imageView: UIImageView) {
-        CGAnimateImageDataWithBlock(gifData as CFData, finiteLoopOptions(for: gifData)) { [weak imageView] _, frame, stop in
+    func animateFrames(of animationData: Data, in imageView: UIImageView) {
+        CGAnimateImageDataWithBlock(animationData as CFData, finiteLoopOptions(for: animationData)) { [weak imageView] _, frame, stop in
             guard let imageView else {
                 stop.pointee = true
                 return
@@ -134,15 +144,20 @@ private extension MindboxNotificationService {
         }
     }
 
-    func finiteLoopOptions(for gifData: Data) -> CFDictionary? {
-        guard let source = CGImageSourceCreateWithData(gifData as CFData, nil),
+    func finiteLoopOptions(for animationData: Data) -> CFDictionary? {
+        guard let source = CGImageSourceCreateWithData(animationData as CFData, nil),
               let properties = CGImageSourceCopyProperties(source, nil) as? [CFString: Any],
-              let gifProperties = properties[kCGImagePropertyGIFDictionary] as? [CFString: Any],
-              let loopCount = gifProperties[kCGImagePropertyGIFLoopCount] as? Int,
+              let loopCount = fileLoopCount(in: properties),
               loopCount > 0 else {
             return nil
         }
         return [kCGImageAnimationLoopCount: loopCount] as CFDictionary
+    }
+
+    func fileLoopCount(in properties: [CFString: Any]) -> Int? {
+        let gif = properties[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+        let webP = properties[kCGImagePropertyWebPDictionary] as? [CFString: Any]
+        return gif?[kCGImagePropertyGIFLoopCount] as? Int ?? webP?[kCGImagePropertyWebPLoopCount] as? Int
     }
 }
 

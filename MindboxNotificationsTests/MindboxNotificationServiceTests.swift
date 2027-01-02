@@ -72,6 +72,29 @@ struct MindboxNotificationServiceTests {
         #expect(try Data(contentsOf: attachment.url) == gif)
     }
 
+    @Test("didReceive attaches a downloaded WebP as a PNG file, an animated one as a GIF file", arguments: [
+        (data: NotificationTestFixtures.stillWebPData(), pathExtension: "png"),
+        (data: NotificationTestFixtures.animatedWebPData(colors: [.red, .blue]), pathExtension: "gif")
+    ])
+    func didReceiveAttachesWebP(data: Data, pathExtension: String) async {
+        StubURLProtocol.reset()
+        StubURLProtocol.stubResponseData = data
+        URLProtocol.registerClass(StubURLProtocol.self)
+        defer {
+            URLProtocol.unregisterClass(StubURLProtocol.self)
+            StubURLProtocol.reset()
+        }
+
+        let request = NotificationTestFixtures.makeRequest(userInfo: NotificationTestFixtures.currentFormatUserInfo())
+
+        let received: UNNotificationContent = await withCheckedContinuation { continuation in
+            service.didReceive(request) { continuation.resume(returning: $0) }
+        }
+
+        #expect(StubURLProtocol.handledRequestCount > 0)
+        #expect(received.attachments.map(\.url.pathExtension) == [pathExtension])
+    }
+
     @Test("didReceive still delivers (no attachment) when the image download fails")
     func didReceiveDeliversWhenDownloadFails() async {
         StubURLProtocol.reset()
