@@ -100,6 +100,11 @@ final class App {
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
+    func enterBackground() async throws {
+        try await finishStart()
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
     func leaveDelivery(_ record: String) throws {
         let files = FileManager.default
         let group = try #require(files.containerURL(forSecurityApplicationGroupIdentifier: appGroup))
@@ -157,7 +162,7 @@ final class App {
         reading?.cancel()
     }
 
-    private func finishStart() async throws {
+    func finishStart() async throws {
         try await finishOnControllerQueue("the start of the SDK")
         try await finishOnControllerQueue("what the start has put on the queue")
     }

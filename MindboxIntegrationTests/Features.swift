@@ -19,4 +19,7 @@ extension OneAtATime {
 
     @Suite("Pushes", .tags(.notifications))
     enum Pushes {}
+
+    @Suite("Visits", .tags(.trackVisit))
+    enum Visits {}
 }
