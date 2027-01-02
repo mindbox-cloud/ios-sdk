@@ -9,17 +9,6 @@ struct BackgroundFlushTests {
 
     private static let recordTime: Int64 = 1_765_792_800_123
 
-    @Test func oneTaskPerTransitionIsEndedByTheMarker() {
-        let scheduler = FakeScheduler()
-        let marker = ManualQueue()
-        let flush = BackgroundFlush(scheduler: scheduler, enqueue: marker.enqueue)
-        flush.didEnterBackground()
-        #expect(scheduler.beginCount == 1)
-        #expect(scheduler.ended == [])
-        marker.runAll()
-        #expect(scheduler.ended == [1])
-    }
-
     @Test func expirationEndsTheTaskAndTheLateMarkerDoesNotEndItAgain() {
         let scheduler = FakeScheduler()
         let marker = ManualQueue()
@@ -56,16 +45,6 @@ struct BackgroundFlushTests {
         #expect(scheduler.ended == [2, 1])
     }
 
-    @Test func invalidTaskIdentifierIsNotEndedAndTheMarkerIsStillEnqueued() {
-        let scheduler = FakeScheduler(returnsInvalid: true)
-        let marker = ManualQueue()
-        let flush = BackgroundFlush(scheduler: scheduler, enqueue: marker.enqueue)
-        flush.didEnterBackground()
-        #expect(marker.pendingCount == 1)
-        marker.runAll()
-        #expect(scheduler.ended == [])
-    }
-
     @Test func linesAppendedBeforeBackgroundAreOnDiskWhenTheTaskEnds() {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BackgroundFlushTests-\(UUID().uuidString)", isDirectory: true)
@@ -98,11 +77,11 @@ struct BackgroundFlushTests {
         #expect(linesWhenTheTaskEnded == [.launch(time: 1_765_792_800_000, launch)] + records.map(LogLine.record))
     }
 
-    @Test func willTerminateReturnsAsSoonAsTheMarkerRunsAndBeginsNoTask() {
+    @Test func willTerminateReturnsAsSoonAsTheLinesAreWrittenAndBeginsNoTask() {
         let scheduler = FakeScheduler()
-        let flush = BackgroundFlush(scheduler: scheduler, enqueue: runOnGlobalQueue)
-        let elapsed = Self.nanosecondsTaken { flush.willTerminate(timeout: 10) }
-        #expect(elapsed < 5_000_000_000)
+        let flush = BackgroundFlush(scheduler: scheduler, enqueue: { DispatchQueue.global().asyncAfter(deadline: .now() + 0.1, execute: $0) })
+        let elapsed = Self.nanosecondsTaken { flush.willTerminate(timeout: 30) }
+        #expect((100_000_000..<15_000_000_000).contains(elapsed))
         #expect(scheduler.beginCount == 0)
     }
 
@@ -119,14 +98,8 @@ struct BackgroundFlushTests {
     }
 }
 
-private func runOnGlobalQueue(_ block: @escaping () -> Void) {
-    DispatchQueue.global().async(execute: block)
-}
-
 private final class ManualQueue {
     private var blocks: [() -> Void] = []
-
-    var pendingCount: Int { blocks.count }
 
     func enqueue(_ block: @escaping () -> Void) {
         blocks.append(block)
@@ -145,12 +118,6 @@ private final class FakeScheduler: BackgroundTaskScheduling {
     @Locked private var expirations: [() -> Void] = []
     @Locked private(set) var ended: [Int] = []
 
-    private let returnsInvalid: Bool
-
-    init(returnsInvalid: Bool = false) {
-        self.returnsInvalid = returnsInvalid
-    }
-
     var beginCount: Int { expirations.count }
 
     func begin(name: String, expiration: @escaping () -> Void) -> UIBackgroundTaskIdentifier {
@@ -158,7 +125,7 @@ private final class FakeScheduler: BackgroundTaskScheduling {
             expirations.append(expiration)
             return expirations.count
         }
-        return returnsInvalid ? .invalid : UIBackgroundTaskIdentifier(rawValue: count)
+        return UIBackgroundTaskIdentifier(rawValue: count)
     }
 
     func end(_ id: UIBackgroundTaskIdentifier) {

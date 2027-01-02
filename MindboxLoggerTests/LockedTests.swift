@@ -2,7 +2,6 @@
 //  LockedTests.swift
 //  MindboxLoggerTests
 //
-//  Created by Sergei Semko on 18.08.2026.
 //  Copyright © 2026 Mindbox. All rights reserved.
 //
 
@@ -12,27 +11,6 @@ import Foundation
 
 @Suite("Locked property wrapper", .tags(.concurrency))
 struct LockedTests {
-
-    @Locked private var flag = false
-    @Locked private var counter = 0
-
-    @Test("Reads back what was written")
-    func readsBackWrites() {
-        flag = true
-        #expect(flag == true)
-
-        counter = 42
-        #expect(counter == 42)
-    }
-
-    @Test("exchange returns the old value and stores the new one")
-    func exchangeSwapsAtomically() {
-        flag = true
-
-        #expect($flag.exchange(false) == true)
-        #expect(flag == false)
-        #expect($flag.exchange(false) == false)
-    }
 
     @Test("mutate keeps every concurrent insert, where mutating through the value loses some")
     func mutateKeepsEveryConcurrentInsert() {

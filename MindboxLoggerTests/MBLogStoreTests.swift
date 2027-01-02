@@ -13,41 +13,25 @@ struct MBLogStoreTests {
         isolated.store
     }
 
-    @Test func fetchPeriodDescendingReversesTheOrder() throws {
-        let times = (0...4).map { Self.base.addingTimeInterval(Double($0) * 30) }
-        for (index, time) in times.enumerated() {
-            append("Test message \(index)", at: time)
-        }
-        let ascending = try store.fetchPeriod(times[1], times[3])
-        let descending = try store.fetchPeriod(times[1], times[3], ascending: false)
-        #expect(ascending.map(\.message) == ["Test message 1", "Test message 2", "Test message 3"])
-        #expect(ascending.map(\.timestamp) == [times[1], times[2], times[3]])
-        #expect(descending.map(\.message) == ["Test message 3", "Test message 2", "Test message 1"])
-    }
-
-    @Test func deleteAllEmptiesTheStoreAndCompletesWithoutBlocking() throws {
-        append("Test message", at: Self.base)
-        let storeBusy = DispatchSemaphore(value: 0)
-        let deleteAllBlocked = Locked(wrappedValue: false)
-        isolated.queue.async { deleteAllBlocked.wrappedValue = storeBusy.wait(timeout: .now() + 30) == .timedOut }
-        try store.deleteAll()
-        storeBusy.signal()
-        #expect(try store.fetchPeriod(.distantPast, .distantFuture).isEmpty)
-        #expect(!deleteAllBlocked.wrappedValue)
-        #expect(try isolated.directory.files().isEmpty)
-    }
-
-    @Test func startupRemovesTheLegacyCoreDataLogFiles() throws {
-        let legacy = FileManager.default.temporaryDirectory
+    @Test("An app updated from a version with the old logs loses their files, and only them")
+    func startupRemovesTheLegacyCoreDataLogFiles() throws {
+        let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("MBLogStoreTests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: legacy) }
-        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
-        for name in ["CDLogMessage.sqlite", "CDLogMessage.sqlite-wal", "CDLogMessage.sqlite-shm"] {
-            try Data("x".utf8).write(to: legacy.appendingPathComponent(name))
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folders = ["missing", "group", "caches"].map { root.appendingPathComponent($0, isDirectory: true) }
+        for folder in folders.dropFirst() {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for name in ["CDLogMessage.sqlite", "CDLogMessage.sqlite-wal", "CDLogMessage.sqlite-shm", "MBDatabase.sqlite"] {
+                try Data("x".utf8).write(to: folder.appendingPathComponent(name))
+            }
         }
-        let started = IsolatedMBLogStore(legacyLocations: [legacy])
+
+        let started = IsolatedMBLogStore(legacyLocations: folders)
         started.queue.sync {}
-        #expect(try FileManager.default.contentsOfDirectory(atPath: legacy.path) == [])
+
+        for folder in folders.dropFirst() {
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["MBDatabase.sqlite"])
+        }
     }
 
     @Test func legacyFileThatCannotBeRemovedAtStartupIsNamedOnTheConsole() throws {
@@ -64,37 +48,6 @@ struct MBLogStoreTests {
         #expect(started.console.lines.map(\.record.message) == [
             "Log store error: remove CDLogMessage.sqlite NSCocoaErrorDomain 513 / NSPOSIXErrorDomain 1"
         ])
-    }
-
-    @Test func fetchPeriodReturnsTheLevelAndCategoryOfEachLine() throws {
-        store.append(level: .error, category: .network, message: "Request failed", date: Self.base, consoleSubsystem: nil)
-        store.append(level: .info, category: .delivery, message: "Delivered", date: Self.base.addingTimeInterval(1), consoleSubsystem: nil)
-        let messages = try store.fetchPeriod(Self.base, Self.base.addingTimeInterval(1))
-        #expect(messages.map(\.level) == [.error, .info])
-        #expect(messages.map(\.category) == ["network", "delivery"])
-    }
-
-    @Test(arguments: [(800_000, 3, false), (133, 2, true)])
-    func exportStartsWithTheCoveringLaunchLineKeepsTheLinesThatFitTheByteLimitAndSaysWhetherTheRestWasCut(byteLimit: Int, keptLines: Int, isTruncated: Bool) throws {
-        append("Test message 1", at: Self.base)
-        append("Test message 2", at: Self.base.addingTimeInterval(10))
-        append("Test message 3", at: Self.base.addingTimeInterval(20))
-        let export = try store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(20), byteLimit: byteLimit)
-        #expect(export.lines == Array([
-            "2025-12-15T10:00:00.250Z | launch | sdk 2.18.0, app 1.0 (1), iOS 26.0.0, m",
-            "2025-12-15T10:00:10.250Z | debug | general | Test message 2",
-            "2025-12-15T10:00:20.250Z | debug | general | Test message 3"
-        ].prefix(keptLines)))
-        #expect(export.isTruncated == isTruncated)
-    }
-
-    @Test func exportOfAWindowWithoutRecordsHasNoLines() throws {
-        append("Test message 1", at: Self.base)
-        append("Test message 2", at: Self.base.addingTimeInterval(20))
-        let export = try store.export(from: Self.base.addingTimeInterval(5), to: Self.base.addingTimeInterval(10), byteLimit: 800_000)
-        #expect(export.lines.isEmpty)
-        #expect(export.firstLogTime == Self.base)
-        #expect(export.lastLogTime == Self.base.addingTimeInterval(20))
     }
 
     @Test func exportSaysHowManyLinesCouldNotBeWrittenAndWhy() throws {

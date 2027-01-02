@@ -11,7 +11,6 @@ import Testing
 extension Tag {
     @Tag static var dateFormatting: Self
     @Tag static var loggingAPI: Self
-    @Tag static var errorHandling: Self
     @Tag static var storage: Self
     @Tag static var concurrency: Self
 }

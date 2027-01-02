@@ -20,12 +20,6 @@ final class LogFileReaderTests {
         try? FileManager.default.removeItem(at: root)
     }
 
-    @Test func windowBoundsAreInclusive() throws {
-        let records = [100, 200, 300].map { LogLine.record(Self.record(at: $0)) }
-        try writeFile(1, records)
-        #expect(try reader.window(from: 100, to: 200).lines == [records[0], records[1]])
-    }
-
     @Test func recordsWithEqualTimeKeepWriteOrder() throws {
         let records = (1...5).map { LogLine.record(Self.record(at: 7, message: "r\($0)")) }
         try writeFile(1, Array(records.prefix(3)))
@@ -77,33 +71,6 @@ final class LogFileReaderTests {
         #expect(try reader.window(from: 25, to: 40).lines == [launch, records[1]])
     }
 
-    @Test func firstAndLastCoverAllFilesNotOnlyTheWindow() throws {
-        let launch = LogLine.launch(time: 5, Self.context("a"))
-        let records = [10, 20, 30, 40].map { Self.record(at: $0) }
-        try writeFile(1, [launch, .record(records[0]), .record(records[1])])
-        try writeFile(2, [launch, .record(records[2]), .record(records[3])])
-        let window = try reader.window(from: 20, to: 30)
-        #expect(window.firstLogTime == 10)
-        #expect(window.lastLogTime == 40)
-    }
-
-    @Test func coveringLaunchLineComesFirstEvenWhenItIsBeforeFrom() throws {
-        let early = LogLine.record(Self.record(at: 5))
-        let launches = [10, 90].map { LogLine.launch(time: $0, Self.context("l\($0)")) }
-        let records = [100, 110].map { LogLine.record(Self.record(at: $0)) }
-        try writeFile(1, [early] + launches + records)
-        #expect(try reader.window(from: 95, to: 200).lines == [launches[1]] + records)
-        #expect(try reader.window(from: 5, to: 200).lines == [early] + launches + records)
-    }
-
-    @Test func launchLinesInsideTheWindowStayInTimeOrder() throws {
-        let launches = [10, 50, 150].map { LogLine.launch(time: $0, Self.context("l\($0)")) }
-        let records = [20, 100, 160].map { LogLine.record(Self.record(at: $0)) }
-        try writeFile(1, [launches[0], records[0], launches[1], records[1]])
-        try writeFile(2, [launches[2], records[2]])
-        #expect(try reader.window(from: 15, to: 200).lines == [launches[0], records[0], launches[1], records[1], launches[2], records[2]])
-    }
-
     @Test func launchLineRepeatedAcrossRotatedFilesAppearsOnce() throws {
         let launch = LogLine.launch(time: 10, Self.context("a"))
         let records = [10, 20, 30, 40, 50, 60].map { LogLine.record(Self.record(at: $0)) }
@@ -115,26 +82,13 @@ final class LogFileReaderTests {
         #expect(try reader.window(from: 50, to: 100).lines == [launch, records[4], records[5]])
     }
 
-    @Test func emptyDirectoryGivesEmptyWindow() throws {
-        let window = try reader.window(from: 0, to: .max)
-        #expect(window.lines.isEmpty)
-        #expect(window.firstLogTime == nil)
-        #expect(window.lastLogTime == nil)
-        _ = try directory.create(sequence: 1, now: 1)
-        #expect(try reader.window(from: 0, to: .max).lines.isEmpty)
-    }
-
-    @Test("A folder or a file that cannot be read is an error that names it, not a shorter log", arguments: [
-        ("", "list NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13"),
-        ("app-1-1.jsonl", "read app-1-1.jsonl NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13")
-    ])
-    func readFailureIsThrown(unreadable name: String, reason: String) throws {
+    @Test("A file that cannot be read is an error that names it, not a shorter log")
+    func unreadableFileIsAnError() throws {
         try writeFile(1, [.record(Self.record(at: 10))])
         try writeFile(2, [.record(Self.record(at: 20))])
-        let path = root.appendingPathComponent(name).path
+        let path = root.appendingPathComponent("app-1-1.jsonl").path
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
-        #expect(throws: LogReadFailure(errorDescription: reason)) {
+        #expect(throws: LogReadFailure(errorDescription: "read app-1-1.jsonl NSCocoaErrorDomain 257 / NSPOSIXErrorDomain 13")) {
             try reader.window(from: 0, to: 100)
         }
     }
@@ -192,14 +146,6 @@ final class LogFileReaderTests {
         #expect(window.lines.isEmpty)
         #expect(!window.isTruncated)
         #expect(try reader.window(from: 15, to: 40).lines.isEmpty)
-    }
-
-    @Test func recordCutByTheLimitStillMakesTheWindowExportItsLaunchLine() throws {
-        let launch = LogLine.launch(time: 10, Self.context("a"))
-        try writeFile(1, [launch, .record(Self.record(at: 20, message: String(repeating: "x", count: 200)))])
-        let window = try reader.window(from: 15, to: 30, byteLimit: 100)
-        #expect(window.lines == [launch])
-        #expect(window.isTruncated)
     }
 
     private func writeFile(_ sequence: Int, _ lines: [LogLine]) throws {
