@@ -60,14 +60,12 @@ final class App {
     }
 
     func launch(endpoint: String? = nil, operationsDomain: String? = nil) throws {
-        if let endpoint {
-            Network.connect(server, endpoint: endpoint)
-        }
-        Mindbox.shared.initialization(configuration: try MBConfiguration(
-            endpoint: endpoint ?? self.endpoint,
-            domain: "api.example.com",
-            operationsDomain: operationsDomain
-        ))
+        launch(try MBConfiguration(endpoint: endpoint ?? self.endpoint, domain: "api.example.com", operationsDomain: operationsDomain))
+    }
+
+    func launch(_ configuration: MBConfiguration) {
+        Network.connect(server, endpoint: configuration.endpoint)
+        Mindbox.shared.initialization(configuration: configuration)
     }
 
     func relaunch() async throws {
@@ -87,6 +85,10 @@ final class App {
         try await waitForDelivery("the end of the cancelled delivery") { !$0.isDelivering }
         try closeDatabase()
         assemble()
+    }
+
+    func forgetRegistration() {
+        DI.injectOrFail(PersistenceStorage.self).installationDate = nil
     }
 
     func storeCalledOperations() async throws {

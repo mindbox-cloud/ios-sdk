@@ -6,6 +6,8 @@
 	<string>app-with-hub-IOS</string>
 	<key>domain</key>
 	<string>api.mindbox.ru</string>
+	<key>operationsDomain</key>
+	<string>anonymizer.example.com</string>
 	<key>previousInstallationId</key>
 	<string>20000000-0000-0000-0000-000000000000</string>
 	<key>previousDeviceUUID</key>
