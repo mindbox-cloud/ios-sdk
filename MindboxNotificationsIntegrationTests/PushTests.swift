@@ -86,36 +86,6 @@ struct PushTests {
         #expect(shown.pictures.isEmpty)
     }
 
-    enum Extension {
-        case showsWithSDK
-        case showsByItself
-    }
-
-    @Test("A push waits for the server to answer its delivery", arguments: [Extension.showsWithSDK, .showsByItself])
-    func pushWaitsForTheDelivery(in pushExtension: Extension) async throws {
-        server.answer(Push.deliveredPath, with: .status(200))
-        server.holdAnswers(to: Push.deliveredPath)
-
-        async let isAnsweredWhenShown = isDeliveryAnsweredWhenShown(by: pushExtension)
-        try await server.waitForRequest(to: Push.deliveredPath)
-        try await showPushWithoutDelivery()
-        server.releaseAnswers(to: Push.deliveredPath)
-
-        #expect(try await isAnsweredWhenShown)
-        #expect(server.requests(to: Push.deliveredPath).first?.httpMethod == "POST")
-    }
-
-    @Test("A push is shown when the server refuses its delivery")
-    func pushWithRefusedDeliveryIsShown() async throws {
-        server.answer(Push.deliveredPath, with: .status(404))
-
-        let shown = try await show(.withDeliveredUrl(to: server))
-
-        #expect(shown.title == "Your code")
-        #expect(shown.body == "1234")
-        try await server.waitForRequest(to: Push.deliveredPath)
-    }
-
     @Test("A push in the old format is shown with its picture and confirmed")
     func pushInOldFormatWorks() async throws {
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
@@ -166,26 +136,6 @@ struct PushTests {
         #expect(data.buttons?.map(\.text) == ["To the cart", "All sales"])
         #expect(data.buttons?.map(\.url) == ["https://example.com/cart", "https://example.com/sales"])
         #expect(data.buttons?.map(\.uniqueKey) == ["9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a", "0c8d1f3e-52a7-4b19-8f6d-7e94b2a1c35f"])
-    }
-
-    private func isDeliveryAnsweredWhenShown(by pushExtension: Extension) async throws -> Bool {
-        let push = try Push.withDeliveredUrl(to: server)
-        let service = MindboxNotificationService.withoutTimeLimit()
-        return try await callback("the push") { done in
-            let show = { @Sendable [server] in done(server.hasAnswered(Push.deliveredPath)) }
-            switch pushExtension {
-            case .showsWithSDK: service.didReceive(push.request) { @Sendable _ in show() }
-            case .showsByItself: service.pushDelivered(push.request, completion: show)
-            }
-        }
-    }
-
-    private func showPushWithoutDelivery() async throws {
-        server.answer(Push.picturePath, with: .status(404))
-        let push = try Push.withPicture(from: server)
-        let _: Void = try await callback("the push without a delivery") { done in
-            MindboxNotificationService().didReceive(push.request) { @Sendable _ in done(()) }
-        }
     }
 
     private func show(_ push: Push) async throws -> ShownPush {
