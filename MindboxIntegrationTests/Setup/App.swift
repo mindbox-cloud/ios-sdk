@@ -22,6 +22,7 @@ final class App {
     private let permission = NotificationPermission()
     private let appGroup: String
     private let pauseBeforeResending: TimeInterval?
+    private let manifest: PrivacyManifest
     private var hasAskedForConfig = false
     private var readConfigs = CurrentValueSubject<Int, Never>(0)
     private var countOfReadConfigs: AnyCancellable?
@@ -31,7 +32,7 @@ final class App {
         case sharedWithPushExtension
     }
 
-    init(folder: Folder = .ofItsOwn, pauseBeforeResending: TimeInterval? = nil) async throws {
+    init(folder: Folder = .ofItsOwn, pauseBeforeResending: TimeInterval? = nil, trackingDomains: Set<String> = []) async throws {
         LogFolder.letItBeRead()
         _ = Self.sessionBeforeAnySDK
         let previous = Self.running
@@ -39,6 +40,7 @@ final class App {
         try await previous?.stop()
 
         self.pauseBeforeResending = pauseBeforeResending
+        manifest = PrivacyManifest(trackingDomains: trackingDomains)
         Self.installedCount += 1
         endpoint = "integration-\(Self.installedCount)"
         appGroup = switch folder {
@@ -58,6 +60,13 @@ final class App {
         get { permission.isGranted }
         set { permission.isGranted = newValue }
     }
+
+    var trackingDomains: Set<String> {
+        get { manifest.trackingDomains }
+        set { manifest.trackingDomains = newValue }
+    }
+
+    var complaintsAboutManifest: [String] { manifest.complaints }
 
     func launch(endpoint: String? = nil, operationsDomain: String? = nil) throws {
         launch(try MBConfiguration(endpoint: endpoint ?? self.endpoint, domain: "api.example.com", operationsDomain: operationsDomain))
@@ -81,9 +90,13 @@ final class App {
     }
 
     func die() async throws {
-        try await stop()
+        try await finishCalls()
+        let defaults = try #require(UserDefaults(suiteName: appGroup))
+        let storedAtDeath = defaults.persistentDomain(forName: appGroup) ?? [:]
+        cancelDelivery()
         try await waitForDelivery("the end of the cancelled delivery") { !$0.isDelivering }
         try closeDatabase()
+        defaults.setPersistentDomain(storedAtDeath, forName: appGroup)
         assemble()
     }
 
@@ -119,6 +132,13 @@ final class App {
         MBInject.mode = .standard
         MBInject.container.register(UtilitiesFetcher.self) { @Sendable [appGroup] in UtilitiesWithAppGroup(appGroup) }
         MBInject.container.register(UNAuthorizationStatusProviding.self, scope: .transient) { @Sendable [permission] in permission }
+        MBInject.container.register(TrackingHostResolver.self) { @Sendable [manifest] in
+            TrackingHostResolver(
+                persistenceStorage: DI.injectOrFail(PersistenceStorage.self),
+                declaredTrackingDomains: manifest.trackingDomains,
+                misconfigurationHandler: manifest.complain
+            )
+        }
         if let pauseBeforeResending {
             MBInject.container.register(GuaranteedDeliveryManager.self) { @Sendable in
                 GuaranteedDeliveryManager(
@@ -136,12 +156,14 @@ final class App {
     }
 
     private func stop() async throws {
+        try await finishCalls()
+        cancelDelivery()
+    }
+
+    private func finishCalls() async throws {
         try await finishStart()
         try await finishReadingConfig()
         try await storeCalledOperations()
-        let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
-        delivery.canScheduleOperations = false
-        delivery.cancelAllOperations(restartsRequestedPass: false)
     }
 
     private func finishReadingConfig() async throws {
@@ -162,6 +184,12 @@ final class App {
             reading = readConfigs.first { @Sendable in $0 >= number }.sink { @Sendable _ in done(()) }
         }
         reading?.cancel()
+    }
+
+    private func cancelDelivery() {
+        let delivery = DI.injectOrFail(GuaranteedDeliveryManager.self)
+        delivery.canScheduleOperations = false
+        delivery.cancelAllOperations(restartsRequestedPass: false)
     }
 
     func finishStart() async throws {
@@ -260,4 +288,22 @@ private final class NotificationPermission: UNAuthorizationStatusProviding, Send
     }
 
     func getStatus(result: @escaping (Bool) -> Void) { result(isGranted) }
+}
+
+private final class PrivacyManifest: Sendable {
+    private let domains: Mutex<Set<String>>
+    private let received = Mutex<[String]>([])
+
+    init(trackingDomains: Set<String>) {
+        domains = Mutex(trackingDomains)
+    }
+
+    var trackingDomains: Set<String> {
+        get { domains.withLock { $0 } }
+        set { domains.withLock { $0 = newValue } }
+    }
+
+    var complaints: [String] { received.withLock { $0 } }
+
+    @Sendable func complain(_ complaint: String) { received.withLock { $0.append(complaint) } }
 }
