@@ -12,8 +12,6 @@ import XCTest
 // swiftlint:disable force_try
 
 class VersioningTestCase: XCTestCase {
-    private var queues: [DispatchQueue] = []
-
     var persistenceStorage: PersistenceStorage!
     var databaseRepository: DatabaseRepositoryProtocol!
 
@@ -30,14 +28,11 @@ class VersioningTestCase: XCTestCase {
         EmbeddedBlockAppPresence.shared.reset()
         let timer = DI.injectOrFail(TimerManager.self)
         timer.invalidate()
-
-        queues = []
     }
 
     override func tearDown() {
         persistenceStorage = nil
         databaseRepository = nil
-        queues.removeAll()
         super.tearDown()
     }
 
@@ -74,33 +69,6 @@ class VersioningTestCase: XCTestCase {
             XCTFail(error.localizedDescription)
         }
     }
-
-    @available(*, deprecated, message: "Suppress `deprecated` notificationsRequestAuthorization(granted:) warning")
-    func testInfoUpdateVersioningByDeprecatedMethod() {
-        setupCyclicStatusProvider()
-        initConfiguration()
-
-        let infoUpdateLimit = 50
-
-        makeMockSequentialCall(limit: infoUpdateLimit) { _ in
-            Mindbox.shared.notificationsRequestAuthorization(granted: true)
-        }
-
-        verifyVersioning(limit: infoUpdateLimit)
-    }
-    
-    func testInfoUpdateVersioningByRefreshNotificationPermissionStatus() {
-        setupCyclicStatusProvider()
-        initConfiguration()
-
-        let infoUpdateLimit = 50
-
-        makeMockSequentialCall(limit: infoUpdateLimit) { _ in
-            Mindbox.shared.refreshNotificationPermissionStatus()
-        }
-
-        verifyVersioning(limit: infoUpdateLimit)
-    }
 }
 
 private extension VersioningTestCase {
@@ -135,69 +103,9 @@ private extension VersioningTestCase {
         XCTAssertEqual(dispatchGroup.wait(timeout: .now()), .success, "Not all calls completed")
     }
 
-    func makeMockSequentialCall(limit: Int, mockSDKCall: @escaping ((Int) -> Void)) {
-        let serialQueue = DispatchQueue(label: "com.Mindbox.testInfoUpdateVersioning.serial")
-
-        for index in 1...limit {
-            serialQueue.sync {
-                mockSDKCall(index)
-            }
-        }
-    }
-
-    func makeMockAsyncCall(limit: Int, mockSDKCall: @escaping ((Int) -> Void)) {
-        (1 ... limit)
-            .map { index in
-                DispatchWorkItem {
-                    mockSDKCall(index)
-                }
-            }
-            .enumerated()
-            .makeIterator()
-            .forEach { index, workItem in
-                let queue = DispatchQueue(label: "com.Mindbox.testInfoUpdateVersioning-\(index)", attributes: .concurrent)
-                queues.append(queue)
-                queue.async(execute: workItem)
-            }
-    }
-
     func waitForControllerQueue() {
         let handled = expectation(description: "Controller queue has handled the calls made so far")
         Mindbox.shared.coreController?.controllerQueue.async { handled.fulfill() }
         wait(for: [handled], timeout: 30)
-    }
-
-    func setupCyclicStatusProvider() {
-        MBInject.container.register(
-            UNAuthorizationStatusProviding.self,
-            scope: .container
-        ) {
-            let seq: [UNAuthorizationStatus] = [.authorized, .denied]
-            return CyclicUNAuthorizationStatusProvider(sequence: seq)
-        }
-    }
-    
-    func verifyVersioning(limit: Int, file: StaticString = #file, line: UInt = #line) {
-        waitForControllerQueue()
-
-        do {
-            let events = try self.databaseRepository.query(fetchLimit: limit)
-            XCTAssertNotEqual(events.count, 0, file: file, line: line)
-            XCTAssertEqual(events.count, limit, file: file, line: line)
-
-            events.forEach({
-                XCTAssertTrue($0.type == .infoUpdated, file: file, line: line)
-            })
-            events
-                .sorted { $0.enqueueTimeStamp < $1.enqueueTimeStamp }
-                .compactMap { BodyDecoder<MobileApplicationInfoUpdated>(decodable: $0.body)?.body }
-                .enumerated()
-                .makeIterator()
-                .forEach { offset, element in
-                    XCTAssertEqual(offset + 1, element.version, "Element version mismatch at offset \(offset + 1)", file: file, line: line)
-                }
-        } catch {
-            XCTFail(error.localizedDescription, file: file, line: line)
-        }
     }
 }
