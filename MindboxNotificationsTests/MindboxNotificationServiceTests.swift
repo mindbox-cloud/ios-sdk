@@ -95,6 +95,36 @@ struct MindboxNotificationServiceTests {
         #expect(received.attachments.map(\.url.pathExtension) == [pathExtension])
     }
 
+    @Test("didReceive keeps the ready percent codes of a picture link and escapes only the raw characters", arguments: [
+        (link: "https://example.com/a%2Cb.png", requested: "https://example.com/a%2Cb.png"),
+        (link: "https://example.com/a%2fb%20c.png?size=1%26", requested: "https://example.com/a%2fb%20c.png?size=1%26"),
+        (link: "https://example.com/100%25.png", requested: "https://example.com/100%25.png"),
+        (link: "https://example.com/a%20b c.png", requested: "https://example.com/a%20b%20c.png"),
+        (link: "https://example.com/кот.png", requested: "https://example.com/%D0%BA%D0%BE%D1%82.png"),
+        (link: "https://example.com/a#1.png", requested: "https://example.com/a%231.png"),
+        (link: "https://example.com/50% a%2Cb.png", requested: "https://example.com/50%25%20a%2Cb.png")
+    ])
+    func didReceiveRequestsPictureLink(link: String, requested: String) async {
+        StubURLProtocol.reset()
+        StubURLProtocol.stubResponseData = NotificationTestFixtures.tinyPNGData()
+        URLProtocol.registerClass(StubURLProtocol.self)
+        defer {
+            URLProtocol.unregisterClass(StubURLProtocol.self)
+            StubURLProtocol.reset()
+        }
+
+        var userInfo = NotificationTestFixtures.currentFormatUserInfo()
+        userInfo["imageUrl"] = link
+        let request = NotificationTestFixtures.makeRequest(userInfo: userInfo)
+
+        let received: UNNotificationContent = await withCheckedContinuation { continuation in
+            service.didReceive(request) { continuation.resume(returning: $0) }
+        }
+
+        #expect(StubURLProtocol.lastHandledURL?.absoluteString == requested)
+        #expect(received.attachments.count == 1)
+    }
+
     @Test("didReceive still delivers (no attachment) when the image download fails")
     func didReceiveDeliversWhenDownloadFails() async {
         StubURLProtocol.reset()

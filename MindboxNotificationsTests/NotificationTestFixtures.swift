@@ -313,11 +313,13 @@ class StubURLProtocol: URLProtocol {
     nonisolated(unsafe) static var stubResponseData: Data?
     nonisolated(unsafe) static var stubError: Error?
     nonisolated(unsafe) static var handledRequestCount = 0
+    nonisolated(unsafe) static var lastHandledURL: URL?
 
     static func reset() {
         stubResponseData = nil
         stubError = nil
         handledRequestCount = 0
+        lastHandledURL = nil
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -325,6 +327,7 @@ class StubURLProtocol: URLProtocol {
 
     override func startLoading() {
         StubURLProtocol.handledRequestCount += 1
+        StubURLProtocol.lastHandledURL = request.url
         if let error = StubURLProtocol.stubError {
             client?.urlProtocol(self, didFailWithError: error)
             return
