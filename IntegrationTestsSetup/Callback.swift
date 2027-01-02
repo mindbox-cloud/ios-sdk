@@ -15,7 +15,7 @@ struct DidNotCome: Error, CustomStringConvertible {
 @MainActor
 func callback<Value>(
     _ what: @escaping @Sendable @autoclosure () -> String,
-    from call: (@escaping @Sendable (Value) -> Void) -> Void
+    from call: (@escaping @Sendable (Value) -> Void) throws -> Void
 ) async throws -> Value {
     let deadline = 30
     return try await withCheckedThrowingContinuation { continuation in
@@ -23,8 +23,12 @@ func callback<Value>(
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(deadline)) {
             once.resume { .failure(DidNotCome(description: "Did not come in \(deadline) s: \(what())")) }
         }
-        call { value in
-            once.resume { .success(value) }
+        do {
+            try call { value in
+                once.resume { .success(value) }
+            }
+        } catch {
+            once.resume { .failure(error) }
         }
     }
 }
