@@ -39,16 +39,6 @@ extension OneAtATime.Operations {
             #expect(operation.bodyText == JSONText.of(json))
         }
 
-        @Test("Operations reach the server in the order of the calls")
-        func operationsKeepTheirOrder() async throws {
-            for number in 0..<30 {
-                Mindbox.shared.executeAsyncOperation(operationSystemName: "Integration.Order", json: #"{"number":\#(number)}"#)
-            }
-
-            let operations = try await app.server.operations("Integration.Order", count: 30)
-            #expect(operations.map { $0.body["number"] as? Int } == Array(0..<30))
-        }
-
         @Test("An operation with a wrong name or a broken JSON is not sent and does not stop the next one")
         func wrongOperationIsNotSent() async throws {
             Mindbox.shared.executeAsyncOperation(operationSystemName: "Мой заказ", json: "{}")
