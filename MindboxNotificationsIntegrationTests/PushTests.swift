@@ -10,7 +10,7 @@ import UIKit
 import MindboxNotifications
 
 @MainActor
-@Suite("A push on the phone")
+@Suite("A push on the phone", .tags(.notifications))
 struct PushTests {
     private let server = PushServer()
     private let service = MindboxNotificationService()
