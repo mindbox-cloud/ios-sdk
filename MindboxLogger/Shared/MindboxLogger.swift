@@ -35,6 +35,10 @@ public class Logger {
                              category: LogCategory = .network) {
         var logMessage: String = ""
         logMessage += "\n[\(error.errorType.rawValue) error: \(error.description ?? "No description")]"
+        if let errorKey = error.errorKey {
+            logMessage += "\n[errorKey: \(errorKey)]"
+        }
+
         if let status = error.status {
             logMessage += "\n[status: \(status)]"
         }
