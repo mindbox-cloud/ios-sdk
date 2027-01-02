@@ -52,16 +52,3 @@ private final class ExtensionSystem: NSExtensionContext {
         set { actions = newValue }
     }
 }
-
-private final class DeliveredPush: UNNotification {
-    private var delivered: UNNotificationRequest?
-
-    override var request: UNNotificationRequest { delivered ?? super.request }
-
-    static func make(with content: UNNotificationContent) throws -> DeliveredPush {
-        let empty = try NSKeyedArchiver.archivedData(withRootObject: NSString(), requiringSecureCoding: true)
-        let push = try #require(DeliveredPush(coder: NSKeyedUnarchiver(forReadingFrom: empty)))
-        push.delivered = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-        return push
-    }
-}
