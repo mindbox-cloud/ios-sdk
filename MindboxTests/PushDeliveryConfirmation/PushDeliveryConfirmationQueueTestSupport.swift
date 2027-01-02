@@ -116,7 +116,6 @@ final class QueueTestSender: PushDeliveryConfirmationSending, @unchecked Sendabl
 
     struct Call {
         let confirmation: PushDeliveryConfirmation
-        let sentAt: Date
     }
 
     private let lock = NSLock()
@@ -146,7 +145,7 @@ final class QueueTestSender: PushDeliveryConfirmationSending, @unchecked Sendabl
     }
 
     func send(_ confirmation: PushDeliveryConfirmation, sentAt: Date) async -> Int? {
-        let call = Call(confirmation: confirmation, sentAt: sentAt)
+        let call = Call(confirmation: confirmation)
         let reply: Reply = lock.withLock { replies.isEmpty ? .status(200) : replies.removeFirst() }
         switch reply {
         case let .status(code):

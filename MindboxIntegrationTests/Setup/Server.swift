@@ -11,6 +11,7 @@ import Testing
 
 struct ServerRequest: Sendable {
     let url: URL
+    let headers: [String: String]
     fileprivate let data: Data
 
     var body: [String: Any] { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
@@ -126,7 +127,7 @@ final class Network: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let url = request.url else { return }
-        let received = ServerRequest(url: url, data: Self.body(of: request))
+        let received = ServerRequest(url: url, headers: request.allHTTPHeaderFields ?? [:], data: Self.body(of: request))
         let endpoint = received.isConfig ? received.name : received.endpoint ?? ""
         guard received.isConfig || received.isOperation,
               let server = Self.servers.withLock({ $0[endpoint] }) else {

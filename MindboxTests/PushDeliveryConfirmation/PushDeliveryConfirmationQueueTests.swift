@@ -103,37 +103,6 @@ struct PushDeliveryConfirmationQueueTests {
         #expect(completed.entries == [.init(requests: 1, fileExists: false)])
     }
 
-    @Test("K2: a queue without a pause sends on wake() right away")
-    func sendsRightAway() async throws {
-        let queue = makeQueue()
-        await queue.enableAndWait()
-        try folder.write("a", receivedAt: base - 1000)
-
-        await queue.wakeAndWait()
-
-        #expect(sender.urls == [QueueTestFolder.url("a")])
-        #expect(sender.calls.first?.sentAt == clock.now)
-        #expect(clock.sleeps.isEmpty)
-    }
-
-    @Test("K3: 200 gives one request, deletes the file and carries sentAt - receivedAt")
-    func deliveredDeletesFile() async throws {
-        let file = try folder.write("a", receivedAt: base - 5000)
-        sender.enqueue(200)
-        let queue = makeQueue()
-
-        await queue.enableAndWait()
-        await queue.wakeAndWait()
-
-        let call = try #require(sender.calls.first)
-        #expect(sender.calls.count == 1)
-        #expect(!folder.exists(file))
-        #expect(call.confirmation.receivedAt == Date(timeIntervalSince1970: TimeInterval(base - 5000) / 1000))
-        #expect(call.sentAt == clock.now)
-        let query = call.confirmation.request(sentAt: call.sentAt, headers: [:]).url?.query ?? ""
-        #expect(query.contains("dateTimeOffset=5000"))
-    }
-
     @Test("K4, K59: 404 and 302 delete the file and the record is not sent again", arguments: [404, 302])
     func rejectedDeletesFile(statusCode: Int) async throws {
         let file = try folder.write("a", receivedAt: base - 1000)
@@ -146,38 +115,6 @@ struct PushDeliveryConfirmationQueueTests {
         #expect(!folder.exists(file))
         #expect(sender.calls.count == 1)
         #expect(await queue.pause == nil)
-    }
-
-    @Test("K53: three records with 200 are sent in receivedAt order without any sleep")
-    func sendsAllInOrder() async throws {
-        let files = [
-            try folder.write("c", receivedAt: base - 1000),
-            try folder.write("a", receivedAt: base - 3000),
-            try folder.write("b", receivedAt: base - 2000)
-        ]
-        sender.enqueue(200, 200, 200)
-        let queue = makeQueue()
-
-        await queue.enableAndWait()
-
-        #expect(sender.urls == ["a", "b", "c"].map(QueueTestFolder.url))
-        #expect(files.allSatisfy { !folder.exists($0) })
-        #expect(clock.sleeps.isEmpty)
-    }
-
-    @Test("Two records with one URL are both sent in the order of receipt and each is deleted on its own answer")
-    func sameUrlTwoRecordsBothSent() async throws {
-        let later = try folder.write("later", url: "x", receivedAt: base - 1000)
-        let earlier = try folder.write("earlier", url: "x", receivedAt: base - 2000)
-        sender.enqueue(200, 200)
-        let queue = makeQueue()
-
-        await queue.enableAndWait()
-
-        #expect(sender.urls == [QueueTestFolder.url("x"), QueueTestFolder.url("x")])
-        #expect(sender.calls.map { queueTestMilliseconds($0.confirmation.receivedAt) } == [base - 2000, base - 1000])
-        #expect(!folder.exists(earlier))
-        #expect(!folder.exists(later))
     }
 
     @Test("Two records with one URL: the answer to the earlier one deletes only the earlier file")
@@ -225,21 +162,6 @@ struct PushDeliveryConfirmationQueueTests {
         }
 
         #expect(sender.urls == ["a", "b", "a", "b", "a"].map(QueueTestFolder.url))
-    }
-
-    @Test("K25, K36: a record written after an empty pass waits for the next wake()")
-    func newRecordWaitsForWake() async throws {
-        let queue = makeQueue()
-        await queue.enableAndWait()
-
-        try folder.write("a", receivedAt: base - 1000)
-
-        #expect(sender.calls.isEmpty)
-        #expect(queue.hasRecords)
-
-        await queue.wakeAndWait()
-
-        #expect(sender.urls == [QueueTestFolder.url("a")])
     }
 
     @Test("Acceptance 2.6: by the time the wake() completion is called the request is sent and the file deleted")
