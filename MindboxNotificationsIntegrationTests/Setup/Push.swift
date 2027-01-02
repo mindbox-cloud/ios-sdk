@@ -70,6 +70,30 @@ extension Push {
         """)
     }
 
+    enum Format {
+        case current
+        case old
+    }
+
+    static func withButtons(from server: PushServer, in format: Format) throws -> Push {
+        let alert = """
+        "alert": {"title": "Sale", "body": "Up to 50%"}, "sound": "default", "mutable-content": 1, "content-available": 0
+        """
+        let fields = """
+        "clickUrl": "https://example.com/sale",
+        "imageUrl": "https://\(server.host)\(picturePath)",
+        "buttons": [
+          {"text": "To the cart", "url": "https://example.com/cart", "uniqueKey": "9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"},
+          {"text": "All sales", "url": "https://example.com/sales", "uniqueKey": "0c8d1f3e-52a7-4b19-8f6d-7e94b2a1c35f"}
+        ],
+        "uniqueKey": "dc546afd-3e95-467d-bb1d-fcc56754b74b"
+        """
+        switch format {
+        case .current: return try Push("{\"aps\": {\(alert)}, \(fields)}")
+        case .old: return try Push("{\"aps\": {\(alert), \(fields)}}")
+        }
+    }
+
     static func ofAnotherService() throws -> Push {
         try Push("""
         {

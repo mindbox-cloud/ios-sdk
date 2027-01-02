@@ -37,7 +37,6 @@ enum NotificationTestFixtures {
     static func currentFormatUserInfo(
         includeBody: Bool = true,
         includeClickUrl: Bool = true,
-        includeButtons: Bool = true,
         includeImageUrl: Bool = true
     ) -> [AnyHashable: Any] {
         var alert: [String: Any] = ["title": "Test title"]
@@ -53,10 +52,10 @@ enum NotificationTestFixtures {
         var userInfo: [AnyHashable: Any] = [
             "payload": payloadString,
             "uniqueKey": uniqueKey,
+            "buttons": buttons,
             "aps": aps
         ]
         if includeClickUrl { userInfo["clickUrl"] = clickUrl }
-        if includeButtons { userInfo["buttons"] = buttons }
         if includeImageUrl { userInfo["imageUrl"] = imageUrl }
         return userInfo
     }
@@ -107,46 +106,7 @@ enum NotificationTestFixtures {
     static func tinyPNGData() -> Data {
         UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
     }
-
-    static func makeImageAttachment() throws -> UNNotificationAttachment {
-        let fileURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("testImage_\(UUID().uuidString).png")
-        try tinyPNGData().write(to: fileURL)
-        return try UNNotificationAttachment(identifier: "identifier", url: fileURL, options: nil)
-    }
 }
-
-// MARK: - Test doubles
-
-final class MockExtensionContext: NSExtensionContext {
-    private var actions: [UNNotificationAction] = []
-
-    override var notificationActions: [UNNotificationAction] {
-        get { actions }
-        set { actions = newValue }
-    }
-}
-
-// swiftlint:disable force_unwrapping force_try
-final class MockUNNotification: UNNotification {
-    private let mockRequest: UNNotificationRequest
-
-    init(request: UNNotificationRequest) {
-        self.mockRequest = request
-        let data = try! NSKeyedArchiver.archivedData(withRootObject: request, requiringSecureCoding: true)
-        let coder = try! NSKeyedUnarchiver(forReadingFrom: data)
-        super.init(coder: coder)!
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override var request: UNNotificationRequest {
-        mockRequest
-    }
-}
-// swiftlint:enable force_unwrapping force_try
 
 // MARK: - URLProtocol stub
 
