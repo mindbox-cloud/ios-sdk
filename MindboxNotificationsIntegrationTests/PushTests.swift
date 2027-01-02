@@ -15,29 +15,60 @@ struct PushTests {
     private let server = PushServer()
     private let service = MindboxNotificationService()
 
-    @Test("A push is shown with its text and picture")
-    func pushIsShownWithPicture() async throws {
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
-        server.answer(Push.picturePath, with: .data(picture))
+    enum Picture: String, CaseIterable {
+        case png
+        case jpg
+        case gif
+
+        var data: Data? {
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
+            return switch self {
+            case .png: image.pngData()
+            case .jpg: image.jpegData(compressionQuality: 1)
+            case .gif: Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+            }
+        }
+    }
+
+    @Test("A push is shown with its text and picture", arguments: Picture.allCases)
+    func pushIsShownWithPicture(_ picture: Picture) async throws {
+        let data = try #require(picture.data)
+        server.answer(Push.picturePath, with: .data(data))
 
         let shown = try await show(.withPicture(from: server))
 
         #expect(shown.title == "Sale")
         #expect(shown.body == "Up to 50%")
         #expect(shown.category == "MindBoxCategoryIdentifier")
-        #expect(shown.pictures == [picture])
+        #expect(shown.pictures == [data])
+        #expect(shown.pictureTypes == [picture.rawValue])
     }
 
-    @Test("A push whose picture is broken is shown with its text")
-    func pushWithBrokenPictureIsShown() async throws {
-        server.answer(Push.picturePath, with: .data(Data("<html>Not found</html>".utf8)))
+    @Test("A push whose picture does not load is shown with its text", arguments: [
+        PushServer.Answer.data(Data("<html>Not found</html>".utf8)),
+        .noConnection
+    ])
+    func pushWithoutItsPictureIsShown(answer: PushServer.Answer) async throws {
+        server.answer(Push.picturePath, with: answer)
 
         let shown = try await show(.withPicture(from: server))
 
         #expect(shown.title == "Sale")
         #expect(shown.body == "Up to 50%")
+        #expect(shown.category == "MindBoxCategoryIdentifier")
         #expect(shown.pictures.isEmpty)
         #expect(server.hasAnswered(Push.picturePath))
+    }
+
+    @Test("A push with nothing to load or to confirm is shown with its text")
+    func pushWithTextOnlyIsShown() async throws {
+        let push = try Push(#"{"aps": {"alert": {"title": "Sale", "body": "Up to 50%"}}, "clickUrl": "https://example.com/sale", "uniqueKey": "3f2a9c1e"}"#)
+
+        let shown = try await show(push)
+
+        #expect(shown.title == "Sale")
+        #expect(shown.body == "Up to 50%")
+        #expect(shown.category == "MindBoxCategoryIdentifier")
     }
 
     @Test("When the time of the system runs out, a push is shown without waiting for its picture")
@@ -51,6 +82,7 @@ struct PushTests {
         let shown = try await push
         #expect(shown.title == "Sale")
         #expect(shown.body == "Up to 50%")
+        #expect(shown.category == "MindBoxCategoryIdentifier")
         #expect(shown.pictures.isEmpty)
     }
 
@@ -84,63 +116,56 @@ struct PushTests {
         try await server.waitForRequest(to: Push.deliveredPath)
     }
 
-    @Test("A push in the old format is shown, confirmed and read by the app")
+    @Test("A push in the old format is shown with its picture and confirmed")
     func pushInOldFormatWorks() async throws {
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
         server.answer(Push.picturePath, with: .data(picture))
         server.answer(Push.deliveredPath, with: .status(200))
-        let push = try Push.inOldFormat(from: server)
 
-        let shown = try await show(push)
+        let shown = try await show(.inOldFormat(from: server))
 
         #expect(shown.title == "Sale")
         #expect(shown.body == "Up to 50%")
         #expect(shown.pictures == [picture])
         try await server.waitForRequest(to: Push.deliveredPath)
-        #expect(service.isMindboxPush(userInfo: push.userInfo))
-        let data = try #require(service.getMindboxPushData(userInfo: push.userInfo))
-        #expect(data.clickUrl == "https://example.com/sale")
-        #expect(data.payload == "kind=promo")
-        #expect(data.uniqueKey == "3f2a9c1e-7b4d-4e8a-9c21-5d6e7f809a1b")
-        #expect(data.buttons?.map(\.url) == ["https://example.com/cart"])
     }
 
-    @Test("A push of another service is shown with its text and is not taken for ours")
-    func pushOfAnotherServiceIsNotOurs() async throws {
-        let push = try Push.ofAnotherService()
+    @Test("A push without a link, without a text or, in the old format, without a key is shown with its own text and is not taken for ours", arguments: [
+        (push: #"{"aps": {"alert": {"title": "New message", "body": "Hello"}, "mutable-content": 1}, "gcm.message_id": "1798842027275"}"#, text: "Hello"),
+        (push: #"{"aps": {"alert": {"title": "New message", "body": "Hello"}}, "uniqueKey": "3f2a9c1e"}"#, text: "Hello"),
+        (push: #"{"aps": {"alert": {"title": "New message"}}, "clickUrl": "https://example.com/chat", "uniqueKey": "3f2a9c1e"}"#, text: ""),
+        (push: #"{"aps": {"alert": {"title": "New message", "body": "Hello"}, "clickUrl": "https://example.com/chat"}}"#, text: "Hello"),
+        (push: #"{"aps": {"alert": {"title": "New message"}, "clickUrl": "https://example.com/chat", "uniqueKey": "3f2a9c1e"}}"#, text: "")
+    ])
+    func pushOfAnotherKindIsNotOurs(json: String, text: String) async throws {
+        let push = try Push(json)
 
         let shown = try await show(push)
 
         #expect(shown.title == "New message")
-        #expect(shown.body == "Hello")
+        #expect(shown.body == text)
         #expect(!service.isMindboxPush(userInfo: push.userInfo))
         #expect(service.getMindboxPushData(userInfo: push.userInfo) == nil)
     }
 
-    @Test("The app reads the link, the data and the buttons of a push")
-    func appReadsThePush() throws {
-        let push = try Push("""
-        {
-          "aps": {"alert": {"title": "Sale", "body": "Up to 50%"}, "sound": "default", "mutable-content": 1, "content-available": 0},
-          "clickUrl": "https://example.com/sale",
-          "imageUrl": "https://example.com/picture.png",
-          "payload": "kind=promo",
-          "buttons": [{"text": "To the cart", "url": "https://example.com/cart", "uniqueKey": "9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"}],
-          "uniqueKey": "dc546afd-3e95-467d-bb1d-fcc56754b74b"
-        }
-        """)
+    @Test("The app reads the text, the link, the data and the buttons of a push, in the old format too", arguments: [Push.Format.current, .old])
+    func appReadsThePush(in format: Push.Format) throws {
+        let push = try Push.withButtons(from: server, in: format)
 
         #expect(service.isMindboxPush(userInfo: push.userInfo))
         let data = try #require(service.getMindboxPushData(userInfo: push.userInfo))
         #expect(data.aps?.alert?.title == "Sale")
         #expect(data.aps?.alert?.body == "Up to 50%")
+        #expect(data.aps?.sound == "default")
+        #expect(data.aps?.mutableContent == 1)
+        #expect(data.aps?.contentAvailable == 0)
         #expect(data.clickUrl == "https://example.com/sale")
-        #expect(data.imageUrl == "https://example.com/picture.png")
+        #expect(data.imageUrl == "https://\(server.host)\(Push.picturePath)")
         #expect(data.payload == "kind=promo")
         #expect(data.uniqueKey == "dc546afd-3e95-467d-bb1d-fcc56754b74b")
-        #expect(data.buttons?.map(\.text) == ["To the cart"])
-        #expect(data.buttons?.map(\.url) == ["https://example.com/cart"])
-        #expect(data.buttons?.map(\.uniqueKey) == ["9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"])
+        #expect(data.buttons?.map(\.text) == ["To the cart", "All sales"])
+        #expect(data.buttons?.map(\.url) == ["https://example.com/cart", "https://example.com/sales"])
+        #expect(data.buttons?.map(\.uniqueKey) == ["9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a", "0c8d1f3e-52a7-4b19-8f6d-7e94b2a1c35f"])
     }
 
     private func isDeliveryAnsweredWhenShown(by pushExtension: Extension) async throws -> Bool {

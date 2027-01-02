@@ -61,8 +61,7 @@ extension Push {
             "alert": {"title": "Sale", "body": "Up to 50%"}, "sound": "default", "mutable-content": 1, "content-available": 0,
             "clickUrl": "https://example.com/sale",
             "imageUrl": "https://\(server.host)\(picturePath)",
-            "payload": "kind=promo",
-            "buttons": [{"text": "To the cart", "url": "https://example.com/cart", "uniqueKey": "9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"}],
+            "buttons": [],
             "uniqueKey": "3f2a9c1e-7b4d-4e8a-9c21-5d6e7f809a1b",
             "callbacks": {"deliveredUrl": "https://\(server.host)\(deliveredPath)"}
           }
@@ -82,6 +81,7 @@ extension Push {
         let fields = """
         "clickUrl": "https://example.com/sale",
         "imageUrl": "https://\(server.host)\(picturePath)",
+        "payload": "kind=promo",
         "buttons": [
           {"text": "To the cart", "url": "https://example.com/cart", "uniqueKey": "9a2c9215-46cf-4af8-8a45-2ef7a5b6dd0a"},
           {"text": "All sales", "url": "https://example.com/sales", "uniqueKey": "0c8d1f3e-52a7-4b19-8f6d-7e94b2a1c35f"}
@@ -100,11 +100,13 @@ struct ShownPush: Sendable {
     let body: String
     let category: String
     let pictures: [Data?]
+    let pictureTypes: [String]
 
     init(_ content: UNNotificationContent) {
         title = content.title
         body = content.body
         category = content.categoryIdentifier
         pictures = content.attachments.map { FileManager.default.contents(atPath: $0.url.path) }
+        pictureTypes = content.attachments.map(\.url.pathExtension)
     }
 }
